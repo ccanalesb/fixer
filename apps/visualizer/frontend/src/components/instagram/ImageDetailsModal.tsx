@@ -95,6 +95,13 @@ export function ImageDetailsModal({ image, onClose }: ImageDetailsModalProps) {
                 <p className="text-sm text-text-secondary">{image.description}</p>
               </div>
             )}
+
+            {image.caption && (
+              <div className="p-4 bg-surface rounded-base border border-border">
+                <h3 className="text-sm font-medium text-text mb-2">Instagram Caption</h3>
+                <p className="text-sm text-text-secondary">{image.caption}</p>
+              </div>
+            )}
           </div>
         </div>
       </div>
