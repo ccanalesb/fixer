@@ -10,8 +10,10 @@ import { TabNav } from '../../components/ui/Tabs'
 import {
   AppHeader,
   PageMain,
+  Dialog,
   PageTitle,
   PhotoDetailModal,
+  TopNotice,
   PhotoGrid,
   ProgressBar,
   Proposed,
@@ -37,23 +39,36 @@ const NAV = [
   { id: 'processing', label: 'Processing' },
 ]
 
-export function ProposedFirstUse({ photos, lenses }: { photos: ProtoPhoto[]; lenses: { name: string; active: boolean; description: string }[] }) {
+export type JumpTo = 'start' | 'home-first' | 'home-complete'
+
+export function ProposedFirstUse({
+  photos,
+  lenses,
+  jumpTo = 'start',
+}: {
+  photos: ProtoPhoto[]
+  lenses: { name: string; active: boolean; description: string }[]
+  jumpTo?: JumpTo
+}) {
+  const done = jumpTo !== 'start'
   const [state, dispatch] = useReducer(reducer, photos, baseState)
   const [step, setStep] = useState<Step>(1)
-  const [kind, setKind] = useState<'folder' | 'Lightroom catalog' | null>(null)
-  const [prep, setPrep] = useState(0)
+  const [kind, setKind] = useState<'folder' | 'Lightroom catalog' | null>(done ? 'Lightroom catalog' : null)
+  const [prep, setPrep] = useState(done ? 100 : 0)
   const [caps, setCaps] = useState<Record<CapabilityId, boolean>>({ cull: true, describe: true, score: true, rediscover: true })
   const [power, setPower] = useState<'mac' | 'key' | 'full' | null>(null)
-  const [cullModel, setCullModel] = useState<'idle' | 'downloading' | 'ready'>('idle')
+  const [cullModel, setCullModel] = useState<'idle' | 'downloading' | 'ready'>(done ? 'ready' : 'idle')
   const [assign, setAssign] = useState<Record<'describe' | 'score', Assignment>>({
-    describe: { modelId: null, test: 'idle', consent: false },
-    score: { modelId: null, test: 'idle', consent: false },
+    describe: { modelId: done ? 'ollama-qwen' : null, test: done ? 'ok' : 'idle', consent: false },
+    score: { modelId: done ? 'ollama-qwen' : null, test: done ? 'ok' : 'idle', consent: false },
   })
   const [lensState, setLensState] = useState(lenses)
   const [forecastLevel, setForecastLevel] = useState(8)
   const [rule, setRule] = useState({ failsAtMost: PROFILE.failsAtMost, strongAtLeast: PROFILE.strongAtLeast })
   const [scope, setScope] = useState('street3')
-  const [run, setRun] = useState<'none' | 'running' | 'done'>('none')
+  const [run, setRun] = useState<'none' | 'running' | 'done'>(done ? 'done' : 'none')
+  const [screen, setScreen] = useState<'results' | 'home'>(done ? 'home' : 'results')
+  const [homeStage, setHomeStage] = useState<HomeStage>(jumpTo === 'home-complete' ? 'complete' : 'first')
   const [runProgress, setRunProgress] = useState(0)
 
   // Preparation runs in the background from the moment the archive is chosen.
@@ -85,7 +100,20 @@ export function ProposedFirstUse({ photos, lenses }: { photos: ProtoPhoto[]; len
   const status = (s: Step): StepStatus => (s === step ? 'active' : s < step ? 'done' : 'locked')
 
   if (run === 'done') {
-    return <Results state={state} dispatch={dispatch} scopeLabel={scopeObj.label} scopeCount={scopeObj.count} caps={caps} forecastLevel={forecastLevel} />
+    const common = { state, dispatch, scopeLabel: scopeObj.label, scopeCount: scopeObj.count, caps, forecastLevel }
+    return screen === 'results' ? (
+      <Results {...common} onHome={() => setScreen('home')} />
+    ) : (
+      <Home
+        {...common}
+        stage={homeStage}
+        setStage={setHomeStage}
+        onOpenResult={() => setScreen('results')}
+        models={{ describe: modelLabel(assign.describe.modelId), score: modelLabel(assign.score.modelId) }}
+        criteria={`${PROFILE.name} v1 · Forecast ${forecastLevel}+ · ${lensState.filter((l) => l.active).length} perspectives`}
+        kind={kind ?? 'Lightroom catalog'}
+      />
+    )
   }
 
   return (
@@ -621,6 +649,7 @@ function Results({
   scopeCount,
   caps,
   forecastLevel,
+  onHome,
 }: {
   state: ProtoState
   dispatch: Dispatch<Action>
@@ -628,6 +657,7 @@ function Results({
   scopeCount: number
   caps: Record<CapabilityId, boolean>
   forecastLevel: number
+  onHome: () => void
 }) {
   const [tab, setTab] = useState<DecisionFilter>('all')
   const [openKey, setOpenKey] = useState<string | null>(null)
@@ -650,7 +680,10 @@ function Results({
 
   return (
     <div className="min-h-screen bg-bg">
-      <AppHeader items={NAV} active="images" onNav={() => {}} />
+      <AppHeader items={NAV} active="images" onNav={(id) => id === 'insights' && onHome()} />
+      <TopNotice action={<Button size="sm" onClick={onHome}>Done</Button>}>
+        Setup is finished. From now on, Insights is your starting point.<Proposed />
+      </TopNotice>
       <PageMain>
         <PageTitle
           title={`${scopeLabel}: first result`}
@@ -730,6 +763,249 @@ function Results({
         />
       )}
       {writeOpen && <WritebackDialog state={state} count={setAside} dispatch={dispatch} onClose={() => setWriteOpen(false)} />}
+    </div>
+  )
+}
+
+/* ---------- Home: what Fixer shows once setup is done ---------- */
+
+type HomeStage = 'first' | 'running' | 'complete'
+
+function Home({
+  state,
+  dispatch,
+  scopeLabel,
+  scopeCount,
+  caps,
+  stage,
+  setStage,
+  onOpenResult,
+  models,
+  criteria,
+  kind,
+}: {
+  state: ProtoState
+  dispatch: Dispatch<Action>
+  scopeLabel: string
+  scopeCount: number
+  caps: Record<CapabilityId, boolean>
+  forecastLevel: number
+  stage: HomeStage
+  setStage: (s: HomeStage) => void
+  onOpenResult: () => void
+  models: { describe: string; score: string }
+  criteria: string
+  kind: 'folder' | 'Lightroom catalog'
+}) {
+  const [reviewOpen, setReviewOpen] = useState(false)
+  const [writeOpen, setWriteOpen] = useState(false)
+  const [openKey, setOpenKey] = useState<string | null>(null)
+  const [progress, setProgress] = useState(0)
+  const rest = ARCHIVE_COUNT - scopeCount
+  const thumbs = state.photos.slice(0, 6)
+  const best = [...state.photos].sort((a, b) => (b.score ?? 0) - (a.score ?? 0)).slice(0, 8)
+  const openPhoto = state.photos.find((p) => p.key === openKey)
+  const where = kind === 'folder' ? 'the files' : 'Lightroom'
+
+  useEffect(() => {
+    if (stage !== 'running') return
+    if (progress >= 100) {
+      setStage('complete')
+      return
+    }
+    const t = setTimeout(() => setProgress((p) => Math.min(100, p + 10)), 600)
+    return () => clearTimeout(t)
+  }, [stage, progress, setStage])
+
+  const Thumbs = ({ list }: { list: ProtoPhoto[] }) => (
+    <div className="flex gap-2 overflow-hidden">
+      {list.map((p) => (
+        <button key={p.key} onClick={() => setOpenKey(p.key)} className="h-20 w-28 flex-none overflow-hidden rounded-base bg-surface">
+          {p.thumb && <img src={p.thumb} alt={p.filename} className="h-full w-full object-cover" />}
+        </button>
+      ))}
+    </div>
+  )
+
+  return (
+    <div className="min-h-screen bg-bg">
+      <AppHeader items={NAV} active="insights" onNav={(id) => id === 'images' && onOpenResult()} />
+      <PageMain>
+        <PageTitle
+          title="Insights"
+          subtitle={`${kind === 'folder' ? 'Folder' : 'Lightroom catalog'} · ${ARCHIVE_COUNT.toLocaleString('en-US')} photos · prepared`}
+        />
+        <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
+          <div className="space-y-6">
+            {stage === 'complete' && (
+              <Card>
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h3 className="text-card-title text-text">412 new photos</h3>
+                    <p className="text-sm text-text-secondary">Found when Fixer synced your {kind === 'folder' ? 'folder' : 'catalog'} · 24 Oct 2026 · Street 4</p>
+                  </div>
+                  <Badge variant="accent">New</Badge>
+                </div>
+                <div className="mt-3"><Thumbs list={thumbs} /></div>
+                <div className="mt-4 flex items-center gap-3">
+                  <Button variant="primary" size="sm">Review and start…</Button>
+                  <span className="text-xs text-text-tertiary">Same choices as last time; change anything before starting.<Proposed /></span>
+                </div>
+              </Card>
+            )}
+
+            {stage === 'complete' && caps.score && (
+              <Card>
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h3 className="text-card-title text-text">Worth showing</h3>
+                    <p className="text-sm text-text-secondary">Strong photos you haven’t posted, by your perspectives.</p>
+                  </div>
+                  <button className="text-sm font-medium text-accent hover:underline">See all</button>
+                </div>
+                <div className="mt-3"><Thumbs list={best} /></div>
+                <p className="mt-3 text-sm text-text-secondary">
+                  Your style: <span className="text-text">Interpretive &amp; Human Charge and Framing are your strongest perspectives.</span>{' '}
+                  <button className="font-medium text-accent hover:underline">Open</button>
+                </p>
+              </Card>
+            )}
+
+            <Card>
+              <h3 className="text-card-title text-text">{stage === 'complete' ? 'Results' : 'Your first result'}</h3>
+              <div className="mt-3 divide-y divide-border">
+                {stage === 'complete' && (
+                  <ResultRow
+                    title="The rest of your archive"
+                    meta={`Finished today · ${rest.toLocaleString('en-US')} photos · 4,512 kept · 26,311 set aside`}
+                    onOpen={onOpenResult}
+                  />
+                )}
+                <ResultRow title={scopeLabel} meta={`Finished ${stage === 'complete' ? '1 Dec' : 'just now'} · ${scopeCount} photos · 61 kept · 351 set aside`} onOpen={onOpenResult} thumbs={stage !== 'complete' ? <Thumbs list={thumbs} /> : undefined} />
+              </div>
+            </Card>
+
+            {stage !== 'complete' && (
+              <Card>
+                <h3 className="text-card-title text-text">The rest of your archive</h3>
+                {stage === 'first' ? (
+                  <>
+                    <p className="mt-1 text-sm text-text-secondary">
+                      {rest.toLocaleString('en-US')} photos not checked yet. Running the same on them takes {estimate(rest, caps)}. You can keep using Fixer meanwhile, and stop at any point.
+                    </p>
+                    <div className="mt-4"><Button variant="primary" size="sm" onClick={() => setReviewOpen(true)}>Review and start…</Button></div>
+                  </>
+                ) : (
+                  <>
+                    <ProgressBar value={progress} label={`Setting aside, describing and scoring · ${Math.round((rest * progress) / 100).toLocaleString('en-US')} of ${rest.toLocaleString('en-US')}`} />
+                    <p className="mt-2 text-xs text-text-tertiary">Results appear here as each batch finishes. (The prototype speeds this up.)</p>
+                  </>
+                )}
+              </Card>
+            )}
+          </div>
+
+          <div className="space-y-6">
+            <Card padding="none">
+              <div className="p-4 pb-2 flex items-center justify-between">
+                <h3 className="font-semibold text-text">AI helpers</h3>
+                <button className="text-sm font-medium text-accent hover:underline">Open</button>
+              </div>
+              <div className="divide-y divide-border text-sm">
+                {caps.cull && <HelperLine task="Set aside" model="Fixer’s culling model · this Mac" />}
+                {caps.describe && <HelperLine task="Describe" model={models.describe} />}
+                {caps.score && <HelperLine task="Score" model={models.score} />}
+              </div>
+            </Card>
+
+            <Card>
+              <div className="flex items-center justify-between">
+                <h3 className="font-semibold text-text">Criteria</h3>
+                <button className="text-sm font-medium text-accent hover:underline">Edit</button>
+              </div>
+              <p className="mt-1 text-sm text-text-secondary">{criteria}</p>
+            </Card>
+
+            <Card>
+              <h3 className="font-semibold text-text">{kind === 'folder' ? 'Marks in the files' : 'Lightroom marks'}</h3>
+              {state.writeback === 'allowed' ? (
+                <p className="mt-1 text-sm text-text-secondary">Written for {scopeLabel}. Each photo shows what Fixer wrote, with Undo.</p>
+              ) : (
+                <>
+                  <p className="mt-1 text-sm text-text-secondary">Nothing written yet.</p>
+                  <div className="mt-3"><Button size="sm" onClick={() => setWriteOpen(true)}>Carry {scopeLabel} to {where}…</Button></div>
+                </>
+              )}
+            </Card>
+
+            <p className="text-sm text-text-tertiary">
+              <button className="font-medium text-accent hover:underline">Reopen setup</button> to change your archive or what Fixer does.<Proposed />
+            </p>
+          </div>
+        </div>
+      </PageMain>
+
+      {reviewOpen && (
+        <Dialog
+          title="Review and start"
+          onClose={() => setReviewOpen(false)}
+          actions={
+            <>
+              <Button size="sm" variant="ghost" onClick={() => setReviewOpen(false)}>Cancel</Button>
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={() => {
+                  setReviewOpen(false)
+                  setProgress(0)
+                  setStage('running')
+                }}
+              >
+                Start
+              </Button>
+            </>
+          }
+        >
+          <dl className="rounded-card border border-border divide-y divide-border">
+            <ReviewRow label="Photos" value={`The rest of your archive · ${rest.toLocaleString('en-US')}`} onChange={() => {}} />
+            <ReviewRow label="Fixer will" value={CAPABILITIES.filter((c) => caps[c.id]).map((c) => c.title).join(' → ')} onChange={() => {}} />
+            <ReviewRow label="Criteria" value={criteria} onChange={() => {}} />
+            <ReviewRow label="Takes about" value={estimate(rest, caps)} />
+            <ReviewRow label="Reused" value={`${scopeCount} photos already checked under these criteria`} />
+          </dl>
+        </Dialog>
+      )}
+      {writeOpen && <WritebackDialog state={state} count={351} dispatch={dispatch} onClose={() => setWriteOpen(false)} />}
+      {openPhoto && (
+        <PhotoDetailModal state={state} photo={openPhoto} dispatch={dispatch} onClose={() => setOpenKey(null)} onWhy={() => setOpenKey(null)} />
+      )}
+    </div>
+  )
+}
+
+function ResultRow({ title, meta, onOpen, thumbs }: { title: string; meta: string; onOpen: () => void; thumbs?: ReactNode }) {
+  return (
+    <div className="py-3 space-y-3">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="text-sm font-semibold text-text">{title}</div>
+          <div className="text-sm text-text-tertiary">{meta}</div>
+        </div>
+        <Button size="sm" onClick={onOpen}>Open result</Button>
+      </div>
+      {thumbs}
+    </div>
+  )
+}
+
+function HelperLine({ task, model }: { task: string; model: string }) {
+  return (
+    <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+      <div className="min-w-0">
+        <div className="text-text">{task}</div>
+        <div className="text-xs text-text-tertiary truncate">{model} · answered its last test</div>
+      </div>
+      <Badge variant="success">Ready</Badge>
     </div>
   )
 }
