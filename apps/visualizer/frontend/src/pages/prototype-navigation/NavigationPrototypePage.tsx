@@ -7,7 +7,10 @@ import { useSearchParams } from 'react-router-dom'
 import { PrototypeSwitcher } from '../../components/shared/PrototypeSwitcher'
 import { ImagesAPI, PerspectivesAPI } from '../../services/api'
 import { thumbnailUrl } from '../../utils/imageUrl'
+import { fromCatalogListRow } from '../../components/image-view/adapters'
+import type { ImageView } from '../../services/api'
 import { COVERAGE } from './coverage'
+import { ShowProposed } from './shared'
 import { SCENARIOS, reducer, scenarioState, type ProtoPhoto, type ScenarioId } from './state'
 import { VariantA, VARIANT_A_NAME } from './VariantA'
 import { VariantB, VARIANT_B_NAME } from './VariantB'
@@ -29,6 +32,7 @@ function stubPhotos(): ProtoPhoto[] {
     score: i % 4 === 0 ? 8 : i % 3 === 0 ? 6 : null,
     bestLens: 'Street',
     burst: i % 6 === 0 ? 3 : 1,
+    view: { image_type: 'catalog', key: `stub-${i}`, filename: `R00${5900 + i}`, date_taken: '2026-10-24' } as ImageView,
   }))
 }
 
@@ -41,6 +45,7 @@ export function NavigationPrototypePage() {
   const [epoch, setEpoch] = useState(0)
   const [showCoverage, setShowCoverage] = useState(false)
   const [taskOpen, setTaskOpen] = useState(true)
+  const [showNew, setShowNew] = useState(false)
 
   useEffect(() => {
     let alive = true
@@ -57,6 +62,7 @@ export function NavigationPrototypePage() {
           score: img.catalog_perspective_score ?? null,
           bestLens: img.description_best_perspective ?? names[0] ?? null,
           burst: img.stack_member_count ?? 1,
+          view: fromCatalogListRow(img),
         }))
         setPhotos(list.length ? list : stubPhotos())
       })
@@ -96,7 +102,7 @@ export function NavigationPrototypePage() {
   }
 
   return (
-    <>
+    <ShowProposed.Provider value={showNew}>
       {variant === 'A' && <VariantA key={`A-${epoch}`} {...props} />}
       {variant === 'B' && <VariantB key={`B-${epoch}`} {...props} />}
       {variant === 'C' && <VariantC key={`C-${epoch}`} {...props} />}
@@ -163,6 +169,10 @@ export function NavigationPrototypePage() {
             <span className="opacity-40">|</span>
             <button onClick={() => setShowCoverage(true)} className="hover:underline">Where things live</button>
             <span className="opacity-40">|</span>
+            <label className="flex items-center gap-1 cursor-pointer">
+              <input type="checkbox" checked={showNew} onChange={(e) => setShowNew(e.target.checked)} /> Mark what's new
+            </label>
+            <span className="opacity-40">|</span>
             <button onClick={() => {
                 dispatch({ type: 'reset', state: scenarioState(scenario, photos) })
                 setEpoch((e) => e + 1)
@@ -174,6 +184,6 @@ export function NavigationPrototypePage() {
           </div>
         </div>
       </PrototypeSwitcher>
-    </>
+    </ShowProposed.Provider>
   )
 }

@@ -1,26 +1,36 @@
-// PROTOTYPE — throwaway. Model B: "One workspace".
-// Hierarchy: a single place — the photos — with everything else as panels that
-// stack on its right. Entry points: the top bar chips and the photo itself.
-// Continuity: panels stack, so a repair opens on top of the request and closing
-// it reveals the request untouched; criteria edits highlight affected photos live.
+// PROTOTYPE — throwaway. Model B: "Photos stay on screen".
+// Hierarchy: one main page — Photos (Rediscover is a second view of the same
+// grid). Criteria, AI helpers, Activity and the photo itself open in a panel
+// docked beside the grid, never in another page. Continuity: panels stack, so a
+// repair opens on top of the request and closing it reveals the request; a
+// criteria edit highlights the photos it would change in the grid behind it.
 import { useMemo, useState, type Dispatch } from 'react'
 import { Button } from '../../components/ui/Button'
-import { Badge } from '../../components/ui/badges/Badge'
-import { ThemeToggle } from '../../components/ui/ThemeToggle'
+import { TabNav } from '../../components/ui/Tabs'
 import {
+  AppHeader,
   ArchiveChoice,
-  CriteriaFields,
-  DraftBar,
-  HelperRow,
-  PhotoSheet,
-  PhotoTile,
-  Progress,
+  CriteriaCards,
+  DraftNotice,
+  FilterRow,
+  HelpersCard,
+  PageMain,
+  PageTitle,
+  PhotoDetailPanel,
+  PhotoGrid,
+  PrepCard,
+  ProgressBar,
   Proposed,
-  WritebackPreview,
+  SidePanel,
+  WorkCard,
+  WritebackDialog,
+  decisionTabs,
+  filterPhotos,
+  type DecisionFilter,
 } from './shared'
-import { counts, type Action, type Decision, type ProtoState, type ScenarioId, type WorkRequest } from './state'
+import { counts, type Action, type ProtoState, type ScenarioId, type WorkRequest } from './state'
 
-export const VARIANT_B_NAME = 'One workspace — photos always on screen'
+export const VARIANT_B_NAME = 'Photos stay: everything else opens beside them'
 
 type Panel =
   | { kind: 'photo'; key: string }
@@ -28,10 +38,8 @@ type Panel =
   | { kind: 'helpers' }
   | { kind: 'activity' }
   | { kind: 'run' }
-type View = 'photos' | 'worth' | 'style' | 'bursts'
-type Filter = 'all' | Decision | 'request'
 
-function startFor(s: ScenarioId): { panels: Panel[]; filter: Filter } {
+function start(s: ScenarioId): { panels: Panel[]; filter: DecisionFilter } {
   if (s === 'overrule') return { panels: [], filter: 'set-aside' }
   if (s === 'criteria') return { panels: [{ kind: 'criteria', focus: 'forecast' }], filter: 'set-aside' }
   if (s === 'repair') return { panels: [{ kind: 'run' }], filter: 'all' }
@@ -39,338 +47,236 @@ function startFor(s: ScenarioId): { panels: Panel[]; filter: Filter } {
   return { panels: [], filter: 'all' }
 }
 
-export function VariantB({ state, dispatch, scenario }: { state: ProtoState; dispatch: Dispatch<Action>; scenario: ScenarioId }) {
-  const [panels, setPanels] = useState<Panel[]>(startFor(scenario).panels)
-  const [filter, setFilter] = useState<Filter>(startFor(scenario).filter)
-  const [view, setView] = useState<View>('photos')
-  const [requestFilter, setRequestFilter] = useState<WorkRequest | null>(null)
-  const [writeCount, setWriteCount] = useState<number | null>(null)
-  const [menu, setMenu] = useState(false)
+function title(p: Panel, state: ProtoState) {
+  if (p.kind === 'photo') return state.photos.find((x) => x.key === p.key)?.filename ?? 'Photo'
+  return { criteria: 'Criteria', helpers: 'AI helpers', activity: 'Activity', run: 'Run on these photos' }[p.kind]
+}
 
-  const push = (p: Panel) => setPanels((ps) => [...ps.filter((x) => x.kind !== p.kind), p])
+export function VariantB({ state, dispatch, scenario }: { state: ProtoState; dispatch: Dispatch<Action>; scenario: ScenarioId }) {
+  const [panels, setPanels] = useState<Panel[]>(start(scenario).panels)
+  const [filter, setFilter] = useState<DecisionFilter>(start(scenario).filter)
+  const [view, setView] = useState<'photos' | 'rediscover'>('photos')
+  const [fromRequest, setFromRequest] = useState<WorkRequest | null>(null)
+  const [writeCount, setWriteCount] = useState<number | null>(null)
+
+  const open = (p: Panel, onTop = false) =>
+    setPanels((ps) => (onTop ? [...ps.filter((x) => x.kind !== p.kind), p] : [p]))
   const pop = () => setPanels((ps) => ps.slice(0, -1))
   const top = panels[panels.length - 1]
 
   const c = counts(state)
-  const running = state.requests.filter((r) => r.status === 'running' || r.status === 'held')
+  const active = state.requests.filter((r) => r.status === 'running' || r.status === 'held')
   const helperIssue = state.helpers.some((h) => !h.ready)
 
   const visible = useMemo(() => {
-    if (filter === 'request' && requestFilter) return state.photos.filter((p) => requestFilter.changedKeys.includes(p.key))
-    let list = state.photos
-    if (view === 'worth' || view === 'style') list = [...list].sort((a, b) => (b.score ?? 0) - (a.score ?? 0)).slice(0, 12)
-    if (view === 'bursts') list = list.filter((p) => p.burst > 1)
-    if (filter === 'all') return list
-    return list.filter((p) => {
-      const d = state.decisions[p.key]
-      return filter === 'kept' ? d === 'kept' || d === 'kept-by-you' : d === filter
-    })
-  }, [filter, view, requestFilter, state.photos, state.decisions])
+    let base = fromRequest ? state.photos.filter((p) => fromRequest.changedKeys.includes(p.key)) : state.photos
+    if (view === 'rediscover') base = [...base].sort((a, b) => (b.score ?? 0) - (a.score ?? 0)).slice(0, 12)
+    return filterPhotos(state, filter, base)
+  }, [state, filter, view, fromRequest])
 
-  // Live preview of a criteria change: highlight the set-aside photos that would flip.
+  // A criteria edit shows, in the grid, the set-aside photos it would keep.
   const flips = useMemo(() => {
-    if (!state.draft) return new Set<string>()
-    const share = Math.min(1, state.draft.affected / Math.max(1, c.setAside))
+    if (!state.draft) return undefined
     const setAside = state.photos.filter((p) => state.decisions[p.key] === 'set-aside')
+    const share = Math.min(1, state.draft.affected / Math.max(1, c.setAside))
     return new Set(setAside.slice(0, Math.ceil(setAside.length * share)).map((p) => p.key))
   }, [state.draft, state.photos, state.decisions, c.setAside])
 
   const photoPanel = top?.kind === 'photo' ? top : undefined
-  const openIdx = photoPanel ? visible.findIndex((p) => p.key === photoPanel.key) : -1
+  const idx = photoPanel ? visible.findIndex((p) => p.key === photoPanel.key) : -1
   const openPhoto = photoPanel ? state.photos.find((p) => p.key === photoPanel.key) : undefined
+  const replacePhoto = (key: string) => setPanels((ps) => [...ps.slice(0, -1), { kind: 'photo', key }])
+
+  const headerButtons = state.archive ? (
+    <>
+      <Button size="sm" variant={top?.kind === 'criteria' ? 'primary' : 'secondary'} onClick={() => open({ kind: 'criteria', focus: null })}>
+        Criteria{state.draft ? ' · edited' : ''}
+      </Button>
+      <Button size="sm" variant={top?.kind === 'helpers' ? 'primary' : 'secondary'} onClick={() => open({ kind: 'helpers' })}>
+        AI helpers{helperIssue ? ' · 1 missing' : ''}
+      </Button>
+      <Button size="sm" variant={top?.kind === 'activity' ? 'primary' : 'secondary'} onClick={() => open({ kind: 'activity' })}>
+        Activity{active.length ? ` · ${active.length}` : ''}
+      </Button>
+    </>
+  ) : null
 
   return (
-    <div className="h-screen flex flex-col bg-bg">
-      {/* Top bar: archive, decision filter, view, and the panel chips. */}
-      <header className="h-14 flex-shrink-0 border-b border-border flex items-center gap-4 px-4">
-        <div className="relative">
-          <button onClick={() => setMenu(!menu)} className="text-sm font-semibold text-text flex items-center gap-1">
-            Fixer <span className="text-text-tertiary font-normal">· {state.archive ? state.archive.name : 'no archive'} ▾</span>
-          </button>
-          {menu && (
-            <div className="absolute z-30 top-8 left-0 w-64 bg-bg border border-border rounded-card shadow-deep p-2 text-sm">
-              <div className="px-2 py-1.5 text-text-tertiary text-xs">{state.archive?.kind} · {state.archive?.count.toLocaleString()} photos</div>
-              <button className="w-full text-left px-2 py-1.5 rounded hover:bg-surface text-text">Switch archive…</button>
-              <button className="w-full text-left px-2 py-1.5 rounded hover:bg-surface text-text">
-                Lightroom marks: {state.writeback === 'allowed' ? 'allowed' : 'ask first'}
-              </button>
-              <button className="w-full text-left px-2 py-1.5 rounded hover:bg-surface text-text">Settings…</button>
-            </div>
-          )}
-        </div>
-        {state.archive && (
-          <>
-            <div className="flex rounded-base border border-border text-sm overflow-hidden">
-              {(
-                [
-                  ['photos', 'Photos'],
-                  ['bursts', 'Bursts'],
-                  ['worth', 'Worth showing'],
-                  ['style', 'Your style'],
-                ] as [View, string][]
-              ).map(([v, label]) => (
-                <button
-                  key={v}
-                  onClick={() => setView(v)}
-                  className={`px-3 py-1 ${view === v ? 'bg-surface text-text font-semibold' : 'text-text-secondary'}`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <div className="flex-1" />
-            <Chip label="Criteria" active={panels.some((p) => p.kind === 'criteria')} dot={state.draft ? 'accent' : undefined} onClick={() => push({ kind: 'criteria', focus: null })} />
-            <Chip label="AI helpers" active={panels.some((p) => p.kind === 'helpers')} dot={helperIssue ? 'warning' : 'success'} onClick={() => push({ kind: 'helpers' })} />
-            <Chip label={`Activity${running.length ? ` · ${running.length}` : ''}`} active={panels.some((p) => p.kind === 'activity')} onClick={() => push({ kind: 'activity' })} />
-          </>
-        )}
-        <ThemeToggle />
-      </header>
-
-      <div className="flex-1 flex min-h-0">
-        <main className="flex-1 overflow-auto p-4">
+    <div className="min-h-screen bg-bg">
+      <AppHeader
+        items={state.archive ? [{ id: 'photos', label: 'Photos' }, { id: 'rediscover', label: 'Rediscover' }] : []}
+        active={view}
+        onNav={(id) => setView(id as 'photos' | 'rediscover')}
+        right={headerButtons}
+      />
+      <div className={top ? 'pr-[440px]' : ''}>
+        <PageMain>
           {!state.archive ? (
-            <div className="p-8"><ArchiveChoice dispatch={dispatch} /></div>
+            <ArchiveChoice dispatch={dispatch} />
           ) : (
             <>
-              <div className="flex items-center gap-1.5 mb-3 text-sm flex-wrap">
-                {(
-                  [
-                    ['all', 'All'],
-                    ['kept', `Kept · ${c.kept.toLocaleString()}`],
-                    ['set-aside', `Set aside · ${c.setAside.toLocaleString()}`],
-                    ['unchecked', `Not checked yet · ${c.unchecked.toLocaleString()}`],
-                  ] as [Filter, string][]
-                ).map(([f, label]) => (
-                  <button
-                    key={f}
-                    onClick={() => setFilter(f)}
-                    className={`px-3 py-1 rounded-full border ${filter === f ? 'border-accent text-accent bg-accent-light' : 'border-border text-text-secondary'}`}
-                  >
-                    {label}
-                  </button>
-                ))}
-                {filter === 'request' && requestFilter && (
-                  <Badge variant="accent">Decided by “{requestFilter.goal}” · {requestFilter.changed}</Badge>
-                )}
-                <div className="flex-1" />
-                <Button size="sm" onClick={() => setWriteCount(c.setAside)}>Write marks…</Button>
-                <Button size="sm" variant="primary" onClick={() => push({ kind: 'run' })}>Run on these…</Button>
-              </div>
-              {view !== 'photos' && (
-                <p className="text-xs text-text-tertiary mb-3">
-                  {view === 'worth' && 'Strong photos you haven\'t posted, ranked by best perspective. Same grid, different order.'}
-                  {view === 'style' && 'Your style: the strengths that recur across your best work, with examples.'}
-                  {view === 'bursts' && 'Bursts and near-duplicates: confirm or split each group.'}
+              <PageTitle
+                title={view === 'photos' ? 'Photos' : 'Rediscover'}
+                subtitle={
+                  fromRequest
+                    ? `${fromRequest.changed} photos decided by “${fromRequest.goal}”`
+                    : view === 'photos'
+                      ? `${state.archive.count.toLocaleString()} photos · ${state.archive.kind}`
+                      : 'Strong work you have not posted, ranked by your perspectives'
+                }
+                actions={
+                  view === 'photos' ? (
+                    <>
+                      <Button size="sm" onClick={() => setWriteCount(c.setAside)}>Write marks…</Button>
+                      <Button size="sm" variant="primary" onClick={() => open({ kind: 'run' })}>Run on these photos…</Button>
+                    </>
+                  ) : undefined
+                }
+              />
+              {/* Background work is a line on the page, not a place to go. */}
+              {(state.prep.status === 'running' || active.length > 0) && (
+                <button onClick={() => open({ kind: 'activity' })} className="mb-6 block w-full max-w-md text-left">
+                  {state.prep.status === 'running' && <ProgressBar value={state.prep.progress} label="Preparing your archive" />}
+                  {active.map((r) => (
+                    <p key={r.id} className="mt-1 text-sm text-text-secondary">
+                      {r.goal}: {r.status === 'held' ? <span className="text-warning">waiting on a helper</span> : `${r.progress}%`}
+                    </p>
+                  ))}
+                </button>
+              )}
+              {fromRequest && (
+                <p className="mb-4 text-sm">
+                  <button className="font-medium text-accent hover:underline" onClick={() => setFromRequest(null)}>✕ Show all photos</button>
                 </p>
               )}
-              {state.draft && (
-                <p className="text-xs text-accent mb-3">Highlighted: photos that would be kept if you apply the change. <Proposed /></p>
+              {view === 'rediscover' ? (
+                <TabNav tabs={[{ id: 'all', label: 'Worth showing' }, { id: 'style', label: 'Your style' }]} activeTab="all" onTabChange={() => {}} />
+              ) : (
+                <TabNav tabs={[...decisionTabs(state, c), { id: 'bursts', label: 'Bursts' }]} activeTab={filter} onTabChange={(t) => setFilter(t as DecisionFilter)} />
               )}
-              <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-6 gap-2">
-                {visible.map((p) => (
-                  <PhotoTile
-                    key={p.key}
-                    photo={p}
-                    highlight={flips.has(p.key) || photoPanel?.key === p.key}
-                    decision={state.prep.status === 'done' ? state.decisions[p.key] : 'unchecked'}
-                    onOpen={() => push({ kind: 'photo', key: p.key })}
-                  />
-                ))}
+              <div className="mt-6">
+                {view === 'photos' && <FilterRow />}
+                {flips && <p className="mb-4 text-sm text-accent">Outlined: photos this change would keep.<Proposed /></p>}
+                <PhotoGrid state={state} photos={visible} highlight={flips ?? (photoPanel ? new Set([photoPanel.key]) : undefined)} onOpen={(key) => open({ kind: 'photo', key })} />
               </div>
             </>
           )}
-        </main>
+        </PageMain>
+      </div>
 
-        {top && (
-          <aside className="w-[440px] flex-shrink-0 border-l border-border bg-bg flex flex-col shadow-deep">
-            {panels.length > 1 && (
-              <div className="flex items-center gap-1 px-3 py-2 border-b border-border text-xs text-text-tertiary overflow-x-auto">
-                {panels.map((p, i) => (
-                  <span key={i} className="flex items-center gap-1 whitespace-nowrap">
-                    {i > 0 && '›'}
-                    <button onClick={() => setPanels(panels.slice(0, i + 1))} className={i === panels.length - 1 ? 'text-text font-semibold' : 'hover:text-text'}>
-                      {panelTitle(p, state)}
-                    </button>
+      {top && (
+        <SidePanel
+          title={title(top, state)}
+          crumbs={
+            panels.length > 1 ? (
+              <>
+                {panels.slice(0, -1).map((p, i) => (
+                  <span key={i}>
+                    <button className="hover:text-text hover:underline" onClick={() => setPanels(panels.slice(0, i + 1))}>{title(p, state)}</button>
+                    {' › '}
                   </span>
                 ))}
-                <Proposed>stack</Proposed>
-              </div>
-            )}
-            <div className="flex-1 overflow-auto">
-              {top.kind === 'photo' && openPhoto && (
-                <PhotoSheet
-                  asPanel
-                  state={state}
-                  photo={openPhoto}
-                  dispatch={dispatch}
-                  onClose={pop}
-                  onPrev={openIdx > 0 ? () => setPanels([...panels.slice(0, -1), { kind: 'photo', key: visible[openIdx - 1].key }]) : undefined}
-                  onNext={openIdx >= 0 && openIdx < visible.length - 1 ? () => setPanels([...panels.slice(0, -1), { kind: 'photo', key: visible[openIdx + 1].key }]) : undefined}
-                  onWhy={(t) => push({ kind: 'criteria', focus: t })}
-                />
-              )}
-              {top.kind === 'criteria' && (
-                <PanelBody title="Criteria" onClose={pop}>
-                  <DraftBar state={state} dispatch={dispatch} />
-                  <CriteriaFields state={state} dispatch={dispatch} focus={top.focus} dense />
-                </PanelBody>
-              )}
-              {top.kind === 'helpers' && (
-                <PanelBody title="AI helpers" onClose={pop}>
-                  <div className="divide-y divide-border">
-                    {state.helpers.map((h) => (
-                      <HelperRow
-                        key={h.id}
-                        helper={h}
-                        onFix={() => {
-                          dispatch({ type: 'repairHelper', id: h.id })
-                          // Closing the repair reveals what was under it.
-                          if (panels.length > 1) pop()
-                        }}
-                      />
-                    ))}
-                  </div>
-                  <p className="text-xs text-text-tertiary">Advanced: connections, models on this computer, fallback order.</p>
-                </PanelBody>
-              )}
-              {top.kind === 'activity' && (
-                <PanelBody title="Activity" onClose={pop}>
-                  {state.prep.status === 'running' && (
-                    <div className="space-y-1"><div className="text-sm text-text">Preparing your archive</div><Progress value={state.prep.progress} /></div>
-                  )}
-                  {state.requests.length === 0 && <p className="text-sm text-text-secondary">Nothing has run yet.</p>}
-                  {state.requests.map((r) => (
-                    <div key={r.id} className="rounded-base border border-border p-3 space-y-2">
-                      <div className="flex justify-between items-center">
-                        <div className="text-sm font-semibold text-text">{r.goal}</div>
-                        <Badge variant={r.status === 'done' ? 'success' : r.status === 'held' ? 'warning' : 'accent'}>
-                          {{ review: 'Ready', held: 'Waiting', running: 'Running', done: 'Finished' }[r.status]}
-                        </Badge>
-                      </div>
-                      <div className="text-xs text-text-tertiary">{r.scope} · {r.scopeCount} photos</div>
-                      {r.status === 'running' && <Progress value={r.progress} />}
+                <Proposed />
+              </>
+            ) : undefined
+          }
+          onClose={pop}
+        >
+          {top.kind === 'photo' && openPhoto && (
+            <PhotoDetailPanel
+              state={state}
+              photo={openPhoto}
+              dispatch={dispatch}
+              onPrev={idx > 0 ? () => replacePhoto(visible[idx - 1].key) : undefined}
+              onNext={idx >= 0 && idx < visible.length - 1 ? () => replacePhoto(visible[idx + 1].key) : undefined}
+              onWhy={(t) => open({ kind: 'criteria', focus: t }, true)}
+            />
+          )}
+          {top.kind === 'criteria' && (
+            <>
+              <DraftNotice state={state} dispatch={dispatch} />
+              <CriteriaCards state={state} dispatch={dispatch} focus={top.focus} />
+            </>
+          )}
+          {top.kind === 'helpers' && (
+            <>
+              <HelpersCard
+                state={state}
+                onFix={(h) => {
+                  dispatch({ type: 'repairHelper', id: h.id })
+                  if (panels.length > 1) pop()
+                }}
+              />
+              <p className="text-sm text-text-tertiary">Connections, models on this computer and fallback order: advanced.</p>
+            </>
+          )}
+          {top.kind === 'activity' && (
+            <>
+              <PrepCard state={state} />
+              {state.requests.length === 0 && state.prep.status !== 'running' && <p className="text-text-secondary">Nothing has run yet.</p>}
+              {state.requests.map((r) => (
+                <WorkCard
+                  key={r.id}
+                  r={r}
+                  actions={
+                    <>
+                      {r.status === 'held' && <Button size="sm" variant="primary" onClick={() => open({ kind: 'run' })}>Open request</Button>}
                       {r.status === 'running' && <Button size="sm" onClick={() => dispatch({ type: 'finishRequest', id: r.id })}>(simulate finish)</Button>}
-                      {r.status === 'held' && <Button size="sm" variant="primary" onClick={() => push({ kind: 'run' })}>Open request</Button>}
                       {r.status === 'done' && (
                         <Button
                           size="sm"
                           variant="primary"
                           onClick={() => {
-                            setRequestFilter(r)
-                            setFilter('request')
+                            setFromRequest(r)
                             setView('photos')
+                            setFilter('all')
                           }}
                         >
-                          Show its {r.changed} photos in the grid <Proposed />
+                          Show its {r.changed} photos in the grid
                         </Button>
                       )}
-                    </div>
-                  ))}
-                </PanelBody>
-              )}
-              {top.kind === 'run' && (
-                <RunPanel state={state} dispatch={dispatch} onClose={pop} onFix={() => push({ kind: 'helpers' })} onStarted={() => setPanels([{ kind: 'activity' }])} />
-              )}
-            </div>
-          </aside>
-        )}
-      </div>
-
-      {/* Status strip: background work is always visible, never a destination. */}
-      {state.archive && (
-        <footer className="h-9 flex-shrink-0 border-t border-border bg-surface flex items-center gap-4 px-4 text-xs text-text-secondary">
-          {state.prep.status === 'running' ? (
-            <span className="flex items-center gap-2 w-64">Preparing archive {state.prep.progress}% <span className="flex-1"><Progress value={state.prep.progress} /></span></span>
-          ) : (
-            <span>Archive ready</span>
+                      {r.status === 'done' && <Proposed />}
+                    </>
+                  }
+                />
+              ))}
+            </>
           )}
-          {running.map((r) => (
-            <button key={r.id} onClick={() => push({ kind: 'activity' })} className="hover:text-text">
-              {r.goal}: {r.status === 'held' ? 'waiting on a helper' : `${r.progress}%`}
-            </button>
-          ))}
-          <span className="flex-1" />
-          <span className="text-text-tertiary">{state.lastEvent}</span>
-        </footer>
+          {top.kind === 'run' && <RunPanel state={state} dispatch={dispatch} onFix={() => open({ kind: 'helpers' }, true)} onStarted={() => setPanels([{ kind: 'activity' }])} />}
+        </SidePanel>
       )}
 
-      {writeCount !== null && <WritebackPreview state={state} count={writeCount} dispatch={dispatch} onClose={() => setWriteCount(null)} />}
+      {writeCount !== null && <WritebackDialog state={state} count={writeCount} dispatch={dispatch} onClose={() => setWriteCount(null)} />}
     </div>
   )
 }
 
-function panelTitle(p: Panel, state: ProtoState) {
-  if (p.kind === 'photo') return state.photos.find((x) => x.key === p.key)?.filename ?? 'Photo'
-  return { criteria: 'Criteria', helpers: 'AI helpers', activity: 'Activity', run: 'Request' }[p.kind]
-}
-
-function Chip({ label, active, dot, onClick }: { label: string; active: boolean; dot?: 'accent' | 'warning' | 'success'; onClick: () => void }) {
-  const dotColor = { accent: 'var(--color-accent)', warning: 'var(--color-warning)', success: 'var(--color-success)' }
-  return (
-    <button
-      onClick={onClick}
-      className={`text-sm px-3 py-1 rounded-base border flex items-center gap-1.5 ${active ? 'border-accent text-accent bg-accent-light' : 'border-border text-text-secondary hover:bg-surface'}`}
-    >
-      {dot && <span className="w-2 h-2 rounded-full" style={{ backgroundColor: dotColor[dot] }} />}
-      {label}
-    </button>
-  )
-}
-
-function PanelBody({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
-  return (
-    <div className="p-4 space-y-3">
-      <div className="flex items-center justify-between">
-        <h3 className="text-base font-semibold text-text">{title}</h3>
-        <Button size="sm" variant="ghost" onClick={onClose}>Close</Button>
-      </div>
-      {children}
-    </div>
-  )
-}
-
-function RunPanel({
-  state,
-  dispatch,
-  onClose,
-  onFix,
-  onStarted,
-}: {
-  state: ProtoState
-  dispatch: Dispatch<Action>
-  onClose: () => void
-  onFix: () => void
-  onStarted: () => void
-}) {
+function RunPanel({ state, dispatch, onFix, onStarted }: { state: ProtoState; dispatch: Dispatch<Action>; onFix: () => void; onStarted: () => void }) {
   const req = state.requests.find((r) => r.status === 'held' || r.status === 'review')
   return (
-    <PanelBody title="Run on these photos" onClose={onClose}>
-      <dl className="text-sm space-y-2">
-        <div><dt className="text-text-tertiary text-xs">Scope</dt><dd className="text-text">Street 3 · Oct 24 · 412 photos (the grid's filter)</dd></div>
-        <div><dt className="text-text-tertiary text-xs">Criteria</dt><dd className="text-text">{state.profileName} v{state.profileVersion} · Forecast {state.forecastLevel}+</dd></div>
-        <div><dt className="text-text-tertiary text-xs">What runs</dt><dd className="text-text">Set aside → describe → score</dd></div>
-        <div><dt className="text-text-tertiary text-xs">Reused</dt><dd className="text-text">38 already checked under these criteria</dd></div>
-      </dl>
-      <div className="divide-y divide-border rounded-base border border-border px-3">
-        {state.helpers.map((h) => <HelperRow key={h.id} helper={h} onFix={onFix} />)}
-      </div>
+    <div className="space-y-3 text-sm text-text-secondary">
+      <p><span className="text-text-tertiary">Photos:</span> <span className="text-text">the grid's filter · Street 3 · 412</span></p>
+      <p><span className="text-text-tertiary">Criteria:</span> <span className="text-text">{state.profileName} v{state.profileVersion} · Forecast {state.forecastLevel}+</span></p>
+      <p><span className="text-text-tertiary">Runs:</span> <span className="text-text">set aside → describe → score · 38 already checked are reused</span></p>
       {!req && (
         <Button
           variant="primary"
-          fullWidth
+          size="sm"
           onClick={() => dispatch({ type: 'startRequest', goal: 'Cull a new shoot', scope: 'Street 3 · Oct 24', scopeCount: 412, runs: ['Set aside', 'Describe', 'Score'] })}
         >
-          Review this request
+          Continue
         </Button>
       )}
       {req?.status === 'held' && (
-        <p className="text-sm text-warning">Waiting: set up the describing helper above. This request stays open underneath. <Proposed /></p>
+        <>
+          <p className="text-warning">One helper isn't set up. It opens on top of this request; closing it brings you back here.<Proposed /></p>
+          <Button variant="primary" size="sm" onClick={onFix}>Set up the helper</Button>
+        </>
       )}
       {req?.status === 'review' && (
         <Button
           variant="primary"
-          fullWidth
+          size="sm"
           onClick={() => {
             dispatch({ type: 'runRequest', id: req.id })
             onStarted()
@@ -379,6 +285,6 @@ function RunPanel({
           Start
         </Button>
       )}
-    </PanelBody>
+    </div>
   )
 }
