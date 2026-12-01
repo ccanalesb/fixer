@@ -11,10 +11,11 @@ import { thumbnailUrl } from '../../utils/imageUrl'
 import { ShowProposed } from '../prototype-navigation/shared'
 import type { ProtoPhoto } from '../prototype-navigation/state'
 import { ProposedFirstUse, type JumpTo } from './ProposedFirstUse'
-import { TodayFirstUse } from './TodayFirstUse'
+import { NEW_SHOOT_STEPS, TodayFirstUse } from './TodayFirstUse'
 
 const VARIANTS = [
-  { key: 'today', name: 'Today' },
+  { key: 'today', name: 'Today: first use' },
+  { key: 'today-shoot', name: 'Today: a new shoot' },
   { key: 'proposed', name: 'Proposed' },
 ]
 
@@ -74,7 +75,7 @@ export function FirstUsePrototypePage() {
 
   return (
     <ShowProposed.Provider value={showNew}>
-      {variant === 'today' ? <TodayFirstUse /> : <ProposedFirstUse key={`${epoch}-${jumpTo}`} photos={photos} lenses={lenses} jumpTo={jumpTo} />}
+      {variant === 'today' ? <TodayFirstUse /> : variant === 'today-shoot' ? <TodayFirstUse key="shoot" steps={NEW_SHOOT_STEPS} title="A new shoot today" /> : <ProposedFirstUse key={`${epoch}-${jumpTo}`} photos={photos} lenses={lenses} jumpTo={jumpTo} />}
       <PrototypeSwitcher variants={VARIANTS} current={variant} onChange={set}>
         <div className="flex items-center gap-2 rounded-full bg-black text-white shadow-deep px-3 py-1.5 text-xs">
           <label className="flex items-center gap-1 cursor-pointer">
@@ -94,6 +95,7 @@ export function FirstUsePrototypePage() {
             <option className="text-black" value="start">Jump to: setup</option>
             <option className="text-black" value="home-first">Jump to: after the first result</option>
             <option className="text-black" value="home-complete">Jump to: archive done</option>
+            <option className="text-black" value="shoot">Jump to: a new shoot</option>
           </select>
         </div>
       </PrototypeSwitcher>

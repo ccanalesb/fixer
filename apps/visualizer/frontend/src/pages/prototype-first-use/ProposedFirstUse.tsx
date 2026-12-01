@@ -39,7 +39,7 @@ const NAV = [
   { id: 'processing', label: 'Processing' },
 ]
 
-export type JumpTo = 'start' | 'home-first' | 'home-complete'
+export type JumpTo = 'start' | 'home-first' | 'home-complete' | 'shoot'
 
 export function ProposedFirstUse({
   photos,
@@ -67,8 +67,9 @@ export function ProposedFirstUse({
   const [rule, setRule] = useState({ failsAtMost: PROFILE.failsAtMost, strongAtLeast: PROFILE.strongAtLeast })
   const [scope, setScope] = useState('street3')
   const [run, setRun] = useState<'none' | 'running' | 'done'>(done ? 'done' : 'none')
-  const [screen, setScreen] = useState<'results' | 'home'>(done ? 'home' : 'results')
-  const [homeStage, setHomeStage] = useState<HomeStage>(jumpTo === 'home-complete' ? 'complete' : 'first')
+  const [screen, setScreen] = useState<'results' | 'home' | 'shoot' | 'shoot-results'>(jumpTo === 'shoot' ? 'shoot' : done ? 'home' : 'results')
+  const [shootDone, setShootDone] = useState(false)
+  const [homeStage, setHomeStage] = useState<HomeStage>(jumpTo === 'home-complete' || jumpTo === 'shoot' ? 'complete' : 'first')
   const [runProgress, setRunProgress] = useState(0)
 
   // Preparation runs in the background from the moment the archive is chosen.
@@ -101,6 +102,28 @@ export function ProposedFirstUse({
 
   if (run === 'done') {
     const common = { state, dispatch, scopeLabel: scopeObj.label, scopeCount: scopeObj.count, caps, forecastLevel }
+    const models = { describe: modelLabel(assign.describe.modelId), score: modelLabel(assign.score.modelId) }
+    if (screen === 'shoot')
+      return (
+        <NewShoot
+          state={state}
+          caps={caps}
+          setCaps={setCaps}
+          models={models}
+          forecastLevel={forecastLevel}
+          setForecastLevel={setForecastLevel}
+          rule={rule}
+          setRule={setRule}
+          lenses={lensState}
+          onHome={() => setScreen('home')}
+          onDone={() => {
+            setShootDone(true)
+            setScreen('shoot-results')
+          }}
+        />
+      )
+    if (screen === 'shoot-results')
+      return <Results {...common} scopeLabel="Street 4" scopeCount={412} title="Street 4: result" onHome={() => setScreen('home')} setupNotice={false} />
     return screen === 'results' ? (
       <Results {...common} onHome={() => setScreen('home')} />
     ) : (
@@ -109,7 +132,10 @@ export function ProposedFirstUse({
         stage={homeStage}
         setStage={setHomeStage}
         onOpenResult={() => setScreen('results')}
-        models={{ describe: modelLabel(assign.describe.modelId), score: modelLabel(assign.score.modelId) }}
+        onNewShoot={() => setScreen('shoot')}
+        shootDone={shootDone}
+        onOpenShoot={() => setScreen('shoot-results')}
+        models={models}
         criteria={`${PROFILE.name} v1 · Forecast ${forecastLevel}+ · ${lensState.filter((l) => l.active).length} perspectives`}
         kind={kind ?? 'Lightroom catalog'}
       />
@@ -650,6 +676,8 @@ function Results({
   caps,
   forecastLevel,
   onHome,
+  title,
+  setupNotice = true,
 }: {
   state: ProtoState
   dispatch: Dispatch<Action>
@@ -658,6 +686,8 @@ function Results({
   caps: Record<CapabilityId, boolean>
   forecastLevel: number
   onHome: () => void
+  title?: string
+  setupNotice?: boolean
 }) {
   const [tab, setTab] = useState<DecisionFilter>('all')
   const [openKey, setOpenKey] = useState<string | null>(null)
@@ -681,12 +711,18 @@ function Results({
   return (
     <div className="min-h-screen bg-bg">
       <AppHeader items={NAV} active="images" onNav={(id) => id === 'insights' && onHome()} />
-      <TopNotice action={<Button size="sm" onClick={onHome}>Done</Button>}>
-        Setup is finished. From now on, Insights is your starting point.<Proposed />
-      </TopNotice>
+      {setupNotice ? (
+        <TopNotice action={<Button size="sm" onClick={onHome}>Done</Button>}>
+          Setup is finished. From now on, Insights is your starting point.<Proposed />
+        </TopNotice>
+      ) : (
+        <TopNotice action={<Button size="sm" onClick={onHome}>Back to Insights</Button>}>
+          Street 4 is done. Keep anything you disagree with, then carry it to Lightroom when you are ready.
+        </TopNotice>
+      )}
       <PageMain>
         <PageTitle
-          title={`${scopeLabel}: first result`}
+          title={title ?? `${scopeLabel}: first result`}
           subtitle={<>Finished just now · {scopeCount.toLocaleString('en-US')} photos<Proposed /></>}
           actions={<Button size="sm" onClick={() => setWriteOpen(true)}>Carry to Lightroom…</Button>}
         />
@@ -780,6 +816,9 @@ function Home({
   stage,
   setStage,
   onOpenResult,
+  onNewShoot,
+  shootDone,
+  onOpenShoot,
   models,
   criteria,
   kind,
@@ -793,6 +832,9 @@ function Home({
   stage: HomeStage
   setStage: (s: HomeStage) => void
   onOpenResult: () => void
+  onNewShoot: () => void
+  shootDone: boolean
+  onOpenShoot: () => void
   models: { describe: string; score: string }
   criteria: string
   kind: 'folder' | 'Lightroom catalog'
@@ -837,7 +879,7 @@ function Home({
         />
         <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
           <div className="space-y-6">
-            {stage === 'complete' && (
+            {stage === 'complete' && !shootDone && (
               <Card>
                 <div className="flex items-start justify-between gap-3">
                   <div>
@@ -848,7 +890,7 @@ function Home({
                 </div>
                 <div className="mt-3"><Thumbs list={thumbs} /></div>
                 <div className="mt-4 flex items-center gap-3">
-                  <Button variant="primary" size="sm">Review and start…</Button>
+                  <Button variant="primary" size="sm" onClick={onNewShoot}>Review and start…</Button>
                   <span className="text-xs text-text-tertiary">Same choices as last time; change anything before starting.<Proposed /></span>
                 </div>
               </Card>
@@ -874,6 +916,9 @@ function Home({
             <Card>
               <h3 className="text-card-title text-text">{stage === 'complete' ? 'Results' : 'Your first result'}</h3>
               <div className="mt-3 divide-y divide-border">
+                {shootDone && (
+                  <ResultRow title="Street 4" meta="Finished just now · 412 photos · 63 kept · 349 set aside" onOpen={onOpenShoot} />
+                )}
                 {stage === 'complete' && (
                   <ResultRow
                     title="The rest of your archive"
@@ -1006,6 +1051,173 @@ function HelperLine({ task, model }: { task: string; model: string }) {
         <div className="text-xs text-text-tertiary truncate">{model} · answered its last test</div>
       </div>
       <Badge variant="success">Ready</Badge>
+    </div>
+  )
+}
+
+/* ---------- Journey B: cull a new shoot ---------- */
+
+type ShootRun = 'review' | 'running' | 'paused' | 'done'
+
+function NewShoot({
+  state,
+  caps,
+  setCaps,
+  models,
+  forecastLevel,
+  setForecastLevel,
+  rule,
+  setRule,
+  lenses,
+  onHome,
+  onDone,
+}: {
+  state: ProtoState
+  caps: Record<CapabilityId, boolean>
+  setCaps: (c: Record<CapabilityId, boolean>) => void
+  models: { describe: string; score: string }
+  forecastLevel: number
+  setForecastLevel: (n: number) => void
+  rule: { failsAtMost: number; strongAtLeast: number }
+  setRule: (r: { failsAtMost: number; strongAtLeast: number }) => void
+  lenses: { name: string; active: boolean; description: string }[]
+  onHome: () => void
+  onDone: () => void
+}) {
+  const COUNT = 412
+  const [editing, setEditing] = useState<'caps' | 'ai' | 'criteria' | 'photos' | null>(null)
+  const [run, setRun] = useState<ShootRun>('review')
+  const [progress, setProgress] = useState(0)
+  const [failedOnce, setFailedOnce] = useState(false)
+  const [runModel, setRunModel] = useState<string>(models.describe)
+  const chosen = CAPABILITIES.filter((c) => caps[c.id])
+
+  // The run pauses once part-way, to show what an AI failure looks like.
+  useEffect(() => {
+    if (run !== 'running') return
+    if (progress >= 100) {
+      setRun('done')
+      onDone()
+      return
+    }
+    if (progress >= 55 && !failedOnce) {
+      setFailedOnce(true)
+      setRun('paused')
+      return
+    }
+    const t = setTimeout(() => setProgress((p) => Math.min(100, p + 11)), 600)
+    return () => clearTimeout(t)
+  }, [run, progress, failedOnce, onDone])
+
+  const done = Math.round((COUNT * progress) / 100)
+
+  return (
+    <div className="min-h-screen bg-bg">
+      <AppHeader items={NAV} active="insights" onNav={(id) => id === 'insights' && onHome()} />
+      <PageMain>
+        <PageTitle
+          title="Street 4"
+          subtitle={<>412 new photos · found when Fixer synced your catalog · 24 Oct 2026<Proposed /></>}
+          actions={<Button size="sm" variant="ghost" onClick={onHome}>‹ Insights</Button>}
+        />
+        <div className="mb-6 flex gap-2 overflow-hidden">
+          {state.photos.slice(0, 10).map((p) => (
+            <div key={p.key} className="h-20 w-28 flex-none overflow-hidden rounded-base bg-surface">
+              {p.thumb && <img src={p.thumb} alt={p.filename} className="h-full w-full object-cover" />}
+            </div>
+          ))}
+        </div>
+
+        <div className="max-w-3xl space-y-4">
+          {run === 'review' && (
+            <Card>
+              <h3 className="text-card-title text-text">Review and start</h3>
+              <p className="mt-1 text-sm text-text-secondary">The same choices as last time, with this shoot as the photos. Change anything before you start.<Proposed /></p>
+              <dl className="mt-4 rounded-card border border-border divide-y divide-border text-sm">
+                <ReviewRow label="Photos" value={`Street 4 · ${COUNT}`} onChange={() => setEditing(editing === 'photos' ? null : 'photos')} />
+                {editing === 'photos' && (
+                  <div className="px-4 py-3 text-sm text-text-secondary space-y-2">
+                    <label className="flex items-center gap-2"><input type="radio" defaultChecked name="shoot-scope" /> Only Street 4 (412)</label>
+                    <label className="flex items-center gap-2"><input type="radio" name="shoot-scope" /> Street 4 and anything else not checked yet (412)</label>
+                  </div>
+                )}
+                <ReviewRow label="Fixer will" value={chosen.map((c) => c.title).join(' → ')} onChange={() => setEditing(editing === 'caps' ? null : 'caps')} />
+                {editing === 'caps' && (
+                  <div className="px-4 py-3 space-y-2">
+                    {CAPABILITIES.map((c) => (
+                      <label key={c.id} className="flex items-center gap-2 text-sm text-text">
+                        <input type="checkbox" checked={caps[c.id]} onChange={(e) => setCaps({ ...caps, [c.id]: e.target.checked })} /> {c.title}
+                      </label>
+                    ))}
+                  </div>
+                )}
+                <ReviewRow
+                  label="AI"
+                  value={[caps.cull && 'culling model on this Mac', caps.describe && `describe: ${models.describe}`, caps.score && `score: ${models.score}`].filter(Boolean).join(' · ')}
+                  onChange={() => setEditing(editing === 'ai' ? null : 'ai')}
+                />
+                {editing === 'ai' && (
+                  <div className="px-4 py-3 text-sm text-text-secondary">
+                    Each capability keeps the model it answered its last test with. Change one here for this run only, or in AI helpers for every run.
+                  </div>
+                )}
+                <ReviewRow
+                  label="Criteria"
+                  value={`${PROFILE.name} v1 · Forecast ${forecastLevel}+ · ${lenses.filter((l) => l.active).map((l) => l.name).join(', ')}`}
+                  onChange={() => setEditing(editing === 'criteria' ? null : 'criteria')}
+                />
+                {editing === 'criteria' && (
+                  <div className="px-4 py-3 space-y-3">
+                    <ProfileEditor rule={rule} setRule={setRule} />
+                    <div className="flex items-center gap-3 text-sm text-text-secondary">
+                      Forecast: keep photos likely to reach
+                      <select value={forecastLevel} onChange={(e) => setForecastLevel(Number(e.target.value))} className="rounded-base border border-border bg-bg px-3 py-1.5 text-text">
+                        {[5, 6, 7, 8, 9].map((n) => <option key={n} value={n}>{n}+</option>)}
+                      </select>
+                    </div>
+                    <p className="text-xs text-text-tertiary">A change here is saved to your criteria; photos already decided keep their decision and show they were made under the older version.<Proposed /></p>
+                  </div>
+                )}
+                <ReviewRow label="Takes about" value={estimate(COUNT, caps)} />
+                <ReviewRow label="Lightroom" value="Nothing is written. You decide on the result." />
+              </dl>
+              <div className="mt-4">
+                <Button variant="primary" onClick={() => setRun('running')}>Start</Button>
+              </div>
+            </Card>
+          )}
+
+          {(run === 'running' || run === 'paused') && (
+            <Card>
+              <h3 className="text-card-title text-text">Working on Street 4</h3>
+              <ProgressBar value={progress} label={`${done} of ${COUNT} photos`} />
+              <p className="mt-2 text-xs text-text-tertiary">You can leave this page; the card on Insights shows the same progress.</p>
+            </Card>
+          )}
+
+          {run === 'paused' && (
+            <div role="status" className="rounded-card border border-error/25 bg-error/[0.06] p-4 space-y-3">
+              <div>
+                <p className="font-semibold text-text">Paused at {done} of {COUNT} · Describe</p>
+                <p className="text-sm text-text-secondary">
+                  Problem with: <b className="text-text">Local model</b>. Ollama isn’t answering on this Mac; it may have been closed.
+                </p>
+                <p className="mt-1 text-sm text-text-secondary">The {done} photos already done are kept. The {COUNT - done} still to do wait here.<Proposed /></p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button size="sm" variant="primary" onClick={() => setRun('running')}>Retry</Button>
+                <span className="text-sm text-text-secondary">or switch model for this run:</span>
+                <select value={runModel} onChange={(e) => setRunModel(e.target.value)} className="rounded-base border border-border bg-bg px-3 py-1.5 text-sm text-text">
+                  <option>{models.describe}</option>
+                  <option>moonshotai/kimi-vl (online, asks for consent)</option>
+                </select>
+                <Button size="sm" onClick={() => setRun('running')}>Continue with it</Button>
+              </div>
+              <p className="text-xs text-text-tertiary">For an online service that hit its limit, a third option waits and retries when the limit resets.</p>
+            </div>
+          )}
+        </div>
+      </PageMain>
     </div>
   )
 }
