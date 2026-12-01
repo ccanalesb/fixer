@@ -7,12 +7,16 @@ import { ImagesPage } from './pages/ImagesPage'
 import { ProcessingPage } from './pages/ProcessingPage'
 import { StackSuggestionsPage } from './pages/StackSuggestionsPage'
 import { ThemeProvider } from './contexts/ThemeContext'
+import { NavigationPrototypePage } from './pages/prototype-navigation/NavigationPrototypePage'
 
 function App() {
   return (
     <ThemeProvider>
       <Router>
         <Routes>
+          {import.meta.env.DEV && (
+            <Route path="/prototype/navigation" element={<NavigationPrototypePage />} />
+          )}
           <Route path="/" element={<Layout />}>
             <Route index element={<ErrorBoundary><DashboardPage /></ErrorBoundary>} />
             <Route path="images" element={<ErrorBoundary><ImagesPage /></ErrorBoundary>} />
