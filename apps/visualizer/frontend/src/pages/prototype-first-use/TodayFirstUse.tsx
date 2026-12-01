@@ -13,8 +13,14 @@ import settings from './today/24-setup-settings.png'
 import perspectives from './today/25-setup-perspectives.png'
 import analyze from './today/23-setup-analyze.png'
 import jobs from './today/14-fresh-processing-jobs.png'
+import liveImages from './today/31-live-images.png'
+import liveCulling from './today/32-live-culling.png'
+import liveJobs from './today/33-live-jobs.png'
+import liveModal from './today/37-live-modal-from-culling.png'
 
-const STEPS = [
+type TodayStep = { img: string; title: string; where: string; does: string; breaks: string }
+
+export const FIRST_USE_STEPS: TodayStep[] = [
   {
     img: welcome,
     title: 'Welcome: choose the photos and import',
@@ -73,7 +79,53 @@ const STEPS = [
   },
 ]
 
-export function TodayFirstUse() {
+export const NEW_SHOOT_STEPS: TodayStep[] = [
+  {
+    img: liveImages,
+    title: 'The new shoot is not announced',
+    where: 'Images',
+    does: 'Knows a shoot was imported into Lightroom and has to remember to come to Fixer.',
+    breaks: 'New photos are synced only as the first step of the next photo job. Nothing says "new"; the filter bar has a Month list of about 80 entries.',
+  },
+  {
+    img: analyze,
+    title: 'Start the work by date',
+    where: 'Processing → Analyze',
+    does: 'Picks a date preset or range that covers the shoot, the perspectives and the Force options, then presses Analyze.',
+    breaks: 'Scope is a date range, not "this shoot". No count, no estimate, no sign of which model answers or of what is reused.',
+  },
+  {
+    img: liveJobs,
+    title: 'Follow it in the queue',
+    where: 'Processing → Job Queue',
+    does: 'Watches the job; if it fails, opens its detail and reads the log.',
+    breaks: 'Statuses are raw (completed, failed). A failed job has to be started again from Analyze; nothing keeps the request.',
+  },
+  {
+    img: liveCulling,
+    title: 'Review what was set aside',
+    where: 'Processing → Culling',
+    does: 'Reads the filtered list, sorted by score forecast.',
+    breaks: 'Reasons are level fractions ("Immediate impact 2/7"). Kept photos are in another place (Images → Culling catalog); photos not checked yet have no list.',
+  },
+  {
+    img: liveModal,
+    title: 'Try to keep a photo',
+    where: 'Photo detail → Culling',
+    does: 'Opens a filtered photo it likes and looks for a way to keep it.',
+    breaks: 'The only way to keep it is "Send to scoring", hidden once the photo is already scored. "Agree with culling" only records feedback.',
+  },
+  {
+    img: settings,
+    title: 'Carry it to Lightroom',
+    where: 'Processing → Settings → Write-back',
+    does: 'Turns write-back on at the bottom of Settings.',
+    breaks: 'Once on, it writes automatically after every cull or re-decide, with no preview of what will change.',
+  },
+]
+
+export function TodayFirstUse({ steps = FIRST_USE_STEPS, title = 'First use today' }: { steps?: TodayStep[]; title?: string }) {
+  const STEPS = steps
   const [i, setI] = useState(0)
   const s = STEPS[i]
   return (
@@ -81,8 +133,8 @@ export function TodayFirstUse() {
       <AppHeader items={[]} active="" onNav={() => {}} />
       <PageMain>
         <PageTitle
-          title="First use today"
-          subtitle={`Step ${i + 1} of ${STEPS.length}: what a new photographer has to find and do in the current app.`}
+          title={title}
+          subtitle={`Step ${i + 1} of ${STEPS.length}: what the photographer has to find and do in the current app.`}
           actions={
             <>
               <Button size="sm" disabled={i === 0} onClick={() => setI(i - 1)}>‹ Prev</Button>
