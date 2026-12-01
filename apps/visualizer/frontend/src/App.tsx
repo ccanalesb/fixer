@@ -8,6 +8,7 @@ import { ProcessingPage } from './pages/ProcessingPage'
 import { StackSuggestionsPage } from './pages/StackSuggestionsPage'
 import { ThemeProvider } from './contexts/ThemeContext'
 import { NavigationPrototypePage } from './pages/prototype-navigation/NavigationPrototypePage'
+import { FirstUsePrototypePage } from './pages/prototype-first-use/FirstUsePrototypePage'
 
 function App() {
   return (
@@ -16,6 +17,9 @@ function App() {
         <Routes>
           {import.meta.env.DEV && (
             <Route path="/prototype/navigation" element={<NavigationPrototypePage />} />
+          )}
+          {import.meta.env.DEV && (
+            <Route path="/prototype/first-use" element={<FirstUsePrototypePage />} />
           )}
           <Route path="/" element={<Layout />}>
             <Route index element={<ErrorBoundary><DashboardPage /></ErrorBoundary>} />
