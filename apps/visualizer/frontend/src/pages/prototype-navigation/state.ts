@@ -1,6 +1,7 @@
 // PROTOTYPE — throwaway. Shared in-memory state for the three navigation models.
 // Every variant reads the same state and dispatches the same actions, so the
 // comparison is about structure, not behaviour. Nothing here calls a mutation.
+import type { ImageView } from '../../services/api'
 
 export type Decision = 'kept' | 'set-aside' | 'unchecked' | 'kept-by-you'
 
@@ -13,6 +14,8 @@ export interface ProtoPhoto {
   score: number | null
   bestLens: string | null
   burst: number
+  /** The real list row, so tiles render with the app's own ImageTile. */
+  view: ImageView
 }
 
 export interface Lens {
