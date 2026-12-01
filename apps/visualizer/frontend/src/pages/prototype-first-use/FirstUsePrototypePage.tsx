@@ -10,7 +10,7 @@ import { ImagesAPI, PerspectivesAPI, type ImageView } from '../../services/api'
 import { thumbnailUrl } from '../../utils/imageUrl'
 import { ShowProposed } from '../prototype-navigation/shared'
 import type { ProtoPhoto } from '../prototype-navigation/state'
-import { ProposedFirstUse } from './ProposedFirstUse'
+import { ProposedFirstUse, type JumpTo } from './ProposedFirstUse'
 import { TodayFirstUse } from './TodayFirstUse'
 
 const VARIANTS = [
@@ -27,6 +27,7 @@ export function FirstUsePrototypePage() {
   const [lenses, setLenses] = useState<Lens[]>([])
   const [showNew, setShowNew] = useState(false)
   const [epoch, setEpoch] = useState(0)
+  const [jumpTo, setJumpTo] = useState<JumpTo>('start')
 
   useEffect(() => {
     Promise.all([ImagesAPI.listCatalog({ limit: 24, sort_by_date: 'newest' }), PerspectivesAPI.list()])
@@ -73,7 +74,7 @@ export function FirstUsePrototypePage() {
 
   return (
     <ShowProposed.Provider value={showNew}>
-      {variant === 'today' ? <TodayFirstUse /> : <ProposedFirstUse key={epoch} photos={photos} lenses={lenses} />}
+      {variant === 'today' ? <TodayFirstUse /> : <ProposedFirstUse key={`${epoch}-${jumpTo}`} photos={photos} lenses={lenses} jumpTo={jumpTo} />}
       <PrototypeSwitcher variants={VARIANTS} current={variant} onChange={set}>
         <div className="flex items-center gap-2 rounded-full bg-black text-white shadow-deep px-3 py-1.5 text-xs">
           <label className="flex items-center gap-1 cursor-pointer">
@@ -81,6 +82,19 @@ export function FirstUsePrototypePage() {
           </label>
           <span className="opacity-40">|</span>
           <button onClick={() => setEpoch((e) => e + 1)} className="hover:underline">Restart</button>
+          <span className="opacity-40">|</span>
+          <select
+            value={jumpTo}
+            onChange={(e) => {
+              setJumpTo(e.target.value as JumpTo)
+              set('proposed')
+            }}
+            className="bg-transparent text-white outline-none"
+          >
+            <option className="text-black" value="start">Jump to: setup</option>
+            <option className="text-black" value="home-first">Jump to: after the first result</option>
+            <option className="text-black" value="home-complete">Jump to: archive done</option>
+          </select>
         </div>
       </PrototypeSwitcher>
     </ShowProposed.Provider>
