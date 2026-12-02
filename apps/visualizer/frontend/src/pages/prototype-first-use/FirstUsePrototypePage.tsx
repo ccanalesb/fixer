@@ -1,5 +1,5 @@
 // PROTOTYPE — throwaway. First use, today vs proposed, on one route:
-// /prototype/first-use?variant=today|proposed. Photos and perspectives are
+// /prototype/first-use?variant=today|today-shoot|today-criteria|proposed|criteria. Photos and perspectives are
 // read from the running backend; everything else is in memory. Nothing is
 // written anywhere.
 import { useEffect, useState } from 'react'
@@ -11,12 +11,16 @@ import { thumbnailUrl } from '../../utils/imageUrl'
 import { ShowProposed } from '../prototype-navigation/shared'
 import type { ProtoPhoto } from '../prototype-navigation/state'
 import { ProposedFirstUse, type JumpTo, type Trouble } from './ProposedFirstUse'
+import { ProposedCriteria } from './ProposedCriteria'
 import { NEW_SHOOT_STEPS, TodayFirstUse } from './TodayFirstUse'
+import { CRITERIA_STEPS } from './todayCriteriaSteps'
 
 const VARIANTS = [
   { key: 'today', name: 'Today: first use' },
   { key: 'today-shoot', name: 'Today: a new shoot' },
+  { key: 'today-criteria', name: 'Today: changing criteria' },
   { key: 'proposed', name: 'Proposed' },
+  { key: 'criteria', name: 'Proposed: criteria' },
 ]
 
 type Lens = { name: string; active: boolean; description: string }
@@ -77,7 +81,15 @@ export function FirstUsePrototypePage() {
 
   return (
     <ShowProposed.Provider value={showNew}>
-      {variant === 'today' ? <TodayFirstUse /> : variant === 'today-shoot' ? <TodayFirstUse key="shoot" steps={NEW_SHOOT_STEPS} title="A new shoot today" /> : <ProposedFirstUse key={`${epoch}-${jumpTo}`} photos={photos} lenses={lenses} jumpTo={jumpTo} trouble={trouble} quitCount={quitCount} />}
+      {variant === 'today' ? (
+        <TodayFirstUse />
+      ) : variant === 'today-shoot' ? (
+        <TodayFirstUse key="shoot" steps={NEW_SHOOT_STEPS} title="A new shoot today" />
+      ) : variant === 'today-criteria' ? (
+        <TodayFirstUse key="criteria" steps={CRITERIA_STEPS} title="Changing criteria today" />
+      ) : variant === 'criteria' ? (
+        <ProposedCriteria key={epoch} photos={photos} lenses={lenses} />
+      ) : <ProposedFirstUse key={`${epoch}-${jumpTo}`} photos={photos} lenses={lenses} jumpTo={jumpTo} trouble={trouble} quitCount={quitCount} />}
       <PrototypeSwitcher variants={VARIANTS} current={variant} onChange={set}>
         <div className="flex items-center gap-2 rounded-full bg-black text-white shadow-deep px-3 py-1.5 text-xs">
           <label className="flex items-center gap-1 cursor-pointer">

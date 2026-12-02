@@ -23,6 +23,7 @@ import {
   type DecisionFilter,
 } from '../prototype-navigation/shared'
 import { baseState, reducer, type Action, type ProtoPhoto, type ProtoState } from '../prototype-navigation/state'
+import { ProposedCriteria } from './ProposedCriteria'
 import { ARCHIVE_COUNT, CAPABILITIES, MODEL_OPTIONS, PROFILE, SCOPES, type CapabilityId } from './data'
 
 type Step = 1 | 2 | 3 | 4 | 5 | 6
@@ -94,7 +95,7 @@ export function ProposedFirstUse({
   const [scope, setScope] = useState('street3')
   const [run, setRun] = useState<'none' | 'running' | 'done'>(done ? 'done' : live ? 'running' : 'none')
   const [checked, setChecked] = useState(0)
-  const [screen, setScreen] = useState<'results' | 'home' | 'shoot' | 'shoot-results'>(jumpTo === 'shoot' ? 'shoot' : done ? 'home' : 'results')
+  const [screen, setScreen] = useState<'results' | 'home' | 'shoot' | 'shoot-results' | 'criteria'>(jumpTo === 'shoot' ? 'shoot' : done ? 'home' : 'results')
   const [shootDone, setShootDone] = useState(false)
   const [homeStage, setHomeStage] = useState<HomeStage>(jumpTo === 'home-complete' || jumpTo === 'shoot' ? 'complete' : 'first')
   const [reopened, setReopened] = useState<Snapshot | null>(null)
@@ -236,6 +237,7 @@ export function ProposedFirstUse({
           }}
         />
       )
+    if (screen === 'criteria') return <ProposedCriteria photos={photos} lenses={lensState} onBack={() => setScreen('home')} />
     if (screen === 'shoot-results')
       return <Results {...common} scopeLabel="Street 4" scopeCount={412} title="Street 4: result" onHome={() => setScreen('home')} setupNotice={false} />
     return screen === 'results' ? (
@@ -253,6 +255,7 @@ export function ProposedFirstUse({
         criteria={`${PROFILE.name} v1 · Forecast ${forecastLevel}+ · ${lensState.filter((l) => l.active).length} perspectives`}
         kind={kind ?? 'Lightroom catalog'}
         onReopen={reopen}
+        onEditCriteria={() => setScreen('criteria')}
       />
     )
   }
@@ -1103,6 +1106,7 @@ function Home({
   criteria,
   kind,
   onReopen,
+  onEditCriteria,
 }: {
   state: ProtoState
   dispatch: Dispatch<Action>
@@ -1121,6 +1125,7 @@ function Home({
   kind: 'folder' | 'Lightroom catalog'
   /** Reopens setup at a step (2 = capabilities, 3 = AI), with current choices filled in. */
   onReopen: (step: 2 | 3) => void
+  onEditCriteria: () => void
 }) {
   const [reviewOpen, setReviewOpen] = useState(false)
   const [writeOpen, setWriteOpen] = useState(false)
@@ -1249,7 +1254,7 @@ function Home({
             <Card>
               <div className="flex items-center justify-between">
                 <h3 className="font-semibold text-text">Criteria</h3>
-                <button className="text-sm font-medium text-accent hover:underline">Edit</button>
+                <button className="text-sm font-medium text-accent hover:underline" onClick={onEditCriteria}>Edit</button>
               </div>
               <p className="mt-1 text-sm text-text-secondary">{criteria}</p>
               <p className="mt-1 text-xs text-text-tertiary">{STARTING_CRITERIA}</p>

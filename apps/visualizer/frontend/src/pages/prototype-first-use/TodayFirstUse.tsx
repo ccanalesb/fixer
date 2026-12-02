@@ -18,7 +18,7 @@ import liveCulling from './today/32-live-culling.png'
 import liveJobs from './today/33-live-jobs.png'
 import liveModal from './today/37-live-modal-from-culling.png'
 
-type TodayStep = { img: string; title: string; where: string; does: string; breaks: string }
+export type TodayStep = { img: string; title: string; where: string; does: string; breaks: string }
 
 export const FIRST_USE_STEPS: TodayStep[] = [
   {
