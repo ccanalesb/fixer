@@ -12,6 +12,8 @@ export interface Capability {
   /** Illustrative pace, used only to show that the review states a cost. */
   minutesPer1000: number
   requires?: CapabilityId
+  /** A fixed sample of what the result looks like; no model is needed to show it. */
+  example: string
 }
 
 export const CAPABILITIES: Capability[] = [
@@ -19,8 +21,9 @@ export const CAPABILITIES: Capability[] = [
     id: 'cull',
     title: 'Set aside frames not worth your time',
     body: 'Answers your culling questions for every photo and sets aside the ones your rule says fail, before anything else runs. You can keep any of them.',
-    needs: 'Fixer’s culling model, downloaded once. It runs on this Mac; no photo leaves it.',
+    needs: 'laya-base, a culling model downloaded once from Hugging Face: about 800 MB, plus several GB of tools to prepare it. It runs on this Mac; no photo leaves it. Licence CC BY-NC-SA 4.0, non-commercial use.',
     minutesPer1000: 6,
+    example: 'Set aside · Point of tension: "people or objects present, but nothing between them" · Connotation: "nothing suggested beyond what is shown". Your rule sets aside photos low on both.',
   },
   {
     id: 'describe',
@@ -28,6 +31,7 @@ export const CAPABILITIES: Capability[] = [
     body: 'Writes a description of each kept photo: subject, light, composition, mood. Descriptions are searchable.',
     needs: 'A vision model, on this Mac or online.',
     minutesPer1000: 40,
+    example: '"Night street scene: a figure seen from behind in front of a cinema mural; warm light from the left, deep shadow on the right. Quiet, a little lonely."',
   },
   {
     id: 'score',
@@ -35,6 +39,7 @@ export const CAPABILITIES: Capability[] = [
     body: 'Scores each kept photo from 1 to 10 through every perspective you choose, with the reasons behind each score.',
     needs: 'A vision model, on this Mac or online. It can be the same one that describes.',
     minutesPer1000: 55,
+    example: 'Street · 8/10: "the gesture and the mural answer each other; the bright sign on the right pulls the eye away." Framing · 6/10: "the horizon tilts without purpose."',
   },
   {
     id: 'rediscover',
@@ -43,6 +48,7 @@ export const CAPABILITIES: Capability[] = [
     needs: 'No AI of its own: it reads the scores.',
     minutesPer1000: 0,
     requires: 'score',
+    example: '"14 photos from 2019 score 8 or more on Street and were never posted." "Night, a single figure and strong side light recur across your best work."',
   },
 ]
 
