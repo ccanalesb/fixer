@@ -1,7 +1,8 @@
 // PROTOTYPE — throwaway. Proposed first use: the welcome screen's step cards,
 // extended to the agreed journey — archive (prepared in the background) →
 // capabilities → AI per capability, tested with a real photo → criteria in
-// full → which photos → review and start → results page.
+// full → which photos → review and start → results page, which fills in while
+// preparation and the culling model are still being made ready.
 import { useEffect, useMemo, useReducer, useState, type Dispatch, type ReactNode } from 'react'
 import { Button } from '../../components/ui/Button'
 import { Badge } from '../../components/ui/badges/Badge'
@@ -39,68 +40,181 @@ const NAV = [
   { id: 'processing', label: 'Processing' },
 ]
 
-export type JumpTo = 'start' | 'home-first' | 'home-complete' | 'shoot'
+export type JumpTo = 'start' | 'live' | 'home-first' | 'home-complete' | 'shoot'
+/** What goes wrong in the prototype, chosen from the switcher. */
+export type Trouble = 'none' | 'source-missing' | 'step-fails' | 'no-cull-model'
+
+const STARTING_CRITERIA = 'Starting criteria from Fixer, not learned from you. Edit them anytime; changes apply from the next run.'
+const PREP_STAGES = ['Reading the folder', 'Preparing previews and image features', 'Finding bursts', 'Grouping near-duplicates']
+/** Where preparation stops when the source is missing, and where a step fails. */
+const SOURCE_STOPS_AT = 14
+const STEP_FAILS_AT = 80
+
+interface Snapshot {
+  caps: string
+  ai: string
+  criteria: string
+  scope: string
+}
 
 export function ProposedFirstUse({
   photos,
   lenses,
   jumpTo = 'start',
+  trouble = 'none',
+  quitCount = 0,
 }: {
   photos: ProtoPhoto[]
   lenses: { name: string; active: boolean; description: string }[]
   jumpTo?: JumpTo
+  trouble?: Trouble
+  /** Bumped by "Quit and reopen Fixer": the component keeps its state, as Fixer would on disk. */
+  quitCount?: number
 }) {
-  const done = jumpTo !== 'start'
+  const live = jumpTo === 'live'
+  const done = jumpTo !== 'start' && !live
+  const setUp = done || live
   const [state, dispatch] = useReducer(reducer, photos, baseState)
-  const [step, setStep] = useState<Step>(1)
-  const [kind, setKind] = useState<'folder' | 'Lightroom catalog' | null>(done ? 'Lightroom catalog' : null)
-  const [prep, setPrep] = useState(done ? 100 : 0)
+  const [step, setStep] = useState<Step>(live ? 6 : 1)
+  const [kind, setKind] = useState<'folder' | 'Lightroom catalog' | null>(setUp ? 'Lightroom catalog' : null)
+  const [prep, setPrep] = useState(done ? 100 : live ? 30 : 0)
+  const [sourceFixed, setSourceFixed] = useState(false)
+  const [stepFixed, setStepFixed] = useState(false)
   const [caps, setCaps] = useState<Record<CapabilityId, boolean>>({ cull: true, describe: true, score: true, rediscover: true })
-  const [power, setPower] = useState<'mac' | 'key' | 'full' | null>(null)
-  const [cullModel, setCullModel] = useState<'idle' | 'downloading' | 'ready'>(done ? 'ready' : 'idle')
+  const [power, setPower] = useState<'mac' | 'key' | 'full' | null>(setUp ? 'mac' : null)
+  /** null = not downloaded yet; 0–100 = downloading and preparing; 100 = ready. */
+  const [cullDl, setCullDl] = useState<number | null>(done ? 100 : live ? 40 : null)
   const [assign, setAssign] = useState<Record<'describe' | 'score', Assignment>>({
-    describe: { modelId: done ? 'ollama-qwen' : null, test: done ? 'ok' : 'idle', consent: false },
-    score: { modelId: done ? 'ollama-qwen' : null, test: done ? 'ok' : 'idle', consent: false },
+    describe: { modelId: setUp ? 'ollama-qwen' : null, test: setUp ? 'ok' : 'idle', consent: false },
+    score: { modelId: setUp ? 'ollama-qwen' : null, test: setUp ? 'ok' : 'idle', consent: false },
   })
   const [lensState, setLensState] = useState(lenses)
   const [forecastLevel, setForecastLevel] = useState(8)
   const [rule, setRule] = useState({ failsAtMost: PROFILE.failsAtMost, strongAtLeast: PROFILE.strongAtLeast })
   const [scope, setScope] = useState('street3')
-  const [run, setRun] = useState<'none' | 'running' | 'done'>(done ? 'done' : 'none')
+  const [run, setRun] = useState<'none' | 'running' | 'done'>(done ? 'done' : live ? 'running' : 'none')
+  const [checked, setChecked] = useState(0)
   const [screen, setScreen] = useState<'results' | 'home' | 'shoot' | 'shoot-results'>(jumpTo === 'shoot' ? 'shoot' : done ? 'home' : 'results')
   const [shootDone, setShootDone] = useState(false)
   const [homeStage, setHomeStage] = useState<HomeStage>(jumpTo === 'home-complete' || jumpTo === 'shoot' ? 'complete' : 'first')
-  const [runProgress, setRunProgress] = useState(0)
+  const [reopened, setReopened] = useState<Snapshot | null>(null)
+  const [welcomeBack, setWelcomeBack] = useState<{ step: Step; prep: number } | null>(null)
+
+  const sourceMissing = trouble === 'source-missing' && !sourceFixed && prep >= SOURCE_STOPS_AT && prep < 25
+  const stepFailed = trouble === 'step-fails' && !stepFixed && prep >= STEP_FAILS_AT && prep < 100
+  const cullOffered = trouble !== 'no-cull-model'
 
   // Preparation runs in the background from the moment the archive is chosen.
+  // It stops where the source goes missing or a step fails, and resumes on Retry.
   useEffect(() => {
-    if (!kind || prep >= 100) return
-    const t = setTimeout(() => setPrep((p) => Math.min(100, p + 7)), 900)
+    if (!kind || prep >= 100 || sourceMissing || stepFailed) return
+    const t = setTimeout(() => {
+      setPrep((p) => {
+        const next = Math.min(100, p + 6)
+        if (trouble === 'source-missing' && !sourceFixed && p < SOURCE_STOPS_AT) return Math.min(next, SOURCE_STOPS_AT)
+        if (trouble === 'step-fails' && !stepFixed && p < STEP_FAILS_AT) return Math.min(next, STEP_FAILS_AT)
+        return next
+      })
+    }, 900)
     return () => clearTimeout(t)
-  }, [kind, prep])
+  }, [kind, prep, sourceMissing, stepFailed, trouble, sourceFixed, stepFixed])
 
+  // The culling model downloads and is prepared in the background too.
+  useEffect(() => {
+    if (cullDl === null || cullDl >= 100) return
+    const t = setTimeout(() => setCullDl((d) => Math.min(100, (d ?? 0) + 4)), 900)
+    return () => clearTimeout(t)
+  }, [cullDl])
+
+  const scopeObj = SCOPES.find((s) => s.id === scope)!
+  // Fixer prepares the photos chosen for the first run first; they are ready once
+  // reading has finished and their previews are made.
+  const scopeReady = prep < 25 ? 0 : Math.min(scopeObj.count, Math.round((scopeObj.count * (prep - 25)) / 25))
+  const cullWaiting = caps.cull && (cullDl ?? 0) < 100
+
+  // The first run checks photos as they become ready. Nothing else runs on a
+  // photo until it has been through culling, so the run waits for the model.
   useEffect(() => {
     if (run !== 'running') return
-    if (runProgress >= 100) {
+    if (checked >= scopeObj.count) {
       setRun('done')
+      setScreen('results')
       return
     }
-    const t = setTimeout(() => setRunProgress((p) => Math.min(100, p + 20)), 700)
+    if (cullWaiting || checked >= scopeReady) return
+    const t = setTimeout(() => setChecked((c) => Math.min(scopeReady, c + Math.ceil(scopeObj.count / 10))), 700)
     return () => clearTimeout(t)
-  }, [run, runProgress])
+  }, [run, checked, scopeReady, cullWaiting, scopeObj.count])
+
+  // Quitting keeps every choice; reopening lands on the same step.
+  useEffect(() => {
+    if (quitCount > 0) setWelcomeBack({ step, prep })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quitCount])
 
   const chosen = CAPABILITIES.filter((c) => caps[c.id])
   const needsVision = caps.describe || caps.score
-  const scopeObj = SCOPES.find((s) => s.id === scope)!
 
   const aiReady =
-    (!caps.cull || cullModel === 'ready') &&
+    (!caps.cull || cullDl !== null) &&
     (!caps.describe || assign.describe.test === 'ok') &&
     (!caps.score || assign.score.test === 'ok')
 
   const status = (s: Step): StepStatus => (s === step ? 'active' : s < step ? 'done' : 'locked')
+  const snapshot = (): Snapshot => ({
+    caps: JSON.stringify(caps),
+    ai: JSON.stringify(assign),
+    criteria: JSON.stringify([forecastLevel, rule, lensState.map((l) => l.active)]),
+    scope,
+  })
+  const changed = (k: keyof Snapshot) => !!reopened && reopened[k] !== snapshot()[k]
+  const reopen = (at: Step) => {
+    setReopened(snapshot())
+    setStep(at)
+  }
+  const closeReopened = () => {
+    setReopened(null)
+    setScreen('home')
+  }
 
-  if (run === 'done') {
+  const prepPanel = (
+    <PrepLine
+      prep={prep}
+      kind={kind}
+      sourceMissing={sourceMissing}
+      stepFailed={stepFailed}
+      onRetrySource={() => setSourceFixed(true)}
+      onRetryStep={() => setStepFixed(true)}
+    />
+  )
+
+  if (run === 'running') {
+    const sampleShown = Math.round((state.photos.length * checked) / scopeObj.count)
+    const partial = { ...state, photos: state.photos.slice(0, sampleShown) }
+    return (
+      <Results
+        state={partial}
+        dispatch={dispatch}
+        scopeLabel={scopeObj.label}
+        scopeCount={checked}
+        caps={caps}
+        forecastLevel={forecastLevel}
+        onHome={() => {}}
+        live={
+          <LiveRun
+            total={scopeObj.count}
+            ready={scopeReady}
+            checked={checked}
+            caps={caps}
+            cullDl={cullDl ?? 0}
+            prepPanel={prepPanel}
+          />
+        }
+      />
+    )
+  }
+
+  if (run === 'done' && !reopened) {
     const common = { state, dispatch, scopeLabel: scopeObj.label, scopeCount: scopeObj.count, caps, forecastLevel }
     const models = { describe: modelLabel(assign.describe.modelId), score: modelLabel(assign.score.modelId) }
     if (screen === 'shoot')
@@ -138,16 +252,32 @@ export function ProposedFirstUse({
         models={models}
         criteria={`${PROFILE.name} v1 · Forecast ${forecastLevel}+ · ${lensState.filter((l) => l.active).length} perspectives`}
         kind={kind ?? 'Lightroom catalog'}
+        onReopen={reopen}
       />
     )
   }
 
+  // When setup is reopened the archive step is left out, so numbering starts at 2 → 1.
+  const num = (s: Step) => (reopened ? s - 1 : s)
+
   return (
     <div className="min-h-screen bg-bg">
       <AppHeader items={NAV} active="insights" onNav={() => {}} />
+      {welcomeBack && !reopened && (
+        <TopNotice action={<Button size="sm" onClick={() => setWelcomeBack(null)}>OK</Button>}>
+          Welcome back. Your choices are kept and you are on step {welcomeBack.step}.{' '}
+          {kind && welcomeBack.prep < 100 && <>Preparation is continuing from where it stopped ({welcomeBack.prep}%).</>}
+          <Proposed />
+        </TopNotice>
+      )}
+      {reopened && (
+        <TopNotice action={<Button size="sm" variant="ghost" onClick={closeReopened}>Cancel</Button>}>
+          Setup, reopened with your current choices. Nothing changes until you review it at the end.<Proposed />
+        </TopNotice>
+      )}
       <PageMain>
         <div className="mx-auto mt-6 max-w-2xl text-center">
-          <h1 className="text-[32px] font-bold tracking-tight text-text mb-2">Welcome to Fixer</h1>
+          <h1 className="text-[32px] font-bold tracking-tight text-text mb-2">{reopened ? 'Setup' : 'Welcome to Fixer'}</h1>
           <p className="text-text-secondary">
             Fixer goes through your archive with criteria you can read and edit. It sets aside frames not worth your
             time, describes and scores the rest through perspectives you choose, and brings back strong work you’ve
@@ -155,53 +285,56 @@ export function ProposedFirstUse({
           </p>
 
           <div className="mt-8 space-y-3 text-left">
-            {/* 1 — Archive */}
-            <StepCard
-              n={1}
-              status={status(1)}
-              title="Choose where your photos are"
-              onChange={() => setStep(1)}
-              summary={
-                kind && (
-                  <>
-                    <div className="rounded-lg border border-border bg-surface px-3.5 py-3 text-left">
-                      <p className="text-sm font-semibold text-text">{kind === 'folder' ? 'Folder' : 'Lightroom catalog'}</p>
-                      <p className="mt-1 text-sm text-text">{kind === 'folder' ? '/Volumes/Photos/Fotos' : '/Volumes/Photos/Lightroom/Lightroom Catalog.lrcat'}</p>
-                      <p className="mt-1 text-sm text-text-tertiary">{ARCHIVE_COUNT.toLocaleString('en-US')} photos</p>
-                    </div>
-                    <PrepLine prep={prep} />
-                  </>
-                )
-              }
-            >
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <ChoiceCard
-                  title="A folder of photos"
-                  body="Any folder on this Mac or a drive. Fixer looks in every folder inside and reads the pixels and EXIF."
-                  action="Choose folder…"
-                  onChoose={() => {
-                    setKind('folder')
-                    setStep(2)
-                  }}
-                />
-                <ChoiceCard
-                  title="A Lightroom Classic catalog"
-                  body="The .lrcat file, usually in Pictures › Lightroom. Brings ratings, picks and keywords too."
-                  action="Choose .lrcat…"
-                  onChoose={() => {
-                    setKind('Lightroom catalog')
-                    setStep(2)
-                  }}
-                />
-              </div>
-              <p className="text-xs text-text-tertiary">
-                Fixer starts preparing your photos right away and keeps going while you set up the rest.<Proposed />
-              </p>
-            </StepCard>
+            {/* 1 — Archive (left out when setup is reopened) */}
+            {!reopened && (
+              <StepCard
+                n={1}
+                status={status(1)}
+                title="Choose where your photos are"
+                onChange={() => setStep(1)}
+                summary={
+                  kind && (
+                    <>
+                      <div className="rounded-lg border border-border bg-surface px-3.5 py-3 text-left">
+                        <p className="text-sm font-semibold text-text">{kind === 'folder' ? 'Folder' : 'Lightroom catalog'}</p>
+                        <p className="mt-1 text-sm text-text">{sourcePath(kind)}</p>
+                        <p className="mt-1 text-sm text-text-tertiary">{ARCHIVE_COUNT.toLocaleString('en-US')} photos</p>
+                      </div>
+                      {prepPanel}
+                    </>
+                  )
+                }
+              >
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <ChoiceCard
+                    title="A folder of photos"
+                    body="Any folder on this Mac or a drive. Fixer looks in every folder inside and reads the pixels, EXIF and XMP sidecars."
+                    action="Choose folder…"
+                    onChoose={() => {
+                      setKind('folder')
+                      setStep(2)
+                    }}
+                  />
+                  <ChoiceCard
+                    title="A Lightroom Classic catalog"
+                    body="The .lrcat file, usually in Pictures › Lightroom. Brings ratings, picks and keywords too."
+                    action="Choose .lrcat…"
+                    onChoose={() => {
+                      setKind('Lightroom catalog')
+                      setStep(2)
+                    }}
+                  />
+                </div>
+                <p className="text-xs text-text-tertiary">
+                  Fixer starts preparing your photos right away and keeps going while you set up the rest. The first time, it
+                  downloads an image model (about 350 MB) as part of it. If you close Fixer, it carries on when you reopen it.<Proposed />
+                </p>
+              </StepCard>
+            )}
 
             {/* 2 — Capabilities */}
             <StepCard
-              n={2}
+              n={num(2)}
               status={status(2)}
               title="Choose what Fixer does for you"
               onChange={() => setStep(2)}
@@ -220,11 +353,15 @@ export function ProposedFirstUse({
                         disabled={!!blocked}
                         onChange={(e) => setCaps({ ...caps, [c.id]: e.target.checked })}
                       />
-                      <div className="min-w-0">
+                      <div className="min-w-0 space-y-1.5">
                         <div className="text-sm font-semibold text-text">{c.title}</div>
                         <p className="text-sm text-text-secondary">{c.body}</p>
-                        <p className="mt-1 text-xs text-text-tertiary">
-                          Needs: {c.needs}
+                        <div className="rounded-base border border-border bg-surface px-3 py-2 text-xs text-text-secondary">
+                          <span className="font-semibold uppercase tracking-wide text-text-tertiary">Example</span> · {c.example}
+                          <Proposed />
+                        </div>
+                        <p className="text-xs text-text-tertiary">
+                          Needs: {c.id === 'cull' && !cullOffered ? 'a culling model you add. Fixer has none it can offer yet.' : c.needs}
                           {blocked && ' Turn on scoring to use it.'}
                         </p>
                       </div>
@@ -237,40 +374,49 @@ export function ProposedFirstUse({
 
             {/* 3 — AI per capability */}
             <StepCard
-              n={3}
+              n={num(3)}
               status={status(3)}
               title="Connect the AI each one needs"
               onChange={() => setStep(3)}
               summary={
                 <ul className="text-sm text-text-secondary space-y-0.5">
-                  {caps.cull && <li>Set aside: Fixer’s culling model, on this Mac</li>}
+                  {caps.cull && <li>Set aside: laya-base, on this Mac{(cullDl ?? 0) < 100 && ` (preparing, ${cullDl ?? 0}%)`}</li>}
                   {caps.describe && <li>Describe: {modelLabel(assign.describe.modelId)}</li>}
                   {caps.score && <li>Score: {modelLabel(assign.score.modelId)}</li>}
                 </ul>
               }
             >
-              {caps.cull && (
-                <AiRow title="Set aside frames" subtitle="Fixer’s culling model answers your culling questions and the Forecast.">
-                  {cullModel === 'ready' ? (
-                    <Badge variant="success">Ready on this Mac</Badge>
-                  ) : cullModel === 'downloading' ? (
-                    <div className="w-48"><ProgressBar value={60} label="Downloading" /></div>
-                  ) : (
+              {caps.cull && cullOffered && (
+                <AiRow title="Set aside frames" subtitle="laya-base answers your culling questions and the Forecast, on this Mac.">
+                  {cullDl === null ? (
                     <div className="flex flex-col items-end gap-1">
-                      <Button
-                        size="sm"
-                        variant="primary"
-                        onClick={() => {
-                          setCullModel('downloading')
-                          setTimeout(() => setCullModel('ready'), 1800)
-                        }}
-                      >
-                        Download
-                      </Button>
-                      <span className="text-xs text-text-tertiary">Size to be set<Proposed /></span>
+                      <Button size="sm" variant="primary" onClick={() => setCullDl(0)}>Download and prepare</Button>
+                      <span className="text-xs text-text-tertiary">About 800 MB, plus several GB of tools, once</span>
                     </div>
+                  ) : cullDl < 100 ? (
+                    <div className="w-56"><ProgressBar value={cullDl} label="Downloading and preparing" /></div>
+                  ) : (
+                    <Badge variant="success">Ready on this Mac</Badge>
                   )}
                 </AiRow>
+              )}
+              {caps.cull && cullOffered && (
+                <p className="-mt-1 text-xs text-text-tertiary">
+                  From thaitea/laya-vision on Hugging Face. Licence CC BY-NC-SA 4.0: non-commercial use, with attribution. Preparing it takes a few
+                  minutes and carries on in the background; you can continue now.<Proposed />
+                </p>
+              )}
+              {caps.cull && !cullOffered && (
+                <div className="rounded-card border border-border p-4 space-y-3">
+                  <div>
+                    <div className="text-sm font-semibold text-text">Set aside frames</div>
+                    <p className="text-sm text-text-secondary">This needs a culling model. There isn’t one Fixer can offer yet.<Proposed /></p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button size="sm">Add your own culling model…</Button>
+                    <Button size="sm" variant="ghost" onClick={() => setCaps({ ...caps, cull: false })}>Continue without it</Button>
+                  </div>
+                </div>
               )}
 
               {needsVision && (
@@ -313,12 +459,12 @@ export function ProposedFirstUse({
                   ))}
 
               <Button variant="primary" disabled={!aiReady} onClick={() => setStep(4)}>Continue</Button>
-              {!aiReady && <p className="text-xs text-text-tertiary">Continue unlocks when every chosen capability has an AI that answered its test.</p>}
+              {!aiReady && <p className="text-xs text-text-tertiary">Continue unlocks when every chosen capability has its AI: the culling model downloading, and the others answering their test.</p>}
             </StepCard>
 
             {/* 4 — Criteria */}
             <StepCard
-              n={4}
+              n={num(4)}
               status={status(4)}
               title="Read and edit your criteria"
               onChange={() => setStep(4)}
@@ -329,12 +475,8 @@ export function ProposedFirstUse({
                 </p>
               }
             >
-              <p className="text-sm text-text-secondary">
-                These are Fixer’s starting criteria. They are not learned from you. Change anything now, or start with them and change them later.
-              </p>
-              {caps.cull && (
-                <ProfileEditor rule={rule} setRule={setRule} />
-              )}
+              <p className="text-sm text-text-secondary">{STARTING_CRITERIA}<Proposed /></p>
+              {caps.cull && <ProfileEditor rule={rule} setRule={setRule} />}
               {caps.cull && (
                 <Card>
                   <h3 className="font-semibold text-text">Forecast</h3>
@@ -381,13 +523,17 @@ export function ProposedFirstUse({
 
             {/* 5 — Scope */}
             <StepCard
-              n={5}
+              n={num(5)}
               status={status(5)}
-              title="Choose which photos to start with"
+              title={reopened ? 'Choose which photos to run on' : 'Choose which photos to start with'}
               onChange={() => setStep(5)}
               summary={<p className="text-sm text-text-secondary">{scopeObj.label} · {scopeObj.count.toLocaleString('en-US')} photos</p>}
             >
-              <p className="text-sm text-text-secondary">Start small to see a result in minutes. The rest of your archive is offered afterwards, with what it will take.</p>
+              <p className="text-sm text-text-secondary">
+                {reopened
+                  ? 'Your choices apply from the next run. Pick photos to run on now, or save without running.'
+                  : 'Start small to see a result in minutes. Fixer prepares these photos first. The rest of your archive is offered afterwards, with what it will take.'}
+              </p>
               <div className="rounded-card border border-border divide-y divide-border">
                 {SCOPES.map((s) => (
                   <label key={s.id} className="flex items-center gap-3 p-3.5 cursor-pointer">
@@ -405,38 +551,56 @@ export function ProposedFirstUse({
             </StepCard>
 
             {/* 6 — Review and start */}
-            <StepCard n={6} status={status(6)} title="Review and start">
+            <StepCard n={num(6)} status={status(6)} title="Review and start">
               <dl className="rounded-card border border-border divide-y divide-border text-sm">
-                <ReviewRow label="Photos" value={`${scopeObj.label} · ${scopeObj.count.toLocaleString('en-US')}`} onChange={() => setStep(5)} />
-                <ReviewRow label="Fixer will" value={chosen.map((c) => c.title).join(' → ')} onChange={() => setStep(2)} />
+                <ReviewRow label="Photos" value={`${scopeObj.label} · ${scopeObj.count.toLocaleString('en-US')}`} onChange={() => setStep(5)} changed={changed('scope')} />
+                <ReviewRow label="Fixer will" value={chosen.map((c) => c.title).join(' → ')} onChange={() => setStep(2)} changed={changed('caps')} />
                 <ReviewRow
                   label="AI"
-                  value={[caps.cull && 'culling model on this Mac', caps.describe && modelLabel(assign.describe.modelId), caps.score && modelLabel(assign.score.modelId)].filter(Boolean).join(' · ')}
+                  value={[caps.cull && 'laya-base on this Mac', caps.describe && modelLabel(assign.describe.modelId), caps.score && modelLabel(assign.score.modelId)].filter(Boolean).join(' · ')}
                   onChange={() => setStep(3)}
+                  changed={changed('ai')}
                 />
                 <ReviewRow
                   label="Criteria"
                   value={`${caps.cull ? `${PROFILE.name} · Forecast ${forecastLevel}+ · ` : ''}${lensState.filter((l) => l.active).map((l) => l.name).join(', ')}`}
                   onChange={() => setStep(4)}
+                  changed={changed('criteria')}
                 />
-                <ReviewRow label="Takes about" value={estimate(scopeObj.count, caps)} />
+                {!reopened && (prep < 100 || cullWaiting) && (
+                  <ReviewRow
+                    label="Still preparing"
+                    value={[
+                      prep < 100 && `your photos (${prep}%; these ${scopeObj.count} come first)`,
+                      cullWaiting && `the culling model (${cullDl ?? 0}%; setting aside waits for it, and nothing else runs on a photo before it)`,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  />
+                )}
+                <ReviewRow label="Takes about" value={`${estimate(scopeObj.count, caps)}${cullWaiting ? ', plus a few minutes to finish preparing the culling model' : ''}`} />
                 <ReviewRow label={kind === 'folder' ? 'Files' : 'Lightroom'} value="Nothing is written. You decide after seeing the result." />
               </dl>
-              {prep < 100 && (
-                <p className="text-sm text-text-secondary">Fixer is still preparing your archive ({prep}%). The run starts on these photos as soon as they are ready.</p>
-              )}
-              {run === 'running' ? (
-                <ProgressBar value={runProgress} label="Setting aside, describing and scoring" />
+              {reopened ? (
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="primary" onClick={closeReopened}>Save and start on {scopeObj.label}</Button>
+                  <Button onClick={closeReopened}>Save without running</Button>
+                </div>
               ) : (
-                <Button
-                  variant="primary"
-                  onClick={() => {
-                    setRun('running')
-                    setRunProgress(0)
-                  }}
-                >
-                  Start
-                </Button>
+                <>
+                  <Button
+                    variant="primary"
+                    onClick={() => {
+                      setChecked(0)
+                      setRun('running')
+                    }}
+                  >
+                    Start
+                  </Button>
+                  {(prep < 100 || cullWaiting) && (
+                    <p className="text-xs text-text-tertiary">You can start now. The result page fills in as photos are ready.<Proposed /></p>
+                  )}
+                </>
               )}
               <p className="text-xs text-text-tertiary">The numbers here are illustrative.</p>
             </StepCard>
@@ -445,6 +609,10 @@ export function ProposedFirstUse({
       </PageMain>
     </div>
   )
+}
+
+function sourcePath(kind: 'folder' | 'Lightroom catalog') {
+  return kind === 'folder' ? '/Volumes/Photos/Fotos' : '/Volumes/Photos/Lightroom/Lightroom Catalog.lrcat'
 }
 
 type StepStatus = 'active' | 'done' | 'locked'
@@ -488,19 +656,122 @@ function ChoiceCard({ title, body, action, onChoose }: { title: string; body: st
   )
 }
 
-function PrepLine({ prep }: { prep: number }) {
-  const stages = ['Reading the folder', 'Building previews', 'Computing image embeddings', 'Detecting burst stacks', 'Grouping near-duplicates']
-  const at = Math.min(stages.length - 1, Math.floor(prep / 20))
+/** Archive preparation: its four steps, what is usable, and what went wrong. */
+function PrepLine({
+  prep,
+  kind,
+  sourceMissing,
+  stepFailed,
+  onRetrySource,
+  onRetryStep,
+}: {
+  prep: number
+  kind: 'folder' | 'Lightroom catalog' | null
+  sourceMissing: boolean
+  stepFailed: boolean
+  onRetrySource: () => void
+  onRetryStep: () => void
+}) {
+  const at = Math.min(PREP_STAGES.length - 1, Math.floor(prep / 25))
   if (prep >= 100) return <p className="text-sm text-success">Archive prepared. Bursts and near-duplicates are grouped.</p>
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-2">
       <div className="h-1.5 overflow-hidden rounded-full bg-surface">
-        <div className="h-full rounded-full bg-accent transition-[width] duration-300" style={{ width: `${prep}%` }} />
+        <div className={`h-full rounded-full transition-[width] duration-300 ${sourceMissing || stepFailed ? 'bg-error' : 'bg-accent'}`} style={{ width: `${prep}%` }} />
       </div>
-      <p className="text-xs text-text-tertiary">
-        {stages[at]} · {prep}%. You can browse Images meanwhile; it fills in after the first step.
-      </p>
+      <ol className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-xs sm:grid-cols-4">
+        {PREP_STAGES.map((s, i) => {
+          const failed = i === at && (sourceMissing || stepFailed)
+          return (
+            <li key={s} className={failed ? 'text-error font-medium' : i < at ? 'text-success' : i === at ? 'text-text' : 'text-text-tertiary'}>
+              {i < at ? '✓ ' : failed ? '✕ ' : i === at ? '● ' : '○ '}
+              {kind === 'Lightroom catalog' && i === 0 ? 'Reading the catalog' : s}
+            </li>
+          )
+        })}
+      </ol>
+      {sourceMissing ? (
+        <div role="status" className="rounded-base border border-error/25 bg-error/[0.06] p-3 text-sm space-y-2">
+          <p className="font-medium text-text">Fixer can’t find {kind ? sourcePath(kind) : 'your photos'}.</p>
+          <p className="text-text-secondary">
+            Is the drive or NAS connected? Preparation is paused at {prep}%. Nothing done so far is lost, and photos already read stay visible.<Proposed />
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="primary" onClick={onRetrySource}>Retry</Button>
+            <Button size="sm">Choose another location…</Button>
+          </div>
+        </div>
+      ) : stepFailed ? (
+        <div role="status" className="rounded-base border border-error/25 bg-error/[0.06] p-3 text-sm space-y-2">
+          <p className="font-medium text-text">Grouping near-duplicates failed: the similarity index could not be written (disk full).</p>
+          <p className="text-text-secondary">
+            Everything before it is ready: your photos, their previews and bursts. Setting aside, describing and scoring can go ahead.<Proposed />
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="primary" onClick={onRetryStep}>Retry this step</Button>
+            <Button size="sm" variant="ghost">See the log</Button>
+          </div>
+        </div>
+      ) : (
+        <p className="text-xs text-text-tertiary">
+          {PREP_STAGES[at]} · {prep}%. {prep >= 25 ? 'Your photos are in Images; previews fill in as they are made.' : 'Your photos appear in Images when this step finishes.'}
+        </p>
+      )}
     </div>
+  )
+}
+
+/** The status card at the top of the first result while it is still filling in. */
+function LiveRun({
+  total,
+  ready,
+  checked,
+  caps,
+  cullDl,
+  prepPanel,
+}: {
+  total: number
+  ready: number
+  checked: number
+  caps: Record<CapabilityId, boolean>
+  cullDl: number
+  prepPanel: ReactNode
+}) {
+  const waitingForCull = caps.cull && cullDl < 100
+  const Line = ({ ok, children }: { ok: boolean; children: ReactNode }) => (
+    <li className="flex gap-2">
+      <span className={ok ? 'text-success' : 'text-text-tertiary'}>{ok ? '✓' : '●'}</span>
+      <span className="text-text">{children}</span>
+    </li>
+  )
+  return (
+    <Card className="mb-8">
+      <h3 className="text-card-title text-text">Filling in</h3>
+      <p className="mt-1 text-sm text-text-secondary">
+        Fixer works on these photos as they are ready. You can leave this page; Insights shows the same progress.<Proposed />
+      </p>
+      <ul className="mt-3 space-y-1.5 text-sm">
+        <Line ok={ready >= total}>Your photos: {ready.toLocaleString('en-US')} of {total.toLocaleString('en-US')} prepared</Line>
+        {caps.cull && (
+          <Line ok={!waitingForCull}>
+            {waitingForCull
+              ? `Waiting for the culling model (${cullDl}%). Nothing else runs on a photo before it has been through culling.`
+              : 'Culling model ready on this Mac'}
+          </Line>
+        )}
+        <Line ok={checked >= total}>
+          Checked {checked.toLocaleString('en-US')} of {total.toLocaleString('en-US')}
+          {caps.cull && ' · describing and scoring run only on photos kept by culling'}
+        </Line>
+      </ul>
+      <div className="mt-4">
+        <ProgressBar value={Math.round((checked / total) * 100)} label="First result" />
+      </div>
+      <div className="mt-4 border-t border-border pt-3">
+        <div className="text-xs font-semibold uppercase tracking-wide text-text-tertiary mb-2">The whole archive</div>
+        {prepPanel}
+      </div>
+    </Card>
   )
 }
 
@@ -640,11 +911,14 @@ function ProfileEditor({ rule, setRule }: { rule: { failsAtMost: number; strongA
   )
 }
 
-function ReviewRow({ label, value, onChange }: { label: string; value: string; onChange?: () => void }) {
+function ReviewRow({ label, value, onChange, changed }: { label: string; value: string; onChange?: () => void; changed?: boolean }) {
   return (
     <div className="flex items-start gap-3 px-4 py-2.5">
       <dt className="w-28 shrink-0 text-text-tertiary">{label}</dt>
-      <dd className="flex-1 text-text">{value}</dd>
+      <dd className="flex-1 text-text">
+        {value}
+        {changed && <span className="ml-2"><Badge variant="accent">Changed</Badge></span>}
+      </dd>
       {onChange && <button className="shrink-0 text-sm font-medium text-accent hover:underline" onClick={onChange}>Change</button>}
     </div>
   )
@@ -678,6 +952,7 @@ function Results({
   onHome,
   title,
   setupNotice = true,
+  live,
 }: {
   state: ProtoState
   dispatch: Dispatch<Action>
@@ -688,6 +963,8 @@ function Results({
   onHome: () => void
   title?: string
   setupNotice?: boolean
+  /** While the first run is still filling in: its status card. */
+  live?: ReactNode
 }) {
   const [tab, setTab] = useState<DecisionFilter>('all')
   const [openKey, setOpenKey] = useState<string | null>(null)
@@ -711,7 +988,9 @@ function Results({
   return (
     <div className="min-h-screen bg-bg">
       <AppHeader items={NAV} active="images" onNav={(id) => id === 'insights' && onHome()} />
-      {setupNotice ? (
+      {live ? (
+        <TopNotice>Setup is finished. Your first result fills in below as photos are ready.<Proposed /></TopNotice>
+      ) : setupNotice ? (
         <TopNotice action={<Button size="sm" onClick={onHome}>Done</Button>}>
           Setup is finished. From now on, Insights is your starting point.<Proposed />
         </TopNotice>
@@ -723,9 +1002,10 @@ function Results({
       <PageMain>
         <PageTitle
           title={title ?? `${scopeLabel}: first result`}
-          subtitle={<>Finished just now · {scopeCount.toLocaleString('en-US')} photos<Proposed /></>}
-          actions={<Button size="sm" onClick={() => setWriteOpen(true)}>Carry to Lightroom…</Button>}
+          subtitle={live ? <>In progress · {scopeCount.toLocaleString('en-US')} photos checked so far<Proposed /></> : <>Finished just now · {scopeCount.toLocaleString('en-US')} photos<Proposed /></>}
+          actions={live ? undefined : <Button size="sm" onClick={() => setWriteOpen(true)}>Carry to Lightroom…</Button>}
         />
+        {live}
 
         <Card className="mb-8">
           <div className="grid gap-6 md:grid-cols-[1fr_auto]">
@@ -776,7 +1056,7 @@ function Results({
           <PhotoGrid state={state} photos={visible} onOpen={setOpenKey} />
         </div>
 
-        <Card className="mt-10">
+        {!live && <Card className="mt-10">
           <h3 className="font-semibold text-text">Next</h3>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-3 text-sm text-text-secondary">
             <span>
@@ -784,7 +1064,7 @@ function Results({
             </span>
             <Button size="sm">Review and start…</Button>
           </div>
-        </Card>
+        </Card>}
       </PageMain>
 
       {openPhoto && (
@@ -822,6 +1102,7 @@ function Home({
   models,
   criteria,
   kind,
+  onReopen,
 }: {
   state: ProtoState
   dispatch: Dispatch<Action>
@@ -838,6 +1119,8 @@ function Home({
   models: { describe: string; score: string }
   criteria: string
   kind: 'folder' | 'Lightroom catalog'
+  /** Reopens setup at a step (2 = capabilities, 3 = AI), with current choices filled in. */
+  onReopen: (step: 2 | 3) => void
 }) {
   const [reviewOpen, setReviewOpen] = useState(false)
   const [writeOpen, setWriteOpen] = useState(false)
@@ -954,10 +1237,10 @@ function Home({
             <Card padding="none">
               <div className="p-4 pb-2 flex items-center justify-between">
                 <h3 className="font-semibold text-text">AI helpers</h3>
-                <button className="text-sm font-medium text-accent hover:underline">Open</button>
+                <button className="text-sm font-medium text-accent hover:underline" onClick={() => onReopen(3)}>Change…</button>
               </div>
               <div className="divide-y divide-border text-sm">
-                {caps.cull && <HelperLine task="Set aside" model="Fixer’s culling model · this Mac" />}
+                {caps.cull && <HelperLine task="Set aside" model="laya-base · this Mac · CC BY-NC-SA 4.0" />}
                 {caps.describe && <HelperLine task="Describe" model={models.describe} />}
                 {caps.score && <HelperLine task="Score" model={models.score} />}
               </div>
@@ -969,6 +1252,7 @@ function Home({
                 <button className="text-sm font-medium text-accent hover:underline">Edit</button>
               </div>
               <p className="mt-1 text-sm text-text-secondary">{criteria}</p>
+              <p className="mt-1 text-xs text-text-tertiary">{STARTING_CRITERIA}</p>
             </Card>
 
             <Card>
@@ -984,7 +1268,7 @@ function Home({
             </Card>
 
             <p className="text-sm text-text-tertiary">
-              <button className="font-medium text-accent hover:underline">Reopen setup</button> to change your archive or what Fixer does.<Proposed />
+              <button className="font-medium text-accent hover:underline" onClick={() => onReopen(2)}>Reopen setup</button> to change your archive or what Fixer does.<Proposed />
             </p>
           </div>
         </div>

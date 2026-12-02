@@ -10,7 +10,7 @@ import { ImagesAPI, PerspectivesAPI, type ImageView } from '../../services/api'
 import { thumbnailUrl } from '../../utils/imageUrl'
 import { ShowProposed } from '../prototype-navigation/shared'
 import type { ProtoPhoto } from '../prototype-navigation/state'
-import { ProposedFirstUse, type JumpTo } from './ProposedFirstUse'
+import { ProposedFirstUse, type JumpTo, type Trouble } from './ProposedFirstUse'
 import { NEW_SHOOT_STEPS, TodayFirstUse } from './TodayFirstUse'
 
 const VARIANTS = [
@@ -29,6 +29,8 @@ export function FirstUsePrototypePage() {
   const [showNew, setShowNew] = useState(false)
   const [epoch, setEpoch] = useState(0)
   const [jumpTo, setJumpTo] = useState<JumpTo>('start')
+  const [trouble, setTrouble] = useState<Trouble>('none')
+  const [quitCount, setQuitCount] = useState(0)
 
   useEffect(() => {
     Promise.all([ImagesAPI.listCatalog({ limit: 24, sort_by_date: 'newest' }), PerspectivesAPI.list()])
@@ -75,7 +77,7 @@ export function FirstUsePrototypePage() {
 
   return (
     <ShowProposed.Provider value={showNew}>
-      {variant === 'today' ? <TodayFirstUse /> : variant === 'today-shoot' ? <TodayFirstUse key="shoot" steps={NEW_SHOOT_STEPS} title="A new shoot today" /> : <ProposedFirstUse key={`${epoch}-${jumpTo}`} photos={photos} lenses={lenses} jumpTo={jumpTo} />}
+      {variant === 'today' ? <TodayFirstUse /> : variant === 'today-shoot' ? <TodayFirstUse key="shoot" steps={NEW_SHOOT_STEPS} title="A new shoot today" /> : <ProposedFirstUse key={`${epoch}-${jumpTo}`} photos={photos} lenses={lenses} jumpTo={jumpTo} trouble={trouble} quitCount={quitCount} />}
       <PrototypeSwitcher variants={VARIANTS} current={variant} onChange={set}>
         <div className="flex items-center gap-2 rounded-full bg-black text-white shadow-deep px-3 py-1.5 text-xs">
           <label className="flex items-center gap-1 cursor-pointer">
@@ -93,10 +95,20 @@ export function FirstUsePrototypePage() {
             className="bg-transparent text-white outline-none"
           >
             <option className="text-black" value="start">Jump to: setup</option>
+            <option className="text-black" value="live">Jump to: first result, still preparing</option>
             <option className="text-black" value="home-first">Jump to: after the first result</option>
             <option className="text-black" value="home-complete">Jump to: archive done</option>
             <option className="text-black" value="shoot">Jump to: a new shoot</option>
           </select>
+          <span className="opacity-40">|</span>
+          <select value={trouble} onChange={(e) => setTrouble(e.target.value as Trouble)} className="bg-transparent text-white outline-none">
+            <option className="text-black" value="none">Everything works</option>
+            <option className="text-black" value="source-missing">Folder not found</option>
+            <option className="text-black" value="step-fails">A preparation step fails</option>
+            <option className="text-black" value="no-cull-model">No culling model to offer</option>
+          </select>
+          <span className="opacity-40">|</span>
+          <button onClick={() => setQuitCount((n) => n + 1)} className="hover:underline">Quit and reopen Fixer</button>
         </div>
       </PrototypeSwitcher>
     </ShowProposed.Provider>

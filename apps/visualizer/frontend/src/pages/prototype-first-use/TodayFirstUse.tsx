@@ -40,7 +40,7 @@ export const FIRST_USE_STEPS: TodayStep[] = [
     title: 'Images fills in',
     where: 'Images',
     does: 'Browses photos while the import runs.',
-    breaks: 'This is the end of the guided path. Nothing points to what Fixer can do next.',
+    breaks: 'This is the end of the guided path. Nothing points to what Fixer can do next. If the folder is not there (a NAS not mounted), the import ends with no photos and no message. Closing Fixer mid-import marks it failed; it has to be retried by hand. Only a failed model download gets its own message.',
   },
   {
     img: providers,
