@@ -1,5 +1,5 @@
 // PROTOTYPE — throwaway. First use, today vs proposed, on one route:
-// /prototype/first-use?variant=today|today-shoot|today-criteria|proposed|criteria. Photos and perspectives are
+// /prototype/first-use?variant=today|today-shoot|today-criteria|today-continuity|proposed|criteria|continuity. Photos and perspectives are
 // read from the running backend; everything else is in memory. Nothing is
 // written anywhere.
 import { useEffect, useState } from 'react'
@@ -12,15 +12,19 @@ import { ShowProposed } from '../prototype-navigation/shared'
 import type { ProtoPhoto } from '../prototype-navigation/state'
 import { ProposedFirstUse, type JumpTo, type Trouble } from './ProposedFirstUse'
 import { ProposedCriteria } from './ProposedCriteria'
+import { ProposedContinuity, type ContinuityAt } from './ProposedContinuity'
 import { NEW_SHOOT_STEPS, TodayFirstUse } from './TodayFirstUse'
 import { CRITERIA_STEPS } from './todayCriteriaSteps'
+import { CONTINUITY_STEPS } from './todayContinuitySteps'
 
 const VARIANTS = [
   { key: 'today', name: 'Today: first use' },
   { key: 'today-shoot', name: 'Today: a new shoot' },
   { key: 'today-criteria', name: 'Today: changing criteria' },
+  { key: 'today-continuity', name: 'Today: following work' },
   { key: 'proposed', name: 'Proposed' },
   { key: 'criteria', name: 'Proposed: criteria' },
+  { key: 'continuity', name: 'Proposed: following work' },
 ]
 
 type Lens = { name: string; active: boolean; description: string }
@@ -35,6 +39,7 @@ export function FirstUsePrototypePage() {
   const [jumpTo, setJumpTo] = useState<JumpTo>('start')
   const [trouble, setTrouble] = useState<Trouble>('none')
   const [quitCount, setQuitCount] = useState(0)
+  const [continuityAt, setContinuityAt] = useState<ContinuityAt>('home')
 
   useEffect(() => {
     Promise.all([ImagesAPI.listCatalog({ limit: 24, sort_by_date: 'newest' }), PerspectivesAPI.list()])
@@ -87,6 +92,10 @@ export function FirstUsePrototypePage() {
         <TodayFirstUse key="shoot" steps={NEW_SHOOT_STEPS} title="A new shoot today" />
       ) : variant === 'today-criteria' ? (
         <TodayFirstUse key="criteria" steps={CRITERIA_STEPS} title="Changing criteria today" />
+      ) : variant === 'today-continuity' ? (
+        <TodayFirstUse key="continuity" steps={CONTINUITY_STEPS} title="Following work today" />
+      ) : variant === 'continuity' ? (
+        <ProposedContinuity key={`${epoch}-${continuityAt}`} photos={photos} lenses={lenses} at={continuityAt} />
       ) : variant === 'criteria' ? (
         <ProposedCriteria key={epoch} photos={photos} lenses={lenses} />
       ) : <ProposedFirstUse key={`${epoch}-${jumpTo}`} photos={photos} lenses={lenses} jumpTo={jumpTo} trouble={trouble} quitCount={quitCount} />}
@@ -98,6 +107,19 @@ export function FirstUsePrototypePage() {
           <span className="opacity-40">|</span>
           <button onClick={() => setEpoch((e) => e + 1)} className="hover:underline">Restart</button>
           <span className="opacity-40">|</span>
+          {variant === 'continuity' ? (
+            <select value={continuityAt} onChange={(e) => setContinuityAt(e.target.value as ContinuityAt)} className="bg-transparent text-white outline-none">
+              <option className="text-black" value="home">Start at: Insights, Street 4 running</option>
+              <option className="text-black" value="activity">Start at: Activity</option>
+              <option className="text-black" value="paused">Start at: the AI stops answering</option>
+              <option className="text-black" value="waiting">Start at: an online limit is reached</option>
+              <option className="text-black" value="stopped">Start at: a run stopped by you</option>
+              <option className="text-black" value="finish">Start at: Rediscover, Street 4 about to finish</option>
+              <option className="text-black" value="old">Start at: a result made under older criteria</option>
+              <option className="text-black" value="photo">Start at: what Fixer wrote to a photo</option>
+            </select>
+          ) : (
+          <>
           <select
             value={jumpTo}
             onChange={(e) => {
@@ -121,6 +143,8 @@ export function FirstUsePrototypePage() {
           </select>
           <span className="opacity-40">|</span>
           <button onClick={() => setQuitCount((n) => n + 1)} className="hover:underline">Quit and reopen Fixer</button>
+          </>
+          )}
         </div>
       </PrototypeSwitcher>
     </ShowProposed.Provider>
