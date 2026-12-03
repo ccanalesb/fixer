@@ -4,6 +4,7 @@
 import type { Server as HttpServer } from 'node:http';
 import type { Server as SocketIOServer } from 'socket.io';
 import { stopRunningConversions } from '../jobs/handlers/app-model-install.js';
+import { stopAutoSync } from '../jobs/auto-sync.js';
 import { stopJobProcessor } from '../jobs/processor.js';
 import { resetSocketServer } from '../websocket/events.js';
 
@@ -15,6 +16,7 @@ export interface ShutdownDeps {
 
 export function runGracefulShutdown(deps: ShutdownDeps, signal: string): void {
   deps.onSignal?.(signal);
+  stopAutoSync();
   stopJobProcessor();
   stopRunningConversions();
   resetSocketServer();

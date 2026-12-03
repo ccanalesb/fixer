@@ -16,6 +16,7 @@ import {
   upgradeLibrarySchema,
 } from '../db/library/bootstrap.js';
 import { storeImagesBatch, updateImageKeywordsBatch } from '../db/library/catalog.js';
+import { recordNewPhotos } from '../db/library/new-photos.js';
 import { libraryWrite } from '../db/library/write.js';
 import {
   markNewlyRemovedLightroomPhotos,
@@ -221,7 +222,13 @@ export async function syncCatalog(
       }
     }
 
-    const added = records.length ? libraryWrite(libDb, () => storeImagesBatch(libDb, records)) : 0;
+    const added = records.length
+      ? libraryWrite(libDb, () => {
+          const stored = storeImagesBatch(libDb, records);
+          recordNewPhotos(libDb, records.map((r) => r.key));
+          return stored;
+        })
+      : 0;
 
     // Every run rather than only for new ids: a photo turned in Lightroom Classic after it
     // was synced has a stale cache JPEG and outputs made from it.

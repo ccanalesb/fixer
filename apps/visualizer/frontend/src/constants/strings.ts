@@ -1373,6 +1373,15 @@ export const REVIEW_AND_START_LEAD_DRAFT = 'As you left it. Change anything befo
 export const REVIEW_AND_START_DISCARD = 'Discard changes'
 export const REVIEW_AND_START_LOADING = 'Loading your request…'
 
+// Home: a new shoot found on sync
+export const NEW_SHOOT_OFFER = (count: number, when: string | null) =>
+  `${count.toLocaleString('en-US')} new ${count === 1 ? 'photo' : 'photos'}${when ? ` from ${when}` : ''}. Review ${count === 1 ? 'it' : 'them'}?`
+export const NEW_SHOOT_FOUND = (archive: 'folder' | 'catalog', folderName: string | null) =>
+  `Found when Fixer synced your ${archive}${folderName ? ` · ${folderName}` : ''}`
+export const NEW_SHOOT_BADGE = 'New'
+export const NEW_SHOOT_SAME_CHOICES = 'Same choices as last time; change anything before starting.'
+export const NEW_SHOOT_OPENING = 'Opening…'
+
 export const RS_PHOTOS = 'Photos'
 export const RS_SCOPE_ALL = 'The whole archive'
 export const RS_SCOPE_FOLDER = 'A folder'
