@@ -7,11 +7,14 @@ import {
   DescriptionsAPI,
   FrameSubstanceAPI,
   ImagesAPI,
+  LrWritebackAPI,
   PerspectivesAPI,
   ProvidersAPI,
   ScoresAPI,
   type CullReviewDetail,
   type ImageDetailResponse,
+  type LrWritebackPhotoDetailResponse,
+  type LrWritebackSettingsResponse,
 } from '../../../services/api'
 import { ImageDetailModal } from '../../image-view/ImageDetailModal'
 import { modalPropsFor } from '../../image-view/modalView'
@@ -25,7 +28,10 @@ import {
   DECISION_REASON_FORECAST,
   DECISION_SET_ASIDE_ACTION,
   DECISION_SET_ASIDE_BY_YOU_NOTE,
+  KEEP_REMOVE_REJECT,
   SCORE_FORECAST_DOES_NOT_APPLY,
+  WRITE_PREVIEW_CONFIRM,
+  WRITE_PREVIEW_REJECT_REMOVED,
 } from '../../../constants/strings'
 import { deleteMatching } from '../../../data/cache'
 import { cullingChanged } from '../../../data'
@@ -81,6 +87,31 @@ const FORECAST_SET_ASIDE = detail({
   },
 })
 
+const WRITEBACK_SETTINGS: LrWritebackSettingsResponse = {
+  write_stars: false,
+  write_reject: true,
+  stars_profile_slug: null,
+  active_profile_slugs: ['default'],
+  active_profiles: [{ slug: 'default', name: 'Default culling profile' }],
+  catalog_kind: 'lightroom',
+  catalog_path: '/cat.lrcat',
+  catalog_write_available: true,
+  catalog_write_unavailable_reason: null,
+  counts: { stars: { pending: 0, written: 0, skipped: 0 }, reject: { pending: 0, written: 1, skipped: 0 } },
+}
+
+const FIXER_REJECT: LrWritebackPhotoDetailResponse = {
+  image_key: KEY,
+  rating: { live: null, app_wrote: false, before_label: null, undo_available: false, user_changed: false },
+  flag: { live_pick: -1, app_wrote_reject: true, undo_available: true, user_changed: false },
+  keywords: ['lrt-auto-reject'],
+  strong_dimensions_line: null,
+  written_at: '2026-10-24T18:51:00',
+  written_file_label: null,
+  user_changed_message: null,
+  written_by: { stars: null, reject: { id: 'run-1', name: 'Street 4', type: 'batch_analyze' } },
+}
+
 function openPhoto() {
   return render(
     <MemoryRouter>
@@ -117,6 +148,7 @@ describe('A photo opened from Photos: its decision, Keep and Set aside', () => {
     vi.spyOn(DescriptionsAPI, 'get').mockResolvedValue({ description: null } as Awaited<
       ReturnType<typeof DescriptionsAPI.get>
     >)
+    vi.spyOn(LrWritebackAPI, 'getSettings').mockResolvedValue({ ...WRITEBACK_SETTINGS, write_reject: false })
     vi.spyOn(FrameSubstanceAPI, 'get').mockResolvedValue({
       image_key: KEY,
       has_detection_run: false,
@@ -180,6 +212,36 @@ describe('A photo opened from Photos: its decision, Keep and Set aside', () => {
     expect(screen.getAllByText(DECISION_KEPT_BY_YOU).length).toBeGreaterThan(0)
     expect(screen.getByText(DECISION_DESCRIPTION_WAITS, { exact: false })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: DECISION_KEEP })).toBeDisabled()
+  })
+
+  it('a photo you kept that still has the reject Fixer wrote offers to remove it, only through a preview', async () => {
+    vi.mocked(CullAPI.photoDetail).mockResolvedValue(detail({ decision: 'kept', decided_by: 'you', verdict: 'passed' }))
+    vi.mocked(LrWritebackAPI.getSettings).mockResolvedValue(WRITEBACK_SETTINGS)
+    vi.spyOn(LrWritebackAPI, 'getPhoto').mockResolvedValue(FIXER_REJECT)
+    const preview = vi.spyOn(LrWritebackAPI, 'preview').mockResolvedValue({
+      catalog_kind: 'lightroom',
+      kinds: ['reject'],
+      photos: 1,
+      changed: 1,
+      stars: 0,
+      stars_removed: 0,
+      reject: 0,
+      reject_removed: 1,
+      not_found: 0,
+      protected_count: 0,
+      protected: [],
+      sample: [],
+      live_read_error: null,
+    })
+    const write = vi.spyOn(LrWritebackAPI, 'write').mockResolvedValue({ job_id: 'w1' })
+    openPhoto()
+
+    fireEvent.click(await screen.findByRole('button', { name: KEEP_REMOVE_REJECT }))
+    expect(await screen.findByText(WRITE_PREVIEW_REJECT_REMOVED(1))).toBeInTheDocument()
+    expect(preview).toHaveBeenCalledWith({ image_keys: [KEY], kinds: ['reject'] })
+    expect(write).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: WRITE_PREVIEW_CONFIRM(1) }))
+    await waitFor(() => expect(write).toHaveBeenCalledWith({ image_keys: [KEY], kinds: ['reject'] }))
   })
 
   it('sets a kept photo aside, writing nothing to Lightroom', async () => {

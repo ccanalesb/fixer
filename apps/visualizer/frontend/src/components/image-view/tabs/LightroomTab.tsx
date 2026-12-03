@@ -3,6 +3,7 @@ import { keys, useQuery } from '../../../data'
 import { Button } from '../../ui/Button/Button'
 import {
   LABEL_KEYWORDS,
+  LIGHTROOM_READ_FAILED,
   LR_WRITEBACK_APP_KEYWORDS,
   LR_WRITEBACK_BEFORE_NO_RATING,
   LR_WRITEBACK_DETAIL_SECTION,
@@ -17,6 +18,8 @@ import {
 } from '../../../constants/strings'
 import { isCatalogPick, isCatalogRejected } from '../../../utils/catalogPick'
 import { ActionArea, ActionRow, Fact, FactsBlock } from '../detail-blocks'
+import { WrittenByFixer } from './WrittenByFixer'
+import { fetchWritebackReadout } from './writebackReadout'
 
 function starsValue(image: ImageView, detail: LrWritebackPhotoDetailResponse | null): string {
   if (!detail) return typeof image.rating === 'number' && image.rating > 0 ? `${image.rating}★` : 'no rating'
@@ -33,17 +36,10 @@ function flagValue(image: ImageView, detail: LrWritebackPhotoDetailResponse | nu
   return detail.flag.app_wrote_reject ? 'written by the app' : 'not written'
 }
 
-async function fetchLrWritebackPhoto(imageKey: string): Promise<LrWritebackPhotoDetailResponse | null> {
-  try {
-    return await LrWritebackAPI.getPhoto(imageKey)
-  } catch {
-    return null
-  }
-}
-
 /** What Lightroom Classic holds for the photo, including what the app wrote there. */
 export function LightroomTab({ image }: { image: ImageView }) {
-  const detail = useQuery(keys.lrWriteback.photo(image.key), () => fetchLrWritebackPhoto(image.key))
+  const readout = useQuery(keys.lrWriteback.readout(image.key), () => fetchWritebackReadout(image.key))
+  const detail = readout.detail
 
   const undo = async (kind: 'stars' | 'reject') => {
     await LrWritebackAPI.undo(image.key, kind)
@@ -86,6 +82,12 @@ export function LightroomTab({ image }: { image: ImageView }) {
           value={detail && detail.keywords.length > 0 ? detail.keywords.join(', ') : null}
         />
       </FactsBlock>
+      {detail ? <WrittenByFixer detail={detail} isFolder={false} /> : null}
+      {readout.error ? (
+        <p className="text-xs text-error" role="alert">
+          {LIGHTROOM_READ_FAILED} {readout.error}
+        </p>
+      ) : null}
       {detail?.strong_dimensions_line ? (
         <p className="text-xs text-text-secondary">{detail.strong_dimensions_line}</p>
       ) : null}

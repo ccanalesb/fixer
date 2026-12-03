@@ -13,7 +13,6 @@ import { recordCullUserAction } from '../src/db/library/cull-user-actions.js';
 import { isSentByHand } from '../src/db/library/sent-by-hand.js';
 import { isPhotoFilteredAndNotSentByHand } from '../src/db/library/cull-verdicts.js';
 import { decideWriteback } from '../src/lightroom/writeback-decision.js';
-import { planRejectPhoto } from '../src/lightroom/writeback-plan-reject.js';
 import { getLrWritebackSettings, patchLrWritebackSettings } from '../src/db/library/lr-writeback-settings.js';
 import { dropFilteredPhotosFromDescribeAndScoringSelection } from '../src/jobs/handlers/common.js';
 import { LibraryFixture } from './helpers/library-fixture.js';
@@ -93,36 +92,16 @@ describe('sent_by_hand from actions when verdict column is 0', () => {
 });
 
 describe('set aside by you', () => {
-  it('is protected from re-decides and writes no reject to Lightroom on its own', () => {
+  it('is protected from re-decides and earns a reject for the next confirmed write', () => {
     const db = openLib();
     recordCullUserAction(db, KEY, 'set_aside_by_hand');
     expect(isSentByHand(db, KEY)).toBe(false);
     expect(isPhotoFilteredAndNotSentByHand(db, KEY)).toBe(true);
     patchLrWritebackSettings(db, { write_reject: true, write_stars: false });
     expect(decideWriteback(db, getLrWritebackSettings(db), KEY, null).reject).toEqual({
-      want: false,
+      want: true,
       why: 'set_aside_by_hand',
     });
     db.close();
-  });
-
-  it('leaves a reject Fixer already wrote as it is', async () => {
-    const db = openLib();
-    recordCullUserAction(db, KEY, 'set_aside_by_hand');
-    patchLrWritebackSettings(db, { write_reject: true, write_stars: false });
-    const touched: string[] = [];
-    const catalog = new Proxy({}, { get: (_t, name) => () => touched.push(String(name)) });
-    const planned = await planRejectPhoto(
-      { db, catalog: catalog as never, tally: {} as never, starsVersionId: null },
-      {
-        imageKey: KEY,
-        live: { pick: -1, rating: 0 } as never,
-        writeNow: true,
-        decision: decideWriteback(db, getLrWritebackSettings(db), KEY, null),
-      },
-    );
-    db.close();
-    expect(planned).toBeNull();
-    expect(touched).toEqual([]);
   });
 });

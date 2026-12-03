@@ -9,6 +9,7 @@ import { IdentityRedirect, ImagesRedirect, ProcessingRoute } from './routes/lega
 import { StackSuggestionsPage } from './pages/StackSuggestionsPage'
 import { ActivityPage } from './pages/ActivityPage'
 import { RunResultPage } from './pages/RunResultPage'
+import { SettingsPage } from './pages/SettingsPage'
 import { ThemeProvider } from './contexts/ThemeContext'
 import { REVIEW_AND_START_ROUTE } from './constants/strings'
 
@@ -33,6 +34,7 @@ function App() {
             <Route path="descriptions" element={<Navigate to={REVIEW_AND_START_ROUTE} replace />} />
             <Route path="activity" element={<ErrorBoundary><ActivityPage /></ErrorBoundary>} />
             <Route path="activity/:runId" element={<ErrorBoundary><RunResultPage /></ErrorBoundary>} />
+            <Route path="settings" element={<ErrorBoundary><SettingsPage /></ErrorBoundary>} />
             <Route path="jobs" element={<Navigate to="/activity" replace />} />
             <Route
               path="providers"
