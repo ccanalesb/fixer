@@ -7891,6 +7891,8 @@ export interface components {
             decided_at: string | null;
             /** @description The culling profiles were chosen for one run; current holds the same criteria at their current versions */
             chosen_for_run: boolean;
+            /** @description Photos a re-decide under current decides from answers already stored, with no AI */
+            redecidable: number;
         } | null;
         CriterionRef: {
             kind: components["schemas"]["CriterionKind"];
@@ -9364,6 +9366,7 @@ export interface components {
                 combine: "any" | "all";
                 for_this_run: boolean;
                 forecast: boolean;
+                forecast_version: number | null;
                 model: string | null;
                 readiness: components["schemas"]["PlanReadiness"];
                 redecide_only: boolean;

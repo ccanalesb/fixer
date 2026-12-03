@@ -17,6 +17,7 @@ import { tick } from '../src/jobs/processor.js';
 import { getCurrentPipelineSetting } from '../src/db/library/cull-pipeline.js';
 import { duplicateCullProfile } from '../src/db/library/cull-profiles-mutations.js';
 import { readCriterionContent } from '../src/db/library/criterion-versions.js';
+import type { ProfileContent } from '../src/criteria/content.js';
 import { criteriaEffect } from '../src/criteria/effect.js';
 import { criteriaMadeUnder, latestCheckedScope } from '../src/criteria/made-under.js';
 import { criteriaOverview } from '../src/criteria/overview.js';
@@ -245,6 +246,34 @@ describe('a run that chooses its culling profiles', () => {
     });
     await runJob(REDECIDE_JOB_TYPE, jobForRequest(withLib((db) => currentWorkRequest(db).request)).metadata);
     expect(withLib((db) => criteriaOverview(db).checked.made_under!.outdated)).toBe(false);
+  });
+
+  it('its results page offers deciding again from stored answers only while its profile’s questions are unchanged', async () => {
+    await addPhoto('a');
+    const { type, metadata } = jobForRequest(weddingsOnly);
+    const jobId = await runJob(type, metadata);
+    const view = () => {
+      const jobs = initJobsDb(jobsDbPath);
+      try {
+        return withLib((db) => buildRunView(getJob(jobs, jobId)!, { libraryDb: db, detail: true }).criteria!);
+      } finally {
+        jobs.close();
+      }
+    };
+    const edit = (patch: (c: ProfileContent) => ProfileContent) =>
+      withLib((db) => {
+        const content = readCriterionContent(db, 'culling_profile', 'weddings')!;
+        applyCriteriaDraft(db, { kind: 'culling_profile', subject: 'weddings', content: patch(content) });
+      });
+
+    edit((c) => ({ ...c, rule: { ...c.rule, level_sets: Object.fromEntries(Object.entries(c.rule.level_sets).map(([n, v]) => [n, { ...v, fails_at_most: 1 }])) } }));
+    expect(view()).toMatchObject({ outdated: true, redecidable: 1 });
+
+    edit((c) => ({
+      ...c,
+      definition: { ...c.definition, dimensions: c.definition.dimensions.map((d, i) => (i === 0 ? { ...d, question: `${d.question} Edited.` } : d)) },
+    }));
+    expect(view()).toMatchObject({ outdated: true, redecidable: 0 });
   });
 
   it('its results page keeps naming the criteria it ran under after its photos are decided again', async () => {

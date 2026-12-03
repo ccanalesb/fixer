@@ -210,7 +210,7 @@ describe('the plan for a folder', () => {
     fx.cullingStagesOn().addForecastQuestions();
     seedShoot();
     const plan = await json<WorkPlan>(await send(createApp(), 'POST', '/plan', folderRequest()));
-    expect(plan.cull).toMatchObject({ on: true, forecast: true, reused: 0, new: 362, left: 50 });
+    expect(plan.cull).toMatchObject({ on: true, forecast: true, reused: 0, new: 412, left: 0 });
     expect(plan.cull.profiles.length).toBeGreaterThan(0);
     expect(plan.cull.profiles[0]!.version).toBeGreaterThan(0);
     expect(plan.cull.readiness).toMatchObject({ ready: false, message: 'The culling profile has no model yet.', repair: 'ai_helpers' });
@@ -243,6 +243,25 @@ describe('the plan for a folder', () => {
     expect(back.cull.profiles.find((p) => p.slug === slug)!.version).toBe(3);
   });
 
+  it('names the Forecast at the version Criteria shows, and none when the Forecast is off', async () => {
+    useProvider(await answeringProvider());
+    fx.cullingStagesOn().addForecastQuestions();
+    seedShoot();
+    const db = openLibraryDb(fx.dbPath);
+    const forecast = readCriterionContent(db, 'forecast', 'forecast')!;
+    const before = currentCriterionVersion(db, 'forecast', 'forecast')!.version;
+    applyCriteriaDraft(db, { kind: 'forecast', content: { ...forecast, threshold: 0.2 } });
+    db.close();
+    const plan = await json<WorkPlan>(await send(createApp(), 'POST', '/plan', folderRequest()));
+    expect(plan.cull).toMatchObject({ forecast: true, forecast_version: before + 1 });
+
+    const off = openLibraryDb(fx.dbPath);
+    applyCriteriaDraft(off, { kind: 'forecast', content: { ...forecast, enabled: false } });
+    off.close();
+    const without = await json<WorkPlan>(await send(createApp(), 'POST', '/plan', folderRequest()));
+    expect(without.cull).toMatchObject({ forecast: false, forecast_version: null });
+  });
+
   it('with culling on, counts a photo you kept among the decided ones, so every photo is accounted for', async () => {
     useProvider(await answeringProvider());
     fx.cullingStagesOn().addForecastQuestions();
@@ -251,8 +270,28 @@ describe('the plan for a folder', () => {
     recordCullUserAction(db, 's0', 'sent_by_hand');
     db.close();
     const plan = await json<WorkPlan>(await send(createApp(), 'POST', '/plan', folderRequest()));
-    expect(plan.cull).toMatchObject({ reused: 1, new: 362, left: 49 });
+    expect(plan.cull).toMatchObject({ reused: 1, new: 411, left: 0 });
     expect(plan.cull.reused + plan.cull.new + plan.cull.left).toBe(plan.photos);
+  });
+
+  it('with culling turned on, photos described, scored and decided while it was off are to check, not decided', async () => {
+    useProvider(await answeringProvider());
+    fx.cullingStagesOn().addForecastQuestions();
+    seedShoot();
+    const db = openLibraryDb(fx.dbPath);
+    const offVersion = getCurrentPipelineSetting(db).version - 1;
+    db.close();
+    for (let i = 0; i < 50; i++) {
+      fx.exec(
+        `INSERT INTO cull_verdicts (image_key, verdict, pipeline_setting_version, decided_at, stage_version_ids)
+         VALUES (?, 'passed', ?, '2026-10-25', '[]')`,
+        `s${i}`,
+        offVersion,
+      );
+    }
+    const plan = await json<WorkPlan>(await send(createApp(), 'POST', '/plan', folderRequest()));
+    expect(plan.score.new).toBe(362);
+    expect(plan.cull).toMatchObject({ reused: 0, new: 412, left: 0 });
   });
 
   describe('culling through a System One endpoint', () => {

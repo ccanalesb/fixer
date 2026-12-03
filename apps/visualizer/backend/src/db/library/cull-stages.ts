@@ -27,6 +27,14 @@ export function stageContentHash(spec: Pick<StageVersionSpec, 'modelId' | 'quest
     .digest('hex');
 }
 
+/** The stored version for this text and model, current or not; null when none was ever made. Never writes. */
+export function findStageVersionId(db: Db, spec: StageVersionSpec): number | null {
+  const row = db
+    .prepare('SELECT id FROM cull_stage_versions WHERE stage_key = ? AND content_hash = ?')
+    .get(spec.stageKey, stageContentHash(spec)) as { id: number } | undefined;
+  return row?.id ?? null;
+}
+
 /** The version for this text and model, made current; created when new. Returns its id. */
 export function getOrCreateStageVersion(db: Db, spec: StageVersionSpec): number {
   const hash = stageContentHash(spec);

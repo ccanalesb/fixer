@@ -19,6 +19,7 @@ import { rolledBack } from '../db/library/write.js';
 import { canonicalJson } from '../utils/canonical-json.js';
 import { listCullProfiles } from '../db/library/cull-profiles-read.js';
 import { currentCriterionVersion } from '../db/library/criterion-versions.js';
+import { FORECAST_SUBJECT } from '../criteria/content.js';
 import { seedCullingDefaults } from '../db/library/cull-profiles.js';
 import { listCulledImageKeys } from '../db/library/cull-verdicts.js';
 import { loadPhotoDecisions } from '../db/library/photo-decisions.js';
@@ -76,6 +77,8 @@ export interface WorkPlan {
     /** The run chose other profiles or another combination than Criteria's, for itself only. */
     for_this_run: boolean;
     forecast: boolean;
+    /** The Forecast version this run asks, as Criteria shows it; null when the Forecast is off. */
+    forecast_version: number | null;
     model: string | null;
     readiness: Readiness;
     redecide_only: boolean;
@@ -273,7 +276,7 @@ export async function planWorkRequest(db: Db, request: WorkRequest): Promise<Wor
   const scoreMeta = { force: request.redo.score, perspective_slugs: request.perspective_slugs ?? undefined };
   const scoreNew = request.score ? selectKeysWithScoreWork(db, scoreMeta, pairs) : [];
 
-  // Culling runs on the photos the run describes or scores; on its own, or redone, on every photo in scope.
+  // Culling checks every photo in scope not decided under the run's criteria; redone, every photo in scope.
   const choice: RunProfileChoice = { profiles: request.culling_profiles, combine: request.profiles_combine };
   const current = getCurrentPipelineSetting(db).config;
   const config = configForRun(db, current, choice);
@@ -298,11 +301,7 @@ export async function planWorkRequest(db: Db, request: WorkRequest): Promise<Wor
     const undecided = work.keys;
     answersNeeded = undecided.filter((k) => work.needsAnswers.has(k)).length;
     redecided = undecided.length - answersNeeded;
-    const withWork = new Set([...describeNew, ...scoreNew]);
-    const runsOnAll = request.redo.cull || (!request.describe && !request.score);
-    const toCheck = new Set(
-      request.redo.cull ? nonVoid : runsOnAll ? undecided : undecided.filter((k) => withWork.has(k)),
-    );
+    const toCheck = new Set(request.redo.cull ? nonVoid : undecided);
     cullNew = toCheck.size;
     // A photo kept or set aside by you is decided, though culling would still check it.
     const decisions = loadPhotoDecisions(db, nonVoid);
@@ -329,6 +328,7 @@ export async function planWorkRequest(db: Db, request: WorkRequest): Promise<Wor
     stageModelLabel(resolved.score_forecast, registry),
   ].filter((x): x is string => x !== null);
   const cullModel = [...new Set(stageLabels)].join(' · ');
+  const forecastVersion = on.score_forecast ? (currentCriterionVersion(db, 'forecast', FORECAST_SUBJECT)?.version ?? null) : null;
 
   const active = listPerspectives(db, { activeOnly: true });
   const chosenSlugs = request.perspective_slugs?.length ? new Set(request.perspective_slugs) : null;
@@ -370,6 +370,7 @@ export async function planWorkRequest(db: Db, request: WorkRequest): Promise<Wor
       combine: profilesCombine(config),
       for_this_run: canonicalJson(config) !== canonicalJson(current),
       forecast: on.score_forecast,
+      forecast_version: forecastVersion,
       model: cullModel || null,
       readiness: cullOn && !request.redecide_only ? cullReadiness : READY,
       reused: cullReused,

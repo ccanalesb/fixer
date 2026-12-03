@@ -11,6 +11,7 @@ import {
   CRITERIA_EDIT_RUBRIC,
   CRITERIA_FOLLOW_UPDATE,
   CRITERIA_FORECAST_THRESHOLD,
+  CRITERIA_OTHER_CRITERIA,
   CRITERIA_PERSPECTIVE_DESCRIPTION,
   CRITERIA_REDECIDE,
   CRITERIA_SAVE,
@@ -44,6 +45,7 @@ const overview: CriteriaOverview = {
       outdated: true,
       chosen_for_run: false,
       decided_at: '2026-11-30T10:00:00Z',
+      redecidable: 412,
     },
   },
 }
@@ -213,6 +215,27 @@ describe('Criteria', () => {
     expect(api.draftForCriteria).toHaveBeenCalledWith({ run_id: null, redecide_only: true })
   })
 
+  it('photos a run decided with fewer profiles, none edited since, are not said to have newer criteria', async () => {
+    const copy = { kind: 'culling_profile' as const, subject: 'copy', name: 'Default culling profile (copy)', version: 1 }
+    const forecastRef = { kind: 'forecast' as const, subject: 'forecast', name: 'Forecast', version: 2 }
+    api.overview.mockResolvedValue({
+      ...overview,
+      checked: {
+        ...overview.checked,
+        made_under: {
+          ...overview.checked.made_under!,
+          made_under: [copy, forecastRef],
+          current: [{ ...copy, subject: 'default', name: 'Default culling profile', version: 2 }, copy, forecastRef],
+          outdated: true,
+          chosen_for_run: true,
+        },
+      },
+    })
+    renderPage()
+    expect(await screen.findByText(CRITERIA_OTHER_CRITERIA)).toBeInTheDocument()
+    expect(screen.queryByText('Newer criteria saved')).toBeNull()
+  })
+
   it('with two active profiles, setting a photo aside only if all say so shows how many photos change', async () => {
     api.overview.mockResolvedValue({
       ...overview,
@@ -289,6 +312,17 @@ describe('Criteria', () => {
       ),
     )
     expect(await screen.findByText(/Street v2 and Forecast v3 saved/)).toBeInTheDocument()
+  })
+
+  it('editing only a rubric’s description says its scores stay as they are', async () => {
+    api.overview.mockResolvedValue({ ...overview, perspectives: [street] })
+    api.effect.mockResolvedValue({ ...instant, instant: { to_kept: 0, to_set_aside: 0 } })
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: CRITERIA_EDIT_RUBRIC }))
+    fireEvent.change(screen.getByLabelText(CRITERIA_PERSPECTIVE_DESCRIPTION), { target: { value: 'Candid moments' } })
+    expect(await screen.findByTestId('impact')).toHaveTextContent(
+      'No AI needed. The rubric text is unchanged, so scores stay as they are.',
+    )
   })
 
   it('updating the forecast question too says the photos need new answers, and applying runs them again', async () => {
