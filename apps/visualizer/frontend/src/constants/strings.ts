@@ -6,7 +6,7 @@ export const countOf = (n: number, one: string, many: string): string =>
   `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`
 
 // Navigation
-export const NAV_INSIGHTS = 'Insights'
+export const NAV_HOME = 'Home'
 export const NAV_PHOTOS = 'Photos'
 export const NAV_REDISCOVER = 'Rediscover'
 export const REDISCOVER_ROUTE = '/rediscover'
@@ -140,8 +140,8 @@ export const DASHBOARD_NO_JOBS = 'No recent jobs'
 export const DASHBOARD_TOTAL_CATALOG = 'Total Catalog Images'
 export const DASHBOARD_MISSING = 'Missing'
 
-// Insights home (Phase 9)
-export const INSIGHTS_PAGE_TITLE = 'Insights'
+// Home
+export const INSIGHTS_PAGE_TITLE = 'Home'
 export const INSIGHTS_PAGE_SUBTITLE =
   'Actionable catalog signals — top highlights, next steps, and shortcuts to Rediscover and Criteria.'
 export const INSIGHTS_SECTION_SCORES = 'Scores & style'
