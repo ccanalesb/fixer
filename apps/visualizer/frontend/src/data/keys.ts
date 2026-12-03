@@ -44,6 +44,8 @@ export const keys = {
     photo: (imageKey: string) => ['lr-writeback.photo', imageKey] as const,
     /** The XMP tab's read, which keeps a failed request instead of dropping it. */
     readout: (imageKey: string) => ['lr-writeback.photo', imageKey, 'readout'] as const,
+    settings: () => ['lr-writeback.settings'] as const,
+    run: (runId: string) => ['lr-writeback.run', runId] as const,
   },
   folderXmp: {
     photo: (imageKey: string) => ['folder-xmp.photo', imageKey] as const,
@@ -239,6 +241,8 @@ export function cullingProfilesChanged(): void {
 
 const LIGHTROOM_WRITTEN_PREFIXES: readonly (readonly unknown[])[] = [
   prefixOf(keys.lrWriteback.photo(''), 1),
+  keys.lrWriteback.settings(),
+  prefixOf(keys.lrWriteback.run(''), 1),
   prefixOf(keys.folderXmp.photo(''), 1),
   prefixOf(keys.images.catalogMonths(), 1),
   prefixOf(keys.images.detail('catalog', '', ''), 1),

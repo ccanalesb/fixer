@@ -1261,6 +1261,10 @@ export const ReviewAndStartAPI = {
 export type LrWritebackSettingsResponse = components['schemas']['LrWritebackSettingsResponse']
 export type LrWritebackPhotoDetailResponse = components['schemas']['LrWritebackPhotoDetailResponse']
 export type FolderXmpDetailResponse = components['schemas']['FolderXmpDetailResponse']
+export type LrWritebackScope = components['schemas']['LrWritebackScope']
+export type LrWritebackPreview = components['schemas']['LrWritebackPreview']
+export type LrWritebackRunWrites = components['schemas']['LrWritebackRunWrites']
+export type LrWritebackRunUndo = components['schemas']['LrWritebackRunUndo']
 export type LrWritebackTurnOnPreviewResponse =
   paths['/api/cull/lightroom-writeback/turn-on-preview']['get']['responses'][200]['content']['application/json']
 
@@ -1278,10 +1282,36 @@ export const LrWritebackAPI = {
     lightroomWritten()
     return result
   },
-  write: async () => {
+  /** What a write would change; nothing is written. */
+  preview: (scope: LrWritebackScope = {}) =>
+    request<LrWritebackPreview>(
+      '/cull/lightroom-writeback/preview',
+      { method: 'POST', body: JSON.stringify(scope) },
+      60_000,
+    ),
+  /** Queue the write the photographer confirmed from its preview. */
+  write: async (scope: LrWritebackScope = {}) => {
     const result = await request<{ job_id: string }>('/cull/lightroom-writeback/write', {
       method: 'POST',
+      body: JSON.stringify(scope),
     })
+    lightroomWritten()
+    return result
+  },
+  runWrites: (runId: string) =>
+    request<LrWritebackRunWrites>(`/cull/lightroom-writeback/runs/${encodeURIComponent(runId)}`),
+  runUndoPreview: (runId: string) =>
+    request<LrWritebackRunUndo>(
+      `/cull/lightroom-writeback/runs/${encodeURIComponent(runId)}/undo-preview`,
+      undefined,
+      60_000,
+    ),
+  undoRun: async (runId: string) => {
+    const result = await request<LrWritebackRunUndo>(
+      `/cull/lightroom-writeback/runs/${encodeURIComponent(runId)}/undo`,
+      { method: 'POST', body: JSON.stringify({}) },
+      120_000,
+    )
     lightroomWritten()
     return result
   },

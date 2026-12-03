@@ -11,9 +11,10 @@ vi.mock('../AboutSection', () => ({ AboutSection: () => <div>about</div> }))
 vi.mock('../DeleteAllDataSection', () => ({ DeleteAllDataSection: () => <div>delete all data</div> }))
 
 describe('SettingsTab', () => {
-  it('puts Culling between the general settings and Lightroom write-back', () => {
+  it('puts Culling after the general settings, and Lightroom marks live in Settings instead', () => {
     render(<SettingsTab />)
-    const order = ['catalog', 'stacks', 'culling models', 'lightroom write-back'].map((t) =>
+    expect(screen.queryByText('lightroom write-back')).toBeNull()
+    const order = ['catalog', 'stacks', 'culling models', 'about'].map((t) =>
       screen.getByText(t),
     )
     for (let i = 1; i < order.length; i++) {

@@ -36,6 +36,7 @@ function detail(
     written_at: null,
     written_file_label: null,
     user_changed_message: null,
+    written_by: { stars: null, reject: null },
   }
 }
 

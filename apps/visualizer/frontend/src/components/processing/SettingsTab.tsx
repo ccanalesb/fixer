@@ -3,7 +3,6 @@ import { AppPortSettingRow } from './AppPortSettingRow';
 import { CatalogSettingRow } from './CatalogSettingRow';
 import { CullingModelsSection } from './CullingModelsSection';
 import { DeleteAllDataSection } from './DeleteAllDataSection';
-import { LightroomWritebackSection } from './LightroomWritebackSection';
 import { StackDetectionSettingRow } from './StackDetectionSettingRow';
 
 export function SettingsTab() {
@@ -23,8 +22,6 @@ export function SettingsTab() {
       </div>
 
       <CullingModelsSection />
-
-      <LightroomWritebackSection />
 
       <AboutSection />
 
