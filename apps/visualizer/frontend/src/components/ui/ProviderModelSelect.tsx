@@ -18,7 +18,8 @@ interface ProviderModelSelectProps {
 }
 
 export function ProviderModelSelect({ providerId, modelId, onChange, className = '' }: ProviderModelSelectProps) {
-  const { providers } = useProviders()
+  const { providers: all } = useProviders()
+  const providers = all.filter(provider => provider.protocol !== 'system_one')
   const { models, loading: modelsLoading } = useProviderModels(providerId)
 
   const visionModels = models.filter(model => model.vision)
