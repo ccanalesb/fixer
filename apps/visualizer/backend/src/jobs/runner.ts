@@ -53,6 +53,12 @@ export class JobRunner {
    */
   private readonly progressFloor = new Map<string, number>();
 
+  /**
+   * What a job going on from its checkpoint had shown before it stopped. Its stages
+   * count only what is left, so without this the bar would drop back on a resume.
+   */
+  private readonly progressShownBefore = new Map<string, number>();
+
   constructor(db: Db, emitProgress: EmitProgress = () => {}) {
     this.db = db;
     this.emitProgress = emitProgress;
@@ -92,7 +98,10 @@ export class JobRunner {
     this.activeJobs.set(jobId, { cancelled: false });
     this.lastProgressLog.delete(jobId);
     this.progressFloor.delete(jobId);
-    updateJobStatus(this.db, jobId, 'running', { progress: 0, currentStep: 'Starting...' });
+    const shownBefore = hasCurrentCheckpoint(row.metadata) ? Math.trunc(row.progress ?? 0) : 0;
+    if (shownBefore > 0) this.progressShownBefore.set(jobId, shownBefore);
+    else this.progressShownBefore.delete(jobId);
+    updateJobStatus(this.db, jobId, 'running', { progress: shownBefore, currentStep: 'Starting...' });
     addJobLog(this.db, jobId, 'info', `Job ${jobType} started`);
     return true;
   }
@@ -109,7 +118,10 @@ export class JobRunner {
     if (row && (row.status === 'completed' || row.status === 'cancelled')) return;
 
     const floor = this.progressFloor.get(jobId) ?? 0;
-    const progress = Math.trunc(floor + ((100 - floor) * rawProgress) / 100);
+    const progress = Math.max(
+      this.progressShownBefore.get(jobId) ?? 0,
+      Math.trunc(floor + ((100 - floor) * rawProgress) / 100),
+    );
     updateJobStatus(this.db, jobId, 'running', { progress, currentStep });
     const logKey = `${progress}\u0000${currentStep}`;
     if (this.lastProgressLog.get(jobId) !== logKey) {
@@ -177,6 +189,7 @@ export class JobRunner {
     this.db.prepare('UPDATE jobs SET error_severity = NULL WHERE id = ?').run(jobId);
     this.lastProgressLog.delete(jobId);
     this.progressFloor.delete(jobId);
+    this.progressShownBefore.delete(jobId);
     this.clearCancelRegistration(jobId);
   }
 
@@ -198,6 +211,7 @@ export class JobRunner {
       .run(error, resolved, jobId);
     this.lastProgressLog.delete(jobId);
     this.progressFloor.delete(jobId);
+    this.progressShownBefore.delete(jobId);
     this.clearCancelRegistration(jobId);
   }
 
@@ -293,6 +307,7 @@ export class JobRunner {
     this.activeJobs.delete(jobId);
     this.lastProgressLog.delete(jobId);
     this.progressFloor.delete(jobId);
+    this.progressShownBefore.delete(jobId);
   }
 
   /** Set the cooperative cancel flag. Deliberately writes nothing to the DB. */
@@ -359,4 +374,14 @@ export class JobRunner {
       addJobLog(this.db, jobId, 'info', STOP_MESSAGE);
     }
   }
+}
+
+function hasCurrentCheckpoint(metadata: unknown): boolean {
+  if (!metadata || typeof metadata !== 'object') return false;
+  const checkpoint = (metadata as Record<string, unknown>)['checkpoint'];
+  return (
+    checkpoint !== null &&
+    typeof checkpoint === 'object' &&
+    (checkpoint as Record<string, unknown>)['checkpoint_version'] === CHECKPOINT_VERSION
+  );
 }

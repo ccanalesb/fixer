@@ -687,6 +687,38 @@ describe('JobRunner', () => {
     });
   });
 
+  it('a job going on from its checkpoint never shows less done than before', () => {
+    withDb((db) => {
+      const runner = new JobRunner(db);
+      const jobId = createJob(db, 'catalog_cache_build', {
+        checkpoint: { checkpoint_version: 1, job_type: 'catalog_cache_build', done: {} },
+      });
+      updateJobStatus(db, jobId, 'running', { progress: 10 });
+      recoverOrphanedJobs(db);
+
+      runner.startJob(jobId, 'catalog_cache_build');
+      expect(getJob(db, jobId)!.progress).toBe(10);
+      runner.updateProgress(jobId, 6, 'Reading the folder');
+      expect(getJob(db, jobId)!.progress).toBe(10);
+      runner.updateProgress(jobId, 15, 'Reading the folder');
+      expect(getJob(db, jobId)!.progress).toBe(15);
+    });
+  });
+
+  it('a job started without a checkpoint starts from nothing', () => {
+    withDb((db) => {
+      const runner = new JobRunner(db);
+      const jobId = createJob(db, 'catalog_sync', {});
+      updateJobStatus(db, jobId, 'failed', { progress: 40 });
+      updateJobStatus(db, jobId, 'pending');
+
+      runner.startJob(jobId, 'catalog_sync');
+      expect(getJob(db, jobId)!.progress).toBe(0);
+      runner.updateProgress(jobId, 5, 'Scanning');
+      expect(getJob(db, jobId)!.progress).toBe(5);
+    });
+  });
+
   it('logs a step once, however often progress is reported', () => {
     withDb((db) => {
       const runner = new JobRunner(db);
