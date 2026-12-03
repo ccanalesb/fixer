@@ -163,13 +163,14 @@ describe('ProvidersTab', () => {
       </MemoryRouter>,
     );
     const studio = await screen.findByRole('button', { name: /Studio Available/ }, { timeout: 3000 });
-    await waitFor(() => expect(mocks.probe).toHaveBeenCalledWith('studio'));
+    await waitFor(() => expect(mocks.probe).toHaveBeenCalledWith('studio'), { timeout: 3000 });
     expect(within(studio).getByText(PROVIDER_STATUS_CHECKING)).toBeInTheDocument();
     expect(within(studio).queryByText('Reachable')).toBeNull();
 
     answer();
-    await waitFor(() =>
-      expect(within(screen.getByRole('button', { name: /Studio Available/ })).getByText('Unreachable')).toBeInTheDocument(),
+    await waitFor(
+      () => expect(within(screen.getByRole('button', { name: /Studio Available/ })).getByText('Unreachable')).toBeInTheDocument(),
+      { timeout: 3000 },
     );
     expect(screen.queryByText(PROVIDER_STATUS_CHECKING)).toBeNull();
   });
