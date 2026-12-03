@@ -496,6 +496,10 @@ export type CatalogListQueryParams = {
   /** A run's id: only the photos it works on. */
   run?: string
   run_decision?: RunDecision
+  /** Only the Worth showing list. */
+  worth_showing?: boolean
+  /** Only the photos this perspective carries in Your style. */
+  strongest_for?: string
 } & Pick<CatalogListQueryFromOpenApi, 'catalog_presence' | 'decision' | 'why'>
 
 function appendCatalogListSearchParams(
@@ -543,6 +547,8 @@ function appendCatalogListSearchParams(
   else if (params.kept_by_you === false) searchParams.set('kept_by_you', 'false')
   if (params.run) searchParams.set('run', params.run)
   if (params.run_decision) searchParams.set('run_decision', params.run_decision)
+  if (params.worth_showing === true) searchParams.set('worth_showing', 'true')
+  if (params.strongest_for) searchParams.set('strongest_for', params.strongest_for)
 }
 
 export const SystemAPI = {

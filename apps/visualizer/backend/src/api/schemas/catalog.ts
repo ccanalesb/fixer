@@ -103,6 +103,8 @@ export const CatalogListQuery = z
     run: z.string().optional(),
     /** With `run`: only its kept, set-aside or still-to-do photos. */
     run_decision: z.enum(['kept', 'set_aside', 'to_do']).optional(),
+    worth_showing: z.enum(['true']).optional(),
+    strongest_for: z.string().optional(),
   })
   .passthrough()
   .openapi('CatalogListQuery');

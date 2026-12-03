@@ -2,7 +2,11 @@
  * Post-next suggestions from coverage-eligible catalog gaps.
  */
 import type { Db } from '../db/connection.js';
-import { computeImagePeakPercentileScores, type PeakPercentileItem } from './percentiles.js';
+import {
+  computeImagePeakPercentileScores,
+  type PeakPercentileItem,
+  type PeakPercentileMeta,
+} from './percentiles.js';
 import { buildCatalogScoreIndex } from './score-index.js';
 import { sortByRanking } from './sort.js';
 import { imageMetaMap } from './ranking.js';
@@ -61,22 +65,45 @@ export interface PostNextPayload {
   empty_state: string | null;
 }
 
+/** How many photos rank above this one on a lens, as a share, rounded up to a plain step. */
+const TOP_SHARE_STEPS = [1, 2, 5, 10, 15, 20, 25] as const;
+
 /**
- * Unposted, coverage-eligible catalog images with heuristic reasons (D-44–D-46).
+ * A within-perspective percentile in words: "Top 5% of your Street photos".
+ *
+ * The percentile is a midrank in [0, 1]; the share above it is rounded *up* to the
+ * next plain step so a photo is never described as better than it ranks.
+ */
+export function lensStandingInWords(percentile: number, lensName: string): string {
+  // Rounded first so 0.95 reads as 5%, not 5.000000000000004%.
+  const share = Math.max(0, Math.round((1 - percentile) * 1e6) / 1e4);
+  const step = TOP_SHARE_STEPS.find((s) => share <= s);
+  if (step !== undefined) return `Top ${step}% of your ${lensName} photos`;
+  if (share <= 50) return `Better than most of your ${lensName} photos`;
+  return `Strongest on ${lensName}`;
+}
+
+interface WorthShowingCandidate extends PeakPercentileItem {
+  filename?: string;
+  date_taken?: string;
+  rating?: number;
+  instagram_posted?: boolean;
+  peak_perspective_slug: string;
+  peak_perspective_display_name: string;
+  peak_perspective_percentile: number;
+  is_signature: boolean;
+}
+
+/**
+ * Unposted, coverage-eligible catalog images in Worth showing order.
  *
  * `sortByDate` only moves the tiebreaker; the corroboration-vetoed ranking
  * percentile stays the primary sort key.
  */
-export function suggestWhatToPostNext(
+function rankWorthShowing(
   db: Db,
-  opts: { limit: number; offset?: number; sortByDate?: 'newest' | 'oldest' | null },
-): PostNextPayload {
-  const sortByDate = opts.sortByDate ?? null;
-  if (sortByDate !== null && sortByDate !== 'newest' && sortByDate !== 'oldest') {
-    throw new RangeError("sort_by_date must be 'newest' or 'oldest'");
-  }
-  const offset = opts.offset ?? 0;
-
+  sortByDate: 'newest' | 'oldest' | null,
+): { candidates: WorthShowingCandidate[]; peakMeta: PeakPercentileMeta } {
   // One index, three consumers: the score table is scanned once rather than
   // three times.
   const scan = buildCatalogScoreIndex(db);
@@ -92,36 +119,52 @@ export function suggestWhatToPostNext(
   const eligibleKeys = items.filter((i) => i.eligible).map((i) => String(i.image_key));
   const imgMeta = imageMetaMap(db, eligibleKeys);
 
-  interface Candidate extends PeakPercentileItem {
-    filename?: string;
-    date_taken?: string;
-    rating?: number;
-    instagram_posted?: boolean;
-    peak_perspective_slug: string;
-    peak_perspective_display_name: string;
-    is_signature: boolean;
-  }
-
-  const candidatesFull: Candidate[] = [];
+  const candidates: WorthShowingCandidate[] = [];
   for (const i of items) {
     if (!i.eligible) continue;
     const k = String(i.image_key);
     const im = imgMeta.get(k);
-    // Already posted: not a suggestion for what to post next.
+    // Already posted: not worth showing again.
     if (im?.instagram_posted) continue;
     const per = i.per_perspective ?? [];
     const peakLens = per.length > 0 ? peakPerspective(per) : {};
     const slug = String(peakLens.perspective_slug ?? '');
-    candidatesFull.push({
+    candidates.push({
       ...i,
       ...(im ?? {}),
       peak_perspective_slug: slug,
       peak_perspective_display_name: String(peakLens.display_name ?? slug),
+      peak_perspective_percentile: Number(peakLens.percentile ?? 0),
       is_signature: slug ? crowned.has(slug) : false,
     });
   }
 
-  sortByRanking(candidatesFull, sortByDate);
+  sortByRanking(candidates, sortByDate);
+  return { candidates, peakMeta };
+}
+
+/** Every Worth showing photo's key, in list order. */
+export function worthShowingKeys(db: Db): string[] {
+  return rankWorthShowing(db, null).candidates.map((c) => String(c.image_key));
+}
+
+/**
+ * Unposted, coverage-eligible catalog images with their reasons in words (D-44–D-46).
+ *
+ * `sortByDate` only moves the tiebreaker; the corroboration-vetoed ranking
+ * percentile stays the primary sort key.
+ */
+export function suggestWhatToPostNext(
+  db: Db,
+  opts: { limit: number; offset?: number; sortByDate?: 'newest' | 'oldest' | null },
+): PostNextPayload {
+  const sortByDate = opts.sortByDate ?? null;
+  if (sortByDate !== null && sortByDate !== 'newest' && sortByDate !== 'oldest') {
+    throw new RangeError("sort_by_date must be 'newest' or 'oldest'");
+  }
+  const offset = opts.offset ?? 0;
+
+  const { candidates: candidatesFull, peakMeta } = rankWorthShowing(db, sortByDate);
 
   // p90 of the *unposted eligible* population, not the whole catalog: the reason
   // code means "strong among what you have left to post".
@@ -154,29 +197,19 @@ export function suggestWhatToPostNext(
     const ranking = Number(cand.ranking_percentile);
     const lensName = String(cand.peak_perspective_display_name || '');
 
+    if (lensName) {
+      reasons.push(lensStandingInWords(cand.peak_perspective_percentile, lensName));
+      if (cand.is_signature) reasons.push(`${lensName} is one of your signature strengths`);
+    }
+
     if (ranking >= p90) {
-      reasons.push(
-        'Strong ranking percentile among scored, unposted catalog images ' +
-          `(ranking_percentile=${ranking.toFixed(4)}).`,
-      );
+      reasons.push("Among the strongest photos you haven't posted");
       codes.push('high_score_unposted');
     }
 
-    if (lensName) {
-      reasons.push(
-        cand.is_signature
-          ? `Peak lens is ${lensName}, one of your crowned signature techniques.`
-          : `Peak lens is ${lensName}.`,
-      );
-    }
-
-    // Only when no *code* was added — the lens sentence above is a reason but not a
-    // reason code, so an image can carry it and still fall back to eligible_unposted.
     if (codes.length === 0) {
-      reasons.push(
-        'Unposted catalog image with sufficient perspective coverage; ' +
-          'ranked by corroboration-vetoed ranking percentile among eligible candidates.',
-      );
+      const n = cand.perspectives_covered;
+      reasons.push(`Not posted yet, and scored on ${n} ${n === 1 ? 'perspective' : 'perspectives'}`);
       codes.push('eligible_unposted');
     }
 

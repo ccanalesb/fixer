@@ -1,11 +1,17 @@
 import { Navigate, useLocation } from 'react-router-dom'
-import { PHOTOS_ROUTE, REVIEW_AND_START_ROUTE } from '../constants/strings'
+import { PHOTOS_ROUTE, REDISCOVER_ROUTE, REVIEW_AND_START_ROUTE } from '../constants/strings'
 import { ProcessingPage } from '../pages/ProcessingPage'
 import { photosSearchForImagesLink } from './photosLink'
 
 export function ImagesRedirect() {
   const { search } = useLocation()
   return <Navigate to={{ pathname: PHOTOS_ROUTE, search: photosSearchForImagesLink(search) }} replace />
+}
+
+/** Identity became Rediscover. */
+export function IdentityRedirect() {
+  const { search } = useLocation()
+  return <Navigate to={{ pathname: REDISCOVER_ROUTE, search }} replace />
 }
 
 /**

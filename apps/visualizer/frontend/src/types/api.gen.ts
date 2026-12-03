@@ -578,6 +578,8 @@ export interface paths {
                     kept_by_you?: "true" | "false";
                     run?: string;
                     run_decision?: "kept" | "set_aside" | "to_do";
+                    worth_showing?: "true";
+                    strongest_for?: string;
                 };
                 header?: never;
                 path?: never;
@@ -647,6 +649,8 @@ export interface paths {
                     kept_by_you?: "true" | "false";
                     run?: string;
                     run_decision?: "kept" | "set_aside" | "to_do";
+                    worth_showing?: "true";
+                    strongest_for?: string;
                 };
                 header?: never;
                 path?: never;

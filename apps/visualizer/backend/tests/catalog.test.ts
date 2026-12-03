@@ -505,6 +505,52 @@ describe('GET /api/images/catalog/{image_key}', () => {
   });
 });
 
+describe('GET /api/images/catalog with a Rediscover list', () => {
+  const listKeys = async (qs: string) => {
+    const res = await app.request(`/api/images/catalog?${qs}`);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { total: number; images: { key: string }[] };
+    return body.images.map((i) => i.key).sort();
+  };
+
+  it('shows only the Worth showing photos, and a photo marked as posted leaves them', async () => {
+    fx.addImages('strong', 'other', 'unscored');
+    fx.addImage({ key: 'posted', instagram_posted: true });
+    fx.addPerspectives({ slug: 'street', display_name: 'Street' });
+    fx.addScores(
+      { image_key: 'strong', perspective_slug: 'street', score: 9 },
+      { image_key: 'other', perspective_slug: 'street', score: 6 },
+      { image_key: 'posted', perspective_slug: 'street', score: 10 },
+    );
+
+    expect(await listKeys('worth_showing=true')).toEqual(['other', 'strong']);
+
+    await app.request('/api/images/catalog/strong/instagram-posted', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ posted: true }),
+    });
+    expect(await listKeys('worth_showing=true')).toEqual(['other']);
+  });
+
+  it('shows the photos a perspective carries in Your style', async () => {
+    fx.addImages('a', 'b', 'c');
+    fx.addPerspectives({ slug: 'street' }, { slug: 'light' });
+    fx.addScores(
+      { image_key: 'a', perspective_slug: 'street', score: 9 },
+      { image_key: 'b', perspective_slug: 'light', score: 8 },
+      { image_key: 'c', perspective_slug: 'street', score: 4 },
+    );
+
+    expect(await listKeys('strongest_for=street')).toEqual(['a', 'c']);
+  });
+
+  it('400s on an unknown perspective', async () => {
+    const res = await app.request('/api/images/catalog?strongest_for=nope');
+    expect(res.status).toBe(400);
+  });
+});
+
 describe('PATCH /api/images/catalog/{image_key}/instagram-posted', () => {
   const patch = (key: string, body: unknown) =>
     app.request(`/api/images/catalog/${key}/instagram-posted`, {

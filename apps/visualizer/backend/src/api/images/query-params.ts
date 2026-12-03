@@ -123,6 +123,10 @@ export interface CatalogListParams {
   scorePerspectiveRaw: string;
   sortByScore: SortByScore | null;
   sortByDate: SortByDate | null;
+  /** `worth_showing=true`: only the Worth showing list. */
+  worthShowing: boolean;
+  /** `strongest_for=<slug>`: only the photos that carry this perspective in Your style. */
+  strongestForRaw: string;
   limitRaw: string | undefined;
   offsetRaw: string | undefined;
 }
@@ -184,6 +188,8 @@ export function parseCatalogListParams(q: QuerySource): Parsed<CatalogListParams
       scorePerspectiveRaw,
       sortByScore,
       sortByDate,
+      worthShowing: q.query('worth_showing') === 'true',
+      strongestForRaw: (q.query('strongest_for') ?? '').trim(),
       limitRaw: q.query('limit'),
       offsetRaw: q.query('offset'),
     },
