@@ -7,6 +7,7 @@ import {
   CullingProfilesAPI,
   PerspectivesAPI,
   type CriteriaDraft,
+  type CriteriaMadeUnder,
   type CriteriaOverview,
   type CriterionKind,
   type CriterionVersion,
@@ -65,6 +66,7 @@ import {
   CRITERIA_NEW_BLANK_PROFILE,
   CRITERIA_NEW_PROFILE_NAME,
   CRITERIA_NEWER_SAVED,
+  CRITERIA_OTHER_CRITERIA,
   CRITERIA_NO_AI,
   CRITERIA_NOT_MEASURED,
   CRITERIA_OFF,
@@ -136,6 +138,11 @@ function contentEditing(kind: CriterionKind, subject: string, content: Criterion
   if (kind === 'forecast') return { kind, edit: toForecastEdit(content as CriteriaOverview['forecast']['content']), note }
   if (kind === 'perspective') return { kind, subject, content: content as PerspectiveContent, note }
   return { kind, subject, content: content as ProfileContent, note }
+}
+
+/** Whether a criterion the photos were decided under has been saved again since. */
+function hasNewerVersion(m: CriteriaMadeUnder): boolean {
+  return m.made_under.some((r) => m.current.some((c) => c.kind === r.kind && c.subject === r.subject && c.version > r.version))
 }
 
 function freeSlug(base: string, taken: readonly string[]): string {
@@ -631,7 +638,9 @@ function CriteriaPageInner({ embedded }: { embedded: boolean }) {
                     {CRITERIA_CHECKED_SCOPE(checked.name ?? CRITERIA_CHECKED_DEFAULT_NAME, checked.photos)}
                   </span>
                   {checked.made_under.outdated ? (
-                    <Badge variant="accent">{CRITERIA_NEWER_SAVED}</Badge>
+                    <Badge variant="accent">
+                      {hasNewerVersion(checked.made_under) ? CRITERIA_NEWER_SAVED : CRITERIA_OTHER_CRITERIA}
+                    </Badge>
                   ) : (
                     <Badge>{CRITERIA_UP_TO_DATE}</Badge>
                   )}

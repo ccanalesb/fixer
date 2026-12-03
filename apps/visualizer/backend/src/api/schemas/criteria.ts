@@ -65,6 +65,9 @@ export const CriteriaMadeUnder = z
     chosen_for_run: z.boolean().openapi({
       description: 'The culling profiles were chosen for one run; current holds the same criteria at their current versions',
     }),
+    redecidable: z.number().int().openapi({
+      description: 'Photos a re-decide under current decides from answers already stored, with no AI',
+    }),
   })
   .openapi('CriteriaMadeUnder');
 

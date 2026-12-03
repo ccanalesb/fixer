@@ -352,7 +352,7 @@ export function ReviewAndStartPage() {
                 <p className="text-text-secondary">{RS_CULL_FROM_CRITERIA}</p>
                 <p>
                   <span className="text-text-secondary">{RS_CRITERIA}: </span>
-                  {RS_CULL_CRITERIA(plan.cull.profiles, plan.cull.forecast)}
+                  {RS_CULL_CRITERIA(plan.cull.profiles, plan.cull.forecast, plan.cull.forecast_version)}
                 </p>
                 {plan.cull.choosable.length > 1 ? (
                   <ProfilesForRun cull={plan.cull} set={set} />
