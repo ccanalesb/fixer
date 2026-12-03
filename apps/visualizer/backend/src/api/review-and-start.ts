@@ -7,7 +7,9 @@
 import { createRoute } from '@hono/zod-openapi';
 import { jobForRequest, normalizeWorkRequest, type RunStage, type WorkRequest } from '../review-and-start/request.js';
 import { listPhotoFolders } from '../review-and-start/folders.js';
+import { draftForCriteria } from '../review-and-start/criteria-draft.js';
 import { draftForNewShoot, findNewShoot } from '../review-and-start/new-shoot.js';
+import { runName } from './criteria.js';
 import { planWorkRequest } from '../review-and-start/plan.js';
 import { currentWorkRequest, discardDraft, recordStarted, saveDraft } from '../review-and-start/store.js';
 import { enqueueJob } from './jobs.js';
@@ -15,7 +17,9 @@ import { libraryDb, type LibraryEnv } from './library-db.js';
 import { createOpenApiApp } from './openapi.js';
 import { jsonBody, withValidationError } from './route-helpers.js';
 import {
+  CriteriaDraftRequest,
   NewShootResponse,
+  NoCheckedPhotosError,
   NoNewShootError,
   NotReadyError,
   PhotoFoldersResponse,
@@ -162,6 +166,30 @@ reviewAndStartRoutes.openapi(draftNewShootRoute, (c) => {
   const db = c.get('libraryDb');
   if (!draftForNewShoot(db)) {
     return c.json({ error: 'No new photos were found since the last run.', code: 'no_new_shoot' as const }, 404);
+  }
+  return c.json(currentWorkRequest(db), 200);
+});
+
+const draftCriteriaRoute = createRoute({
+  method: 'post',
+  path: '/review-and-start/draft/criteria',
+  tags: ['review-and-start'],
+  request: { body: { content: jsonBody(CriteriaDraftRequest) } },
+  responses: withValidationError({
+    200: {
+      description: 'Draft kept: photos already checked, to decide again or run again under the current criteria',
+      content: jsonBody(WorkRequestResponse),
+    },
+    404: { description: 'No photos have been checked', content: jsonBody(NoCheckedPhotosError) },
+  }),
+});
+
+reviewAndStartRoutes.openapi(draftCriteriaRoute, (c) => {
+  const db = c.get('libraryDb');
+  const body = c.req.valid('json');
+  const choice = { run_id: body.run_id, redecide_only: body.redecide_only, perspective_slug: body.perspective_slug ?? null };
+  if (!draftForCriteria(db, choice, runName)) {
+    return c.json({ error: 'No photos have been checked yet.', code: 'no_checked_photos' as const }, 404);
   }
   return c.json(currentWorkRequest(db), 200);
 });

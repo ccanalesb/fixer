@@ -35,6 +35,8 @@ export interface WorkRequest {
   redo: { cull: boolean; describe: boolean; score: boolean };
   max_workers: number;
   backfill_visual_tags: boolean;
+  /** Decide again from the answers already stored, under the current criteria: no AI, nothing described or scored. */
+  redecide_only: boolean;
 }
 
 export const DEFAULT_WORK_REQUEST: WorkRequest = {
@@ -47,6 +49,7 @@ export const DEFAULT_WORK_REQUEST: WorkRequest = {
   redo: { cull: false, describe: false, score: false },
   max_workers: 4,
   backfill_visual_tags: false,
+  redecide_only: false,
 };
 
 /** A stored request, read leniently: anything missing or malformed takes the default. */
@@ -71,13 +74,14 @@ export function normalizeWorkRequest(raw: unknown): WorkRequest {
       label: kind === 'selection' ? str(s['label']) : null,
     },
     min_rating: rating,
-    describe: r['describe'] === undefined ? true : Boolean(r['describe']),
-    score: r['score'] === undefined ? true : Boolean(r['score']),
+    describe: r['redecide_only'] ? false : r['describe'] === undefined ? true : Boolean(r['describe']),
+    score: r['redecide_only'] ? false : r['score'] === undefined ? true : Boolean(r['score']),
     perspective_slugs: Array.isArray(r['perspective_slugs']) ? r['perspective_slugs'].map(String) : null,
     model: model && str(model['provider_id']) ? { provider_id: String(model['provider_id']), model: str(model['model']) } : null,
     redo: { cull: Boolean(redo['cull']), describe: Boolean(redo['describe']), score: Boolean(redo['score']) },
     max_workers: Math.min(workers, 16),
     backfill_visual_tags: Boolean(r['backfill_visual_tags']),
+    redecide_only: Boolean(r['redecide_only']),
   };
 }
 
@@ -111,6 +115,7 @@ export function scopeMetadata(request: WorkRequest): Record<string, unknown> {
 }
 
 export const CULL_ONLY_JOB_TYPE = 'batch_cull_photos_before_scoring';
+export const REDECIDE_JOB_TYPE = 'batch_redecide_cull_verdicts_from_stored_answers';
 
 /** The job one request becomes: its type and metadata. */
 export function jobForRequest(
@@ -118,6 +123,10 @@ export function jobForRequest(
   stage: RunStage = 'all',
 ): { type: string; metadata: Record<string, unknown> } {
   const base = scopeMetadata(request);
+  if (request.redecide_only) {
+    const name = request.scope.kind === 'selection' ? request.scope.label : null;
+    return { type: REDECIDE_JOB_TYPE, metadata: { ...base, ...(name ? { run_name: name } : {}) } };
+  }
   const describe = stage === 'all' ? request.describe : stage === 'describe';
   const score = stage === 'all' ? request.score : stage === 'score';
   if (describe && score) {

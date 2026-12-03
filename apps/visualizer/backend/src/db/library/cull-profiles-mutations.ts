@@ -15,6 +15,7 @@ import {
   type CullProfile,
   type NewCullProfile,
 } from './cull-profiles.js';
+import { currentCriterionVersion, recordCriterionVersion, snapshotCriterion } from './criterion-versions.js';
 import { libraryWrite } from './write.js';
 
 export function duplicateCullProfile(
@@ -33,6 +34,7 @@ export function duplicateCullProfile(
     rule: structuredClone(src.rule),
     measured: false,
     active: false,
+    historyNote: `Copied from ${src.name} v${currentCriterionVersion(db, 'culling_profile', slug)?.version ?? src.version}`,
   });
 }
 
@@ -44,6 +46,7 @@ export function updateCullProfileMeta(
   return libraryWrite(db, () => {
     const profile = getCullProfile(db, slug);
     if (!profile) throw new Error(`no culling profile ${slug}`);
+    const before = snapshotCriterion(db, 'culling_profile', slug);
     const name = patch.name ?? profile.name;
     const active = patch.active ?? profile.active;
     db.prepare('UPDATE cull_profiles SET name = ?, active = ?, updated_at = ? WHERE slug = ?').run(
@@ -52,6 +55,7 @@ export function updateCullProfileMeta(
       nowIsoUtc(),
       slug,
     );
+    if (name !== profile.name) recordCriterionVersion(db, 'culling_profile', slug, before);
     return getCullProfile(db, slug)!;
   });
 }

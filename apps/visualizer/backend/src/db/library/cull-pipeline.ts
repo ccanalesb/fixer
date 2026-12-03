@@ -34,3 +34,18 @@ export function createPipelineSettingVersion(db: Db, config: PipelineSettingConf
     return Number(info.lastInsertRowid);
   });
 }
+
+/**
+ * A new pipeline-setting version with the same config, once a decision names the current one: a
+ * criterion's text changed, and every later decision must name a setting that tells which version made
+ * it. Returns the new version, or null when nothing was decided under the current one.
+ */
+export function separateDecisionsFromHere(db: Db, note: string): number | null {
+  const row = db.prepare('SELECT version FROM cull_pipeline_settings WHERE is_current = 1').get() as
+    | { version: number }
+    | undefined;
+  if (!row) return null;
+  const decided = db.prepare('SELECT 1 FROM cull_verdicts WHERE pipeline_setting_version = ? LIMIT 1').get(row.version);
+  if (!decided) return null;
+  return createPipelineSettingVersion(db, getCurrentPipelineSetting(db).config, note);
+}

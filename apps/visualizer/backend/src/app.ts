@@ -22,6 +22,7 @@ import { ltConfigRoutes } from './api/lt-config.js';
 import { perspectivesRoutes } from './api/perspectives.js';
 import { cullReviewRoutes } from './api/cull-review.js';
 import { cullingProfilesRoutes } from './api/culling-profiles.js';
+import { criteriaRoutes } from './api/criteria.js';
 import { scoreForecastQuestionsRoutes } from './api/score-forecast-questions.js';
 import { lrWritebackRoutes } from './api/lr-writeback.js';
 import { providersRoutes } from './api/providers.js';
@@ -59,6 +60,7 @@ export function createApp() {
   app.route('/api', perspectivesRoutes);
   app.route('/api', cullReviewRoutes);
   app.route('/api', cullingProfilesRoutes);
+  app.route('/api', criteriaRoutes);
   app.route('/api', lrWritebackRoutes);
   app.route('/api', appModelsRoutes);
   app.route('/api', cullingModelsRoutes);

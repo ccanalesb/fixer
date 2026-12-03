@@ -23,7 +23,11 @@ import { markdownMarksOptional } from './scores.js';
 import { SCORE_FORECAST_QUESTIONS_SQL } from './score-forecast-questions.js';
 import { RUN_PHOTOS_SQL } from './run-photos.js';
 import { LR_WRITEBACK_WRITES_SQL } from './lr-writeback-writes.js';
+import { CRITERION_VERSIONS_SQL } from './criterion-versions-sql.js';
+import { perspectivePromptsDir, perspectiveSeedDescription } from './perspective-seeds.js';
 import { libraryWrite } from './write.js';
+
+export { perspectivePromptsDir, perspectiveSeedDescription } from './perspective-seeds.js';
 
 /** `PRAGMA user_version` for a database created by this module. */
 export const LIBRARY_SCHEMA_VERSION = 21;
@@ -430,6 +434,8 @@ ${LR_WRITEBACK_WRITES_SQL}
 ${SCORE_FORECAST_QUESTIONS_SQL}
 
 ${RUN_PHOTOS_SQL}
+
+${CRITERION_VERSIONS_SQL}
 `;
 
 /**
@@ -599,39 +605,12 @@ export function initLibraryDb(path: string): Db {
   return db;
 }
 
-/** Where the factory perspective rubrics live, as markdown. */
-export function perspectivePromptsDir(): string {
-  return join(resourcesRoot(), 'prompts', 'perspectives');
-}
-
 /**
  * Title-case each run of letters (not word-boundary regex), so
  * `environmental-context-legibility` becomes `Environmental-Context-Legibility`.
  */
 function pythonTitle(s: string): string {
   return s.replace(/\p{L}+/gu, (w) => w[0]!.toUpperCase() + w.slice(1).toLowerCase());
-}
-
-/**
- * Seed value for `perspectives.description`: first non-blank body line, skipping
- * a leading `# Heading`.
- *
- * On rubrics with `<!-- optional: true -->` immediately under the heading, that
- * marker becomes the description — what the factory seed has always produced.
- */
-export function perspectiveSeedDescription(markdown: string): string {
-  const lines = markdown.split(/\r\n|\r|\n/);
-  let i = 0;
-  while (i < lines.length && !lines[i]!.trim()) i += 1;
-  if (i >= lines.length) return '';
-
-  const first = lines[i]!.trim();
-  if (!first.startsWith('# ')) return first;
-
-  i += 1;
-  while (i < lines.length && !lines[i]!.trim()) i += 1;
-  if (i >= lines.length) return first.replace(/^#+/, '').trim();
-  return lines[i]!.trim();
 }
 
 /**
