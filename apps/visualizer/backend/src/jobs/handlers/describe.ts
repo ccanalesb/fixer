@@ -55,7 +55,7 @@ import {
 } from './common.js';
 import { cullStageJobResultFields, runCullStageBeforeDescribeAndScore, type CullHeldBackCounts } from './cull-stage.js';
 import { filterPairsWithDescribeWork, selectKeysWithDescribeWork } from './work-keys.js';
-import { noteRunPhotos, runScopeKeys } from './run-scope.js';
+import { keysOf, noteRunPhotos } from './run-scope.js';
 import type { BatchCullResult } from './cull-pass.js';
 import { performance } from 'node:perf_hooks';
 import { PathSkipDiagnostics, emptySkipReasonCounts } from './path-diagnostics.js';
@@ -264,7 +264,7 @@ export async function handleBatchDescribe(
       );
       const tJob = performance.now();
       const workKeys = selectKeysWithDescribeWork(db, metadata, selection);
-      noteRunPhotos(runner, jobId, db, runScopeKeys(metadata, selection, workKeys));
+      noteRunPhotos(runner, jobId, db, keysOf(selection), workKeys);
       const stage = await runCullStageBeforeDescribeAndScore(
         runner,
         jobId,

@@ -47,7 +47,7 @@ import {
 import { cullStageJobResultFields, runCullStageBeforeDescribeAndScore, type CullHeldBackCounts } from './cull-stage.js';
 import type { BatchCullResult } from './cull-pass.js';
 import { filterTriplesWithScoreWork, selectKeysWithScoreWork } from './work-keys.js';
-import { noteRunPhotos, runScopeKeys } from './run-scope.js';
+import { keysOf, noteRunPhotos } from './run-scope.js';
 import { PathSkipDiagnostics, emptySkipReasonCounts } from './path-diagnostics.js';
 
 /** Score one image for one perspective, turning a thrown error into an outcome. */
@@ -230,7 +230,7 @@ export async function handleBatchScore(
 
       const tJob = performance.now();
       const workKeys = selectKeysWithScoreWork(db, metadata, selection);
-      noteRunPhotos(runner, jobId, db, runScopeKeys(metadata, selection, workKeys));
+      noteRunPhotos(runner, jobId, db, keysOf(selection), workKeys);
       const stage = await runCullStageBeforeDescribeAndScore(
         runner,
         jobId,
