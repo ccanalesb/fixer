@@ -10,7 +10,8 @@ import { listPhotoFolders } from '../review-and-start/folders.js';
 import { draftForCriteria } from '../review-and-start/criteria-draft.js';
 import { draftForNewShoot, findNewShoot } from '../review-and-start/new-shoot.js';
 import { runName, runProfiles } from './criteria.js';
-import { planWorkRequest } from '../review-and-start/plan.js';
+import { planWorkRequest, type WorkPlan as WorkPlanResult } from '../review-and-start/plan.js';
+import type { Db } from '../db/connection.js';
 import { currentWorkRequest, discardDraft, recordStarted, saveDraft } from '../review-and-start/store.js';
 import { enqueueJob } from './jobs.js';
 import { libraryDb, type LibraryEnv } from './library-db.js';
@@ -109,20 +110,28 @@ const startRoute = createRoute({
   }),
 });
 
-reviewAndStartRoutes.openapi(startRoute, async (c) => {
-  const db = c.get('libraryDb');
-  const body = c.req.valid('json');
-  const request = normalizeWorkRequest(body.request);
-  const stage = body.stage;
+/** Start a request as one job once its plan says everything it needs can run; else what cannot. */
+export async function startWork(
+  db: Db,
+  request: WorkRequest,
+  stage: RunStage = 'all',
+): Promise<{ job: ReturnType<typeof enqueueJob> } | { error: string; code: 'not_ready'; plan: WorkPlanResult }> {
   const plan = await planWorkRequest(db, forStage(request, stage));
   if (!plan.ready) {
     const message = [plan.cull.readiness, plan.describe.readiness, plan.score.readiness].find((r) => !r.ready)?.message;
-    return c.json({ error: message ?? 'Something this run needs cannot run yet.', code: 'not_ready' as const, plan }, 409);
+    return { error: message ?? 'Something this run needs cannot run yet.', code: 'not_ready', plan };
   }
   const { type, metadata } = jobForRequest(request, stage);
   const job = enqueueJob(type, metadata);
   recordStarted(db, request);
-  return c.json({ job }, 201);
+  return { job };
+}
+
+reviewAndStartRoutes.openapi(startRoute, async (c) => {
+  const body = c.req.valid('json');
+  const started = await startWork(c.get('libraryDb'), normalizeWorkRequest(body.request), body.stage);
+  if ('error' in started) return c.json(started, 409);
+  return c.json(started, 201);
 });
 
 const foldersRoute = createRoute({

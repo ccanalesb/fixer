@@ -119,7 +119,7 @@ const PipelineChangeResponse = z.object({ version: z.number().int(), redecide_jo
 const notEmpty = (body: object) => Object.keys(body).length > 0;
 
 /** A new pipeline-setting version, and the re-decide job that applies it to every photo. */
-function savePipelineChange(db: import('../db/connection.js').Db, next: PipelineSettingConfig, note: string) {
+export function savePipelineChange(db: import('../db/connection.js').Db, next: PipelineSettingConfig, note: string) {
   const version = createPipelineSettingVersion(db, next, note);
   const redecideJobId = withJobsDb((jobsDb) => {
     const id = enqueueRedecideCullVerdicts(jobsDb, note);
