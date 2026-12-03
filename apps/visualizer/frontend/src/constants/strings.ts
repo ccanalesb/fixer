@@ -769,6 +769,8 @@ export const PROVIDER_FALLBACK_DESCRIPTION = 'When a provider fails, requests ca
 export const PROVIDER_SOURCE_CONFIG = 'built-in'
 export const PROVIDER_SOURCE_USER = 'user-added'
 export const PROVIDER_NO_MODELS = 'No models available'
+export const PROVIDER_NO_MODELS_OFFERED = (count: number) =>
+  `None added yet. Its server offers ${count === 1 ? 'one' : count.toLocaleString('en-US')}; pick ${count === 1 ? 'it' : 'one'} below.`
 export const PROVIDER_COL_MODEL = 'Model'
 export const PROVIDER_COL_VISION = 'Vision'
 export const PROVIDER_COL_SOURCE = 'Source'
@@ -780,6 +782,7 @@ export const PROVIDER_MODEL_AUTO_FIRST = 'Auto (first available)'
 export const PROVIDER_MOVE_UP = 'Move provider up in fallback order'
 export const PROVIDER_MOVE_DOWN = 'Move provider down in fallback order'
 export const PROVIDER_REMOVE_MODEL = 'Remove user-added model'
+export const PROVIDER_ADD_MODEL_OFFERED = 'Its server offers'
 export const PROVIDER_ADD_MODEL_ID_LABEL = 'Model ID'
 export const PROVIDER_ADD_MODEL_NAME_LABEL = 'Display name'
 export const PROVIDER_ADD_MODEL_VISION_LABEL = 'Supports vision'

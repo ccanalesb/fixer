@@ -6,6 +6,7 @@ import {
   PROVIDER_STATUS_NEEDS_KEY,
   PROVIDER_MODELS_HEADING,
   PROVIDER_NO_MODELS,
+  PROVIDER_NO_MODELS_OFFERED,
   PROVIDER_PARK_SWITCH_LABEL,
   PROVIDER_MENU_LABEL,
   PROVIDER_REMOVE_ACTION,
@@ -17,6 +18,7 @@ import {
 import { Badge } from '../ui/badges';
 import { ModelList } from './ModelList';
 import { AddModelForm } from './AddModelForm';
+import { useOfferedModels } from './useOfferedModels';
 import { ProviderEditForm, type ProviderEditValues } from './ProviderEditForm';
 import { ProviderAddressProbe } from './ProviderAddressProbe';
 import { jobsUsingProvider } from './ProviderRemoveConfirm';
@@ -72,6 +74,8 @@ export function ProviderCard({
   onBaseUrlChange,
 }: ProviderCardProps) {
   const probeAnswered = provider.address_probe?.answered;
+  const serverModels = useOfferedModels(expanded && provider.protocol !== 'system_one' ? provider.id : null);
+  const offered = serverModels.filter(id => !models.some(m => m.id === id));
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -197,7 +201,9 @@ export function ProviderCard({
           <ProviderAddressProbe probe={provider.address_probe} />
           <h4 className="text-sm font-medium text-text mb-2 mt-4">{PROVIDER_MODELS_HEADING}</h4>
           {models.length === 0 ? (
-            <p className="text-sm text-text-tertiary">{PROVIDER_NO_MODELS}</p>
+            <p className="text-sm text-text-tertiary">
+              {offered.length > 0 ? PROVIDER_NO_MODELS_OFFERED(offered.length) : PROVIDER_NO_MODELS}
+            </p>
           ) : (
             <ModelList
               models={models}
@@ -206,7 +212,7 @@ export function ProviderCard({
               onRetryImages={onRetryModelImages}
             />
           )}
-          <AddModelForm onAdd={onAddModel} />
+          <AddModelForm onAdd={onAddModel} offered={offered} />
         </div>
       )}
     </div>

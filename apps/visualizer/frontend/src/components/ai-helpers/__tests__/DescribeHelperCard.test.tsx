@@ -13,6 +13,7 @@ const api = vi.hoisted(() => ({
   providers: vi.fn(),
   create: vi.fn(),
   addModel: vi.fn(),
+  offered: vi.fn(),
 }))
 
 vi.mock('../../../services/api', async (importOriginal) => {
@@ -26,6 +27,7 @@ vi.mock('../../../services/api', async (importOriginal) => {
       list: api.providers,
       create: api.create,
       addModel: api.addModel,
+      offeredModels: api.offered,
     },
   }
 })
@@ -61,6 +63,7 @@ beforeEach(() => {
   api.status.mockResolvedValue(NO_MODEL)
   api.models.mockResolvedValue({ models: [] })
   api.providers.mockResolvedValue([])
+  api.offered.mockResolvedValue({ answers: false, models: [], error: 'nothing answered at its address' })
 })
 
 describe('Describe and score card', () => {
@@ -100,5 +103,20 @@ describe('Describe and score card', () => {
     const select = (await screen.findByRole('combobox', { name: 'Use another model' })) as HTMLSelectElement
     await waitFor(() => expect(select.value).toBe('ollama\u0000qwen2.5vl'))
     expect((screen.getByRole('button', { name: 'Test and use it' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('offers the models the server lists, so none is typed by hand', async () => {
+    api.providers.mockResolvedValue([OLLAMA])
+    api.offered.mockResolvedValue({ answers: true, models: ['llava:7b', 'qwen2.5vl'], error: null })
+    renderCard()
+
+    expect(await screen.findByRole('heading', { name: 'Add the model Ollama runs' })).toBeTruthy()
+    await waitFor(() => expect(api.offered).toHaveBeenCalledWith('ollama'))
+    fireEvent.click(await screen.findByRole('button', { name: 'qwen2.5vl' }))
+    expect((screen.getByLabelText('Model ID') as HTMLInputElement).value).toBe('qwen2.5vl')
+    fireEvent.click(screen.getByRole('button', { name: 'Add model' }))
+    await waitFor(() =>
+      expect(api.addModel).toHaveBeenCalledWith('ollama', { id: 'qwen2.5vl', name: 'qwen2.5vl', vision: true }),
+    )
   })
 })
