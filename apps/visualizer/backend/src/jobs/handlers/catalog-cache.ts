@@ -15,7 +15,15 @@
  * Stage 0 is the exception to "each stage reads what the one before wrote": the
  * three after it read `library.db`, which is there whether or not today's
  * additions arrived. So a sync that cannot open the catalog is logged and stepped
- * over rather than failing the chain.
+ * over rather than failing the chain. A catalog or folder that is configured but
+ * not there at all is different: it is usually a disconnected drive, previews
+ * need the originals, and the photographer has to be told. The build stops there,
+ * naming the path, and keeps what it already read.
+ *
+ * The build keeps a checkpoint of the stages it finished, so a build interrupted
+ * by quitting Fixer is re-queued on the next start and goes on from the stage it
+ * was in. Each stage is itself incremental, so the stage that was cut short only
+ * does what it had left.
  */
 import type { Db } from '../../db/connection.js';
 import {
@@ -99,6 +107,39 @@ interface CacheStagesResult {
 
 type Banner = (text: string, level?: 'info' | 'warning') => void;
 
+/** Stages that can be resumed past: similarity is the last, so a finished one means the build is done. */
+type ResumableStage = 'sync' | 'embed' | 'stack';
+
+interface DoneStages {
+  sync?: CatalogSyncStageResult;
+  embed?: BatchEmbedImageResult;
+  stack?: BatchStackDetectResult;
+}
+
+/** What a build has finished so far, persisted after each stage. */
+interface BuildResume {
+  done: DoneStages;
+  save: (done: DoneStages) => void;
+}
+
+/** Job metadata key naming the catalog or folder a build could not find. */
+export const SOURCE_UNAVAILABLE_META_KEY = 'source_unavailable_path';
+
+/** Why a build stopped when the catalog or folder is not where it was chosen. */
+export function sourceUnavailableMessage(path: string): string {
+  return `Fixer can't find ${path}. If it is on a drive or NAS, check that it is connected, then retry.`;
+}
+
+/** The stages a checkpoint says are done, when it was written for this same build. */
+function doneStagesFromCheckpoint(metadata: Record<string, unknown>, fingerprint: string): DoneStages | null {
+  const checkpoint = metadata['checkpoint'];
+  if (!checkpoint || typeof checkpoint !== 'object') return null;
+  const body = checkpoint as Record<string, unknown>;
+  if (body['job_type'] !== 'catalog_cache_build' || body['fingerprint'] !== fingerprint) return null;
+  const done = body['done'];
+  return done && typeof done === 'object' ? (done as DoneStages) : {};
+}
+
 /** Build everything the catalog grid reads, in one job. */
 export async function handleCatalogCacheBuild(
   runner: JobRunner,
@@ -172,8 +213,18 @@ async function runBuild(
   const banner: Banner = (text, level = 'info') =>
     runner.log(jobId, level, `[catalog-cache-build] ${text}`);
 
+  // A retried build starts with the drive question answered again, not left from last time.
+  runner.mergeMetadata(jobId, { [SOURCE_UNAVAILABLE_META_KEY]: null });
+  const done = doneStagesFromCheckpoint(runner.readMetadata(jobId), fingerprint) ?? {};
+  const save = (next: DoneStages): void =>
+    runner.persistCheckpoint(jobId, { job_type: 'catalog_cache_build', fingerprint, done: next });
+  // Written before the first stage, so a quit during it still resumes the build.
+  save(done);
+
   const result = await runCacheStages(runner, jobId, metadata, db, BUILD_STAGES, banner, {
     skipRankingWhenCurrent: false,
+    stopWhenSourceMissing: true,
+    resume: { done, save },
   });
   if (result === null || result.ranking === null) return;
 
@@ -193,6 +244,7 @@ async function runBuild(
     stack: result.ranking.stack,
     similarity: result.ranking.similarity,
   };
+  runner.clearCheckpoint(jobId);
   runner.completeJob(jobId, built);
 }
 
@@ -217,9 +269,34 @@ async function runCacheStages(
   db: Db,
   stages: CacheStages,
   banner: Banner,
-  opts: { skipRankingWhenCurrent: boolean },
+  opts: { skipRankingWhenCurrent: boolean; stopWhenSourceMissing?: boolean; resume?: BuildResume },
 ): Promise<CacheStagesResult | null> {
   const { months, year } = resolveDateWindow(metadata);
+  const done: DoneStages = { ...(opts.resume?.done ?? {}) };
+
+  /**
+   * A stage's result: the one a resumed build already recorded, or a fresh run.
+   * A recorded stage moves the bar to where it ended, so progress picks up there.
+   */
+  const stageOnce = async <K extends ResumableStage>(
+    key: K,
+    ctx: PassContext,
+    run: () => Promise<DoneStages[K] | null>,
+  ): Promise<DoneStages[K] | null> => {
+    const recorded = done[key];
+    if (recorded !== undefined) {
+      banner(`stage=${key} status=resumed already done before the restart`);
+      runner.updateProgress(jobId, ctx.progressRange[1], `${ctx.logPrefix}done before the restart`);
+      return recorded;
+    }
+    const fresh = await run();
+    if (fresh === null || fresh === undefined) return null;
+    if (opts.resume) {
+      done[key] = fresh;
+      opts.resume.save({ ...done });
+    }
+    return fresh;
+  };
 
   /**
    * Whether the user cancelled since the last stage.
@@ -236,9 +313,18 @@ async function runCacheStages(
   banner('chain_start sync→embed→stack_detect→catalog_similarity');
 
   runner.setCurrentStep(jobId, 'Catalog sync');
-  banner('stage=sync status=start');
-  const sync = await runCatalogSyncPass(runner, jobId, metadata, db, stages.sync);
-  if (sync === null) return null;
+  const sync = await stageOnce('sync', stages.sync, async () => {
+    banner('stage=sync status=start');
+    const fresh = await runCatalogSyncPass(runner, jobId, metadata, db, stages.sync);
+    // Not recorded as done: a retry after the drive is back must read it again.
+    if (fresh?.missing_path !== undefined && opts.stopWhenSourceMissing) {
+      runner.mergeMetadata(jobId, { [SOURCE_UNAVAILABLE_META_KEY]: fresh.missing_path });
+      runner.failJob(jobId, sourceUnavailableMessage(fresh.missing_path), 'warning');
+      return null;
+    }
+    return fresh;
+  });
+  if (sync === null || sync === undefined) return null;
   const syncFell = Boolean(sync.failed ?? sync.skipped);
   banner(
     `stage=sync status=complete added=${sync.added} stale=${sync.stale} ` +
@@ -251,10 +337,12 @@ async function runCacheStages(
   // Each stage reads `force` under its own name, because a chain re-run usually
   // means "re-embed" or "re-stack", not both.
   runner.setCurrentStep(jobId, 'Embedding');
-  banner('stage=embed status=start');
-  const embedMetadata = { ...metadata, image_type: 'catalog', force: metadata['force_embed'] };
-  const embed = await runEmbedPass(runner, jobId, embedMetadata, db, stages.embed);
-  if (embed === null) return null;
+  const embed = await stageOnce('embed', stages.embed, () => {
+    banner('stage=embed status=start');
+    const embedMetadata = { ...metadata, image_type: 'catalog', force: metadata['force_embed'] };
+    return runEmbedPass(runner, jobId, embedMetadata, db, stages.embed);
+  });
+  if (embed === null || embed === undefined) return null;
   banner(
     `stage=embed status=complete embedded=${embed.embedded} skipped=${embed.skipped} ` +
       `failed=${embed.failed}`,
@@ -290,10 +378,12 @@ async function runCacheStages(
   }
 
   runner.setCurrentStep(jobId, 'Stack detection');
-  banner('stage=stack status=start');
-  const stackMetadata = { ...metadata, force: metadata['force_stack'] };
-  const stack = await runStackDetectPass(runner, jobId, stackMetadata, db, stages.stack);
-  if (stack === null) return null;
+  const stack = await stageOnce('stack', stages.stack, () => {
+    banner('stage=stack status=start');
+    const stackMetadata = { ...metadata, force: metadata['force_stack'] };
+    return runStackDetectPass(runner, jobId, stackMetadata, db, stages.stack);
+  });
+  if (stack === null || stack === undefined) return null;
   banner(
     `stage=stack status=complete stacks_created=${stack.stacks_created} ` +
       `images_skipped_no_date=${stack.images_skipped_no_date} ` +

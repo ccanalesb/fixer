@@ -531,9 +531,15 @@ export function markCatalogCacheBuilt(db: Db): void {
   setLibraryMeta(db, CATALOG_CACHE_BUILT_META_KEY, nowIsoUtc());
 }
 
+/** The first schema version that records the first finished import itself. */
+const FIRST_IMPORT_META_SINCE_VERSION = 18;
+
 /**
  * Libraries that already had photos before the meta key existed are treated as
  * past first run so Insights does not ask for the catalog again.
+ *
+ * Only for those: a newer library with photos and no mark is one whose first
+ * import was interrupted after reading the catalog, and its setup must stay open.
  */
 export function backfillFirstCatalogImportMeta(db: Db): void {
   if (firstCatalogImportCompleted(db)) return;
@@ -550,7 +556,6 @@ export function backfillFirstCatalogImportMeta(db: Db): void {
 export function upgradeLibrarySchema(db: Db): void {
   if (!libraryNeedsUpgrade(db)) {
     assertNotLegacy(db, 'library.db');
-    backfillFirstCatalogImportMeta(db);
     return;
   }
   db.transaction(() => {
@@ -561,7 +566,7 @@ export function upgradeLibrarySchema(db: Db): void {
     if (version < 19) upgradeFolderCatalogSyncColumns(db);
     if (version < 20) upgradeFolderCatalogSidecarSigColumn(db);
     db.pragma(`user_version = ${LIBRARY_SCHEMA_VERSION}`);
-    backfillFirstCatalogImportMeta(db);
+    if (version < FIRST_IMPORT_META_SINCE_VERSION) backfillFirstCatalogImportMeta(db);
   }).immediate();
 }
 

@@ -220,7 +220,7 @@ function MirrorContent({ data }: { data: MirrorResponse }) {
   return (
     <>
       <p className="text-sm text-text-secondary">
-        {IDENTITY_MIRROR_INTRO.replace('{count}', String(data.population))}
+        {IDENTITY_MIRROR_INTRO.replace('{count}', data.population.toLocaleString('en-US'))}
       </p>
       <div className="space-y-10">
         {data.sections.map((section) => (

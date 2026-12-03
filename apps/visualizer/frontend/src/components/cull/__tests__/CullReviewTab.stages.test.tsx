@@ -51,7 +51,7 @@ const renderTab = () =>
     </MemoryRouter>,
   )
 
-const HEADING = '1204 photos filtered'
+const HEADING = '1,204 photos filtered'
 let usableSpy: MockInstance<[], Promise<CullingModelsUsable>>
 
 describe('CullReviewTab: culling stages that cannot run', () => {

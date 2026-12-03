@@ -28,6 +28,14 @@ import {
   FIRST_RUN_REMOTE_CATALOG_HINT,
   FIRST_RUN_RETRY_IMPORT,
   FIRST_RUN_SEE_JOB_LOG,
+  FIRST_RUN_IMPORT_RESUMED,
+  FIRST_RUN_IMPORT_RESUMED_DISMISS,
+  FIRST_RUN_SOURCE_CHOOSE_ANOTHER,
+  FIRST_RUN_SOURCE_MISSING,
+  FIRST_RUN_SOURCE_MISSING_HINT,
+  FIRST_RUN_SOURCE_MISSING_TITLE,
+  FIRST_RUN_SOURCE_RETRY,
+  FIRST_RUN_STAGE_NOW_POSSIBLE,
   FIRST_RUN_STEP_CATALOG_TITLE,
   FIRST_RUN_STEP_IMPORT_HINT_FOLDER,
   FIRST_RUN_STEP_IMPORT_HINT_LRCAT,
@@ -39,7 +47,10 @@ import {
   PROCESSING_JOB_QUEUE_ROUTE,
   SETTINGS_CATALOG_REMOTE_HINT,
 } from '../../constants/strings'
-import { catalogCacheBuildOverallPercent } from '../../utils/catalogCacheBuildProgress'
+import {
+  catalogCacheBuildActiveStage,
+  catalogCacheBuildOverallPercent,
+} from '../../utils/catalogCacheBuildProgress'
 import { forCatalogKind } from '../../utils/catalogKindCopy'
 import type { CatalogKind } from '../../types/config'
 
@@ -150,9 +161,12 @@ export function FirstRunSetupScreen({
     importStarting,
     importError,
     importClipDownloadFailed,
+    sourceMissingPath,
+    importResumed,
     expectClipDownloadInRun,
     catalogPhotoCount,
     startImport,
+    retryImport,
   } = setup
 
   const clipStatus = useClipModelStatus()
@@ -161,6 +175,8 @@ export function FirstRunSetupScreen({
   const [typingManual, setTypingManual] = useState(false)
   const [manualPath, setManualPath] = useState('')
   const [changingCatalog, setChangingCatalog] = useState(false)
+  const [resumeNoticeDismissedFor, setResumeNoticeDismissedFor] = useState<string | null>(null)
+  const showResumeNotice = importResumed && importJob != null && resumeNoticeDismissedFor !== importJob.id
 
   useEffect(() => {
     setChangingCatalog(false)
@@ -171,7 +187,7 @@ export function FirstRunSetupScreen({
   const step1Variant = showCatalogPickers ? 'active' : 'done'
   const step2Variant = !catalogConfigured
     ? 'locked'
-    : importClipDownloadFailed
+    : importClipDownloadFailed || (sourceMissingPath && !changingCatalog)
       ? 'error'
       : importRunning || importStarting
         ? 'active'
@@ -201,9 +217,13 @@ export function FirstRunSetupScreen({
     void startImport({ expectClipDownload: true })
   }
 
-  const step2Title = importClipDownloadFailed
-    ? FIRST_RUN_STEP_IMPORT_STOPPED
-    : FIRST_RUN_STEP_IMPORT_TITLE
+  const step2Title = sourceMissingPath
+    ? FIRST_RUN_SOURCE_MISSING_TITLE
+    : importClipDownloadFailed
+      ? FIRST_RUN_STEP_IMPORT_STOPPED
+      : FIRST_RUN_STEP_IMPORT_TITLE
+  const activeStage = catalogCacheBuildActiveStage(importJob)
+  const nowPossible = activeStage === 'done' ? null : FIRST_RUN_STAGE_NOW_POSSIBLE[activeStage]
 
   const statsLine = catalog.status
     ? catalogStatsLine(catalogKind, catalog.status.photoCount, catalog.status.folderCount)
@@ -214,6 +234,20 @@ export function FirstRunSetupScreen({
       <div className="mx-auto mt-6 max-w-xl text-center">
         <h1 className="text-[32px] font-bold tracking-tight text-text mb-2">{FIRST_RUN_WELCOME_TITLE}</h1>
         <p className="text-text-secondary">{FIRST_RUN_WELCOME_SUBTITLE}</p>
+
+        {showResumeNotice ? (
+          <InlineNotice className="mt-6 flex items-start justify-between gap-3 text-left">
+            <span>{FIRST_RUN_IMPORT_RESUMED}</span>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setResumeNoticeDismissedFor(importJob?.id ?? null)}
+            >
+              {FIRST_RUN_IMPORT_RESUMED_DISMISS}
+            </Button>
+          </InlineNotice>
+        ) : null}
 
         <div className="mt-8 space-y-3 text-left">
           {stepShell(
@@ -309,8 +343,43 @@ export function FirstRunSetupScreen({
                     expectClipDownloadInRun={expectClipDownloadInRun}
                     catalogKind={catalogKind}
                   />
-                  <p className="text-xs text-text-tertiary">{FIRST_RUN_IMPORT_KEEP_USING}</p>
+                  <p className="text-xs text-text-tertiary">
+                    {nowPossible ? `${nowPossible} ` : ''}
+                    {FIRST_RUN_IMPORT_KEEP_USING}
+                  </p>
                 </>
+              ) : sourceMissingPath ? (
+                <div className="space-y-2" data-testid="first-run-source-missing">
+                  <p className="text-sm font-medium text-text">{FIRST_RUN_SOURCE_MISSING(sourceMissingPath)}</p>
+                  <p className="text-sm text-text-secondary">{FIRST_RUN_SOURCE_MISSING_HINT}</p>
+                  {catalogPhotoCount > 0 ? (
+                    <p className="text-sm text-text-secondary">
+                      {FIRST_RUN_PHOTOS_KEPT_IN_IMAGES(catalogPhotoCount)}
+                    </p>
+                  ) : null}
+                  <div className="flex flex-wrap items-center gap-3">
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="md"
+                      onClick={() => void retryImport()}
+                      disabled={importStarting}
+                    >
+                      {FIRST_RUN_SOURCE_RETRY}
+                    </Button>
+                    {!readOnly ? (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="md"
+                        onClick={() => setChangingCatalog(true)}
+                        disabled={picking}
+                      >
+                        {FIRST_RUN_SOURCE_CHOOSE_ANOTHER}
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
               ) : importClipDownloadFailed ? (
                 <>
                   <CatalogImportStageChecklist

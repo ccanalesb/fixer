@@ -13,8 +13,10 @@ import {
   getJob,
   getPendingJobs,
   initJobsDb,
+  updateJobField,
   updateJobStatus,
 } from '../db/jobs/jobs.js';
+import { nowIsoUtc } from '../utils/datetime.js';
 import { emitJobEvent, emitJobsRecovered } from '../websocket/events.js';
 import { compactJobPayload, type Job } from '../api/schemas/jobs.js';
 import { getJobLogStatsBulk } from '../db/jobs/jobs.js';
@@ -87,6 +89,9 @@ function buildEmitPayload(db: Db, jobId: string): Job | null {
   } as unknown as Record<string, unknown>) as unknown as Job;
 }
 
+/** Job metadata key set when a job was re-queued after a restart, so the UI can say so. */
+export const RESUMED_AFTER_RESTART_META_KEY = 'resumed_after_restart_at';
+
 /**
  * Re-queue running jobs that hold a v1 checkpoint; fail the rest.
  *
@@ -111,6 +116,10 @@ export function recoverOrphanedJobs(db: Db): string[] {
       updateJobStatus(db, job.id, 'pending', {
         progress: job.progress || 0,
         currentStep: 'Recovered after restart',
+      });
+      updateJobField(db, job.id, 'metadata', {
+        ...(meta as Record<string, unknown>),
+        [RESUMED_AFTER_RESTART_META_KEY]: nowIsoUtc(),
       });
       addJobLog(db, job.id, 'info', 'Recovered after restart; job re-queued with checkpoint.');
       recovered.push(job.id);

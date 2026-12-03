@@ -1,6 +1,10 @@
 // App
 export const APP_TITLE = 'Fixer'
 
+/** A count with its noun, grouped by thousands: "1 photo", "42,947 photos". */
+export const countOf = (n: number, one: string, many: string): string =>
+  `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`
+
 // Navigation
 export const NAV_INSIGHTS = 'Insights'
 export const NAV_IMAGES = 'Images'
@@ -216,9 +220,9 @@ export const FIRST_RUN_USE_PATH = 'Use this path'
 export const FIRST_RUN_KIND_FOLDER = 'Folder'
 export const FIRST_RUN_KIND_LRCAT = 'Lightroom catalog'
 export const FIRST_RUN_FOLDER_STATS = (photos: number, folders: number) =>
-  `${photos.toLocaleString('en-US')} photos in ${folders.toLocaleString('en-US')} folders`
+  `${countOf(photos, 'photo', 'photos')} in ${countOf(folders, 'folder', 'folders')}`
 export const FIRST_RUN_LRCAT_STATS = (photos: number) =>
-  `${photos.toLocaleString('en-US')} photos in the catalog`
+  `${countOf(photos, 'photo', 'photos')} in the catalog`
 export const FIRST_RUN_CHANGE_CATALOG = 'Change…'
 export const FIRST_RUN_STEP_IMPORT_TITLE = 'Import it'
 export const FIRST_RUN_STEP_IMPORT_HINT_FOLDER =
@@ -226,15 +230,30 @@ export const FIRST_RUN_STEP_IMPORT_HINT_FOLDER =
 export const FIRST_RUN_STEP_IMPORT_HINT_LRCAT =
   'Reads your photos, then prepares them for culling. Large catalogs take a while.'
 export const FIRST_RUN_IMPORT_PHOTOS = (count: number) =>
-  `Import ${count.toLocaleString('en-US')} photos`
+  `Import ${countOf(count, 'photo', 'photos')}`
 export const FIRST_RUN_IMPORT_WHILE_BUSY = 'Importing…'
-export const FIRST_RUN_IMPORT_KEEP_USING =
-  'You can keep using the app; Images fills in after the first step.'
+export const FIRST_RUN_IMPORT_KEEP_USING = 'You can keep using Fixer, or quit it: preparation picks up where it stopped.'
 export const FIRST_RUN_STAGE_READ_FOLDER = 'Reading the folder'
 export const FIRST_RUN_STAGE_READ_CATALOG = 'Reading the catalog'
-export const FIRST_RUN_STAGE_EMBEDDINGS = 'Computing image embeddings'
-export const FIRST_RUN_STAGE_BURST_STACKS = 'Detecting burst stacks'
+export const FIRST_RUN_STAGE_EMBEDDINGS = 'Preparing previews and image features'
+export const FIRST_RUN_STAGE_BURST_STACKS = 'Finding bursts'
 export const FIRST_RUN_STAGE_NEAR_DUPLICATES = 'Grouping near-duplicates'
+/** What the photographer can already do while each preparation step runs. */
+export const FIRST_RUN_STAGE_NOW_POSSIBLE = {
+  sync: 'Your photos appear in Images when this step finishes.',
+  embed: 'Your photos are in Images; previews fill in as they are made.',
+  stack: 'Your photos and previews are ready. Next, each burst shows as one photo.',
+  similarity: 'Bursts are stacked. Next, near-duplicates are grouped so you can compare them.',
+} as const
+export const FIRST_RUN_IMPORT_RESUMED =
+  'Fixer was closed while preparing your photos. Preparation is continuing from where it stopped; nothing done so far is lost.'
+export const FIRST_RUN_IMPORT_RESUMED_DISMISS = 'OK'
+export const FIRST_RUN_SOURCE_MISSING_TITLE = 'Import it — waiting for your photos'
+export const FIRST_RUN_SOURCE_MISSING = (path: string) => `Fixer can't find ${path}.`
+export const FIRST_RUN_SOURCE_MISSING_HINT =
+  'Is the drive or NAS connected? Nothing done so far is lost, and photos already read stay in Images.'
+export const FIRST_RUN_SOURCE_RETRY = 'Retry'
+export const FIRST_RUN_SOURCE_CHOOSE_ANOTHER = 'Choose another location…'
 export const FIRST_RUN_LIBRARY_EMPTY_TITLE = 'Your library is empty'
 export const FIRST_RUN_GO_TO_SETUP = 'Go to setup'
 export const FIRST_RUN_IMAGES_EMPTY_HINT =
@@ -250,7 +269,9 @@ export const FIRST_RUN_STEP_IMPORT_STOPPED = 'Import it — stopped'
 export const FIRST_RUN_RETRY_IMPORT = 'Retry import'
 export const FIRST_RUN_SEE_JOB_LOG = 'See the log in Job Queue'
 export const FIRST_RUN_PHOTOS_KEPT_IN_IMAGES = (count: number) =>
-  `Your ${count.toLocaleString('en-US')} photos were read and are in Images.`
+  count === 1
+    ? 'Your 1 photo was read and is in Images.'
+    : `Your ${count.toLocaleString('en-US')} photos were read and are in Images.`
 
 export const CLIP_CONFIRM_TITLE_IMPORT = 'Before you import'
 export const CLIP_CONFIRM_TITLE_JOB = 'Download image model'
@@ -604,7 +625,7 @@ export const CACHE_PERCENT_CACHED = (pct: number) => `${pct}% cached`
 export const CACHE_REFRESH_BUTTON = 'Refresh'
 export const CACHE_JOB_RUNNING = 'Cache preparation in progress...'
 export const CACHE_JOB_COMPLETED = 'Cache preparation completed!'
-export const CACHE_WARNING_NOT_READY = 'Catalog not fully cached. Matching may be slower.'
+export const CACHE_WARNING_NOT_READY = 'Not every photo has a preview yet. AI steps make the missing ones first, so they take longer.'
 export const PROCESSING_EMBED_CATALOG_TITLE = 'Embed catalog images'
 export const PROCESSING_EMBED_CATALOG_BODY =
   'Generate visual embeddings for catalog photos so similarity search can run without missing-embedding errors.'
@@ -615,6 +636,7 @@ export const PROCESSING_EMBED_CATALOG_QUEUED =
 export const PROCESSING_EMBED_CATALOG_FAILED_PREFIX = 'Couldn’t start Embed images job:'
 export const PROCESSING_OPEN_JOB_QUEUE = 'Open Job Queue'
 export const PROCESSING_JOB_QUEUE_ROUTE = '/processing?tab=jobs'
+export const PROCESSING_SETTINGS_ROUTE = '/processing?tab=settings'
 /** Processing → Settings, scrolled to a culling stage's row in Culling models. */
 export const PROCESSING_SETTINGS_STAGE_ROUTE = (stage: 'culling_profile' | 'score_forecast') =>
   `/processing?tab=settings#stage-${stage}`
@@ -627,16 +649,19 @@ export const CATALOG_CACHE_BUILD_SUCCESS =
 export const CATALOG_CACHE_CARD_TITLE = 'Catalog Vision Cache'
 /** Shown when the jobs health endpoint reports no library without a specific reason. */
 export const CATALOG_LIBRARY_UNAVAILABLE =
-  'The catalog library is unavailable. Catalog-dependent jobs cannot run.'
+  "Fixer can't open the library for your photos, so work on photos can't start yet."
+export const CATALOG_LIBRARY_UNAVAILABLE_TITLE = "Your photos aren't available"
+export const CATALOG_LIBRARY_UNAVAILABLE_SETTINGS = 'Choose where your photos are in Settings'
+export const TECHNICAL_DETAILS = 'Technical details'
 export const CATALOG_CACHE_INTRO_BODY =
-  'The vision cache stores preprocessed Lightroom Classic catalog images for fast AI comparison. Rebuilding the cache will process all catalog images and may take several minutes.'
+  'The vision cache stores previews of your Lightroom Classic catalog images, which every AI step reads instead of the originals. Rebuilding the cache will process all catalog images and may take several minutes.'
 export const CATALOG_CACHE_INTRO_BODY_FOLDER =
-  'The vision cache stores preprocessed photos from the folder for fast AI comparison. Rebuilding the cache will process every photo in the folder and may take several minutes.'
+  'The vision cache stores previews of the photos in the folder, which every AI step reads instead of the originals. Rebuilding the cache will process every photo in the folder and may take several minutes.'
 export const CATALOG_CACHE_STAT_TOTAL_LABEL = 'Total Images'
 export const CATALOG_CACHE_STAT_TOTAL_HELPER = 'Images in Lightroom Classic catalog'
 export const CATALOG_CACHE_STAT_TOTAL_HELPER_FOLDER = 'Photos in the folder'
 export const CATALOG_CACHE_STAT_CACHED_LABEL = 'Cached Images'
-export const CATALOG_CACHE_STAT_CACHED_HELPER = 'Processed for AI matching'
+export const CATALOG_CACHE_STAT_CACHED_HELPER = 'Previews ready for AI'
 export const CATALOG_CACHE_STAT_MISSING_LABEL = 'Missing'
 export const CATALOG_CACHE_STAT_MISSING_HELPER = 'Not yet cached'
 export const CATALOG_CACHE_STAT_SIZE_LABEL = 'Cache Size'
@@ -683,7 +708,7 @@ export const CATALOG_CACHE_SIMILARITY_HELPER =
 export const CATALOG_CACHE_LAST_RUN_NEVER = 'Never run'
 export const CATALOG_CACHE_LAST_RUN_LABEL = (ago: string) => `Last run ${ago}`
 export const CATALOG_CACHE_PREPARE_CATALOG_HELPER =
-  "Decodes and compresses every catalog image (RAW → JPEG) so vision matching, description, and scoring jobs don't pay decode cost on the hot path. Optional — runs lazily on first use if skipped."
+  "Decodes and compresses every catalog image (RAW → JPEG) so culling, description, and scoring jobs don't pay decode cost on the hot path. Optional — runs lazily on first use if skipped."
 
 /** Primary card — latest similarity groups preview. */
 export const CATALOG_CACHE_SIMILARITY_PREVIEW_TITLE = 'Latest similarity groups'
@@ -824,14 +849,13 @@ export const ANALYZE_SCORE_JOB_STARTED =
 export const ANALYZE_JOB_FAILED_PREFIX = 'Failed to start job:'
 
 // Culling UI
-export const CULL_HEADING = (n: number) =>
-  n === 1 ? '1 photo filtered' : `${n} photos filtered`
+export const CULL_HEADING = (n: number) => `${countOf(n, 'photo', 'photos')} filtered`
 export const CULL_SUB_MANUAL = (m: number) => `${m} already sent manually.`
 export const CULL_SUB_AUTO =
   'Filtered photos are not described or scored. Send one by hand to change that.'
 export const CULL_LAST_CHECKED = 'Last checked'
 export const CULL_SORT_HINT = 'Sorted by score forecast, highest first'
-export const CULL_SELECT_ALL = (n: number) => `Select all ${n}`
+export const CULL_SELECT_ALL = (n: number) => `Select all ${n.toLocaleString('en-US')}`
 export const CULL_AGREE = 'Agree with culling'
 export const CULL_AGREED = 'Agreed'
 export const CULL_CLEAR = 'Clear'

@@ -50,7 +50,7 @@ describe('CullReviewTab', () => {
 
   it('says how many photos were filtered, and that one can be sent by hand', async () => {
     render(<CullReviewTab />)
-    expect(await screen.findByRole('heading', { name: '1204 photos filtered' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '1,204 photos filtered' })).toBeInTheDocument()
     expect(screen.getByText(CULL_SUB_AUTO)).toBeInTheDocument()
     expect(CULL_SUB_AUTO).toBe('Filtered photos are not described or scored. Send one by hand to change that.')
   })
