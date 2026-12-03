@@ -35,6 +35,7 @@ import { nowIsoUtcSeconds } from '../utils/datetime.js';
 import { resolveFilepath } from '../utils/path-resolve.js';
 import { StructuredOutputError } from './structured-output.js';
 import { resolveVisionImage } from './vision-cache.js';
+import { aiFailureOf } from '../providers/ai-failure.js';
 import { runVisionOpPersist, VisionOpOutcome } from './vision-op.js';
 
 /** Stable rubric id: `{slug}:{sha256(prompt_markdown)[:16]}`. See D-23. */
@@ -205,6 +206,6 @@ export async function scoreImageForPerspective(
     if (message.includes('UNIQUE constraint')) {
       return new VisionOpOutcome('skipped', 'Score already written by concurrent worker');
     }
-    return new VisionOpOutcome('failed', message);
+    return new VisionOpOutcome('failed', message, aiFailureOf(e));
   }
 }

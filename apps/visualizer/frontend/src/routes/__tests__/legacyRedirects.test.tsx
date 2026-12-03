@@ -4,11 +4,12 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { IdentityRedirect, ImagesRedirect, ProcessingRoute } from '../legacyRedirects'
 
 function PhotosProbe() {
-  const { pathname, search } = useLocation()
-  return <div data-testid="at">{`${pathname}${search}`}</div>
+  const { pathname, search, hash } = useLocation()
+  return <div data-testid="at">{`${pathname}${search}${hash}`}</div>
 }
 
 function visit(path: string) {
+  cleanup()
   render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
@@ -18,6 +19,7 @@ function visit(path: string) {
         <Route path="/review-and-start" element={<PhotosProbe />} />
         <Route path="/identity" element={<IdentityRedirect />} />
         <Route path="/rediscover" element={<PhotosProbe />} />
+        <Route path="/ai-helpers" element={<PhotosProbe />} />
       </Routes>
     </MemoryRouter>,
   )
@@ -33,6 +35,12 @@ describe('old links into Photos', () => {
 
   it('Processing → Analyze opens Review and start', () => {
     expect(visit('/processing?tab=analyze')).toBe('/review-and-start')
+  })
+
+  it('Processing → Providers opens AI helpers, keeping a return to Review and start and the section', () => {
+    expect(visit('/processing?tab=providers')).toBe('/ai-helpers')
+    expect(visit('/processing?tab=providers&return=review-and-start')).toBe('/ai-helpers?return=review-and-start')
+    expect(visit('/processing?tab=providers#system-one-providers')).toBe('/ai-helpers#system-one-providers')
   })
 
   it('the Culling catalog opens Photos with the Kept filter', () => {

@@ -10,7 +10,8 @@ import { RunPhotosGrid } from '../components/activity/RunPhotosGrid'
 import { RunProgressBar } from '../components/activity/RunCard'
 import { RunTechnicalDetails } from '../components/activity/RunTechnicalDetails'
 import { RunLightroomMarks } from '../components/lightroom/RunLightroomMarks'
-import { canResume, canStop, useRunControls } from '../hooks/useRunControls'
+import { canResume, canStop, isMoving, useRunControls } from '../hooks/useRunControls'
+import { RunPausePanel } from '../components/activity/RunPausePanel'
 import { useLiveRun } from '../hooks/useRuns'
 import type { Run, RunDecision } from '../types/run'
 import {
@@ -101,13 +102,14 @@ function ProgressNotice({ run, onChanged }: { run: Run; onChanged: () => void })
   const s = run.summary
   const toDo = s?.to_do ?? 0
   const active = canStop(run)
+  const moving = isMoving(run)
   if (!active && !(canResume(run) && toDo > 0) && run.status !== 'failed') return null
   const done = s ? s.photos - toDo : 0
   return (
     <div
       role="status"
       className={`mb-4 rounded-card border p-4 ${
-        active ? 'border-accent/25 bg-accent-light' : 'border-warning/30 bg-warning/[0.06]'
+        moving ? 'border-accent/25 bg-accent-light' : 'border-warning/30 bg-warning/[0.06]'
       }`}
     >
       <p className="font-semibold text-text">{runStatusSentence(run)}</p>
@@ -120,7 +122,8 @@ function ProgressNotice({ run, onChanged }: { run: Run; onChanged: () => void })
       {canResume(run) && s && done > 0 && (
         <p className="mt-1 text-sm text-text-secondary">{RUN_STOPPED_KEEPS(countOf(done, 'photo', 'photos'))}</p>
       )}
-      {active && <RunProgressBar value={run.progress} />}
+      <RunPausePanel run={run} onChanged={onChanged} />
+      {moving && <RunProgressBar value={run.progress} />}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {canResume(run) && (
           <Button size="sm" variant="primary" disabled={busy} onClick={() => void resume()}>

@@ -8,7 +8,7 @@
 import { z } from '@hono/zod-openapi';
 import { PaginationMeta } from './pagination.js';
 
-export const JobStatus = z.enum(['pending', 'running', 'completed', 'failed', 'cancelled']);
+export const JobStatus = z.enum(['pending', 'running', 'paused', 'waiting', 'completed', 'failed', 'cancelled']);
 export const JobLogLevel = z.enum(['debug', 'info', 'warning', 'error']);
 export const ErrorSeverity = z.enum(['warning', 'error', 'critical']);
 export const LibraryDbSource = z.enum(['env', 'config', 'default', 'none']);

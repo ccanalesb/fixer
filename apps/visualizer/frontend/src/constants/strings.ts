@@ -12,12 +12,12 @@ export const NAV_PROCESSING = 'Processing'
 export const NAV_REDISCOVER = 'Rediscover'
 export const REDISCOVER_ROUTE = '/rediscover'
 export const NAV_SETTINGS = 'Settings'
+export const NAV_AI_HELPERS = 'AI helpers'
 
 // Tab labels
 export const TAB_CATALOG = 'Catalog'
 export const TAB_PERSPECTIVES = 'Perspectives'
 export const TAB_CATALOG_CACHE = 'Catalog Cache'
-export const TAB_PROVIDERS = 'Providers'
 export const TAB_SETTINGS = 'Settings'
 
 /** Processing — Perspectives tab subtitle (D-10 / SCORE-06). */
@@ -1082,12 +1082,12 @@ export const FOLDER_WRITEBACK_TURN_ON_CONFIRM = 'Allow'
 // Processing → Settings → Culling models
 export const CULLING_MODELS_SECTION = 'Culling'
 export const CULLING_MODELS_SECTION_LEAD =
-  'How culling decides. Which model answers each stage is chosen in Providers.'
+  'How culling decides. Which model answers each stage is chosen in AI helpers.'
 export const CULLING_MODEL_SUMMARY = (model: string | null, where: string) =>
   `Model: ${model ?? '—'} on ${where}`
-export const CULLING_CHANGE_IN_PROVIDERS = 'change in Providers'
+export const CULLING_CHANGE_IN_PROVIDERS = 'change in AI helpers'
 export const CULLING_MODEL_NOT_READY = "Its model isn't ready"
-export const CULLING_FIX_IN_PROVIDERS_LINK = 'fix it in Providers'
+export const CULLING_FIX_IN_PROVIDERS_LINK = 'fix it in AI helpers'
 export const TASK_ASSIGNMENTS_HEADING = 'Who answers each task'
 export const TASK_ASSIGNMENTS_LEAD =
   'Pick a provider and one of its models. Culling stages are turned on in Settings.'
@@ -1177,13 +1177,16 @@ export const STAGE_ENDPOINT = 'Endpoint'
 export const STAGE_ENDPOINT_THIS_APP = 'This app'
 export const STAGE_ENDPOINT_PARKED = '(parked)'
 export const STAGE_PROVIDERS_LINK = 'Add or edit System One providers'
-export const PROCESSING_PROVIDERS_ROUTE = '/processing?tab=providers'
-export const PROCESSING_PROVIDERS_SYSTEM_ONE_ROUTE = '/processing?tab=providers#system-one-providers'
+/** AI helpers: who answers each task; providers and models sit in its advanced part. */
+export const AI_HELPERS_ROUTE = '/ai-helpers'
+export const AI_HELPERS_ADVANCED_ID = 'providers'
+export const AI_HELPERS_ADVANCED_ROUTE = `${AI_HELPERS_ROUTE}#${AI_HELPERS_ADVANCED_ID}`
+export const AI_HELPERS_SYSTEM_ONE_ROUTE = `${AI_HELPERS_ROUTE}#system-one-providers`
 export const THIS_APP_SECTION_ID = 'this-app'
-export const PROCESSING_PROVIDERS_THIS_APP_ROUTE = `/processing?tab=providers#${THIS_APP_SECTION_ID}`
-/** Processing → Providers, scrolled to a culling stage row in Who answers each task. */
-export const PROCESSING_PROVIDERS_STAGE_ROUTE = (stage: 'culling_profile' | 'score_forecast') =>
-  `/processing?tab=providers#task-${stage}`
+export const AI_HELPERS_THIS_APP_ROUTE = `${AI_HELPERS_ROUTE}#${THIS_APP_SECTION_ID}`
+/** AI helpers, advanced part, scrolled to a culling stage row in Who answers each task. */
+export const AI_HELPERS_STAGE_ROUTE = (stage: 'culling_profile' | 'score_forecast') =>
+  `${AI_HELPERS_ROUTE}#task-${stage}`
 export const PROVIDERS_GROUP_OPENAI = 'For descriptions and AI score · OpenAI-compatible'
 export const PROVIDERS_GROUP_SYSTEM_ONE = 'For culling · System One'
 export const PROVIDERS_GROUP_SYSTEM_ONE_EMPTY =
@@ -1239,9 +1242,9 @@ export const MODEL_CHANGE_LATER = 'Later'
 // A culling stage that is on but cannot run: Culling tab notes and the dialog before a job starts
 export const CULLING_CHECKING = 'Checking culling models…'
 export const CULLING_OPEN_SETTINGS = 'Open Settings'
-export const CULLING_OPEN_PROVIDERS = 'Open Providers'
+export const CULLING_OPEN_PROVIDERS = 'Open AI helpers'
 export const CULLING_FIX_IN_SETTINGS = 'Fix in Settings'
-export const CULLING_FIX_IN_PROVIDERS = 'Fix in Providers'
+export const CULLING_FIX_IN_PROVIDERS = 'Fix in AI helpers'
 export const CULLING_CREATE_QUESTIONS = 'Create questions'
 export const CULLING_CANCEL = 'Cancel'
 export const CULLING_TURN_OFF = { culling_profile: 'Turn culling profile off', score_forecast: 'Turn Score forecast off' } as const
@@ -1254,7 +1257,7 @@ export const CULLING_PROFILE_UNUSABLE = {
   parked: (name: string) => `${name} is parked.`,
   removed: () => 'Its endpoint was removed.',
 } as const
-export const CULLING_PROFILE_UNUSABLE_SUB = 'Fix it in Providers, or turn the culling profile off.'
+export const CULLING_PROFILE_UNUSABLE_SUB = 'Fix it in AI helpers, or turn the culling profile off.'
 export const CULLING_PROFILE_CONVERTING_SUB = 'It can be used once the conversion job finishes.'
 export const SCORE_FORECAST_UNUSABLE = (why: string) => `Score forecast is on but ${why}.`
 export const SCORE_FORECAST_WHY = {
@@ -1293,7 +1296,7 @@ export const SCORE_FORECAST_THRESHOLD = 'Score forecast threshold'
 export const SCORE_FORECAST_THRESHOLD_LABEL = 'is at least'
 export const SCORE_FORECAST_THRESHOLD_INVALID = 'A number from 0 to 1'
 
-// Processing → Providers → This app card
+// AI helpers → Providers and models → This app card
 export const APP_MODELS_SECTION = 'This app'
 export const APP_MODELS_LOADING = 'Loading models…'
 export const APP_MODELS_EMPTY = 'No models yet.'
@@ -1357,7 +1360,7 @@ const withReturn = (route: string) => {
   const sep = path!.includes('?') ? '&' : '?'
   return `${path}${sep}${REVIEW_AND_START_RETURN_PARAM}=${REVIEW_AND_START_RETURN_VALUE}${hash ? `#${hash}` : ''}`
 }
-export const REVIEW_AND_START_AI_HELPERS_ROUTE = withReturn('/processing?tab=providers')
+export const REVIEW_AND_START_AI_HELPERS_ROUTE = withReturn(AI_HELPERS_ROUTE)
 export const REVIEW_AND_START_CULLING_CRITERIA_ROUTE = withReturn('/processing?tab=settings')
 export const REVIEW_AND_START_PERSPECTIVES_ROUTE = withReturn('/processing?tab=perspectives')
 /** Where a started run is followed: its results page in Activity. */
@@ -1570,3 +1573,73 @@ export const LIGHTROOM_READ_FAILED = 'Fixer could not read Lightroom Classic for
 export const KEEP_REMOVE_REJECT_LABEL = 'Fixer wrote a reject on this photo in Lightroom.'
 export const KEEP_REMOVE_REJECT_LABEL_FILES = 'Fixer wrote a reject into this photo’s file.'
 export const KEEP_REMOVE_REJECT = 'Also remove the reject Fixer wrote…'
+
+// AI helpers: who answers each task, its last test, Test again and what failed
+export const AI_HELPERS_TITLE = 'AI helpers'
+export const AI_HELPERS_LEAD =
+  'Who answers each task. Test again sends one of your photos and shows the answer, or names what failed.'
+export const AI_HELPERS_DESCRIBE = 'Describe and score'
+export const AI_HELPERS_DESCRIBE_LEAD =
+  'Writes what is in each photo, then scores it through your perspectives. Both use this model.'
+export const AI_HELPERS_SET_ASIDE = 'Set aside frames'
+export const AI_HELPERS_SET_ASIDE_LEAD = 'Sets aside frames not worth your time, before anything else runs on a photo.'
+export const AI_HELPERS_ONLINE = 'Photos sent online'
+export const AI_HELPERS_ONLINE_LEAD =
+  'Fixer sends a photo to an online service only after you agree. You can withdraw it at any time; runs that need it then pause.'
+export const AI_HELPERS_ONLINE_NONE = 'No online service is set up. Your photos stay on this Mac and your network.'
+export const AI_HELPERS_ADVANCED = 'Providers and models'
+export const AI_HELPERS_ADVANCED_LEAD = 'The services and models in this app, fallback order, and which culling model answers each stage.'
+export const AI_HELPERS_MODEL = 'Model'
+export const AI_HELPERS_LAST_TEST = 'Last test'
+export const AI_HELPERS_NOT_TESTED = 'Not tested yet with one of your photos.'
+export const AI_HELPERS_NO_MODEL =
+  'No AI helper is connected to describe and score photos. Add one under Providers and models.'
+export const AI_HELPERS_TEST_AGAIN = 'Test again'
+export const AI_HELPERS_TESTING = 'Sending a photo…'
+export const AI_HELPERS_TEST_NOTE = 'Sends one of your photos and shows what the model answers.'
+export const AI_HELPERS_ANSWERED = (when: string) => `It answered, ${when}.`
+export const AI_HELPERS_FAILED = (when: string) => `It did not answer, ${when}.`
+export const AI_HELPERS_PROBLEM_WITH = 'Problem with:'
+export const AI_HELPERS_CHANGE_MODEL = 'Use another model'
+export const AI_HELPERS_CHOOSE_MODEL = 'Choose a model…'
+export const AI_HELPERS_TEST_AND_USE = 'Test and use it'
+export const AI_HELPERS_SAVED = 'It answered. Saved: describing and scoring use it from now on.'
+export const AI_HELPERS_NOT_SAVED = 'Not saved. The model in use stays as it was.'
+export const AI_HELPERS_CONSENT = (name: string) =>
+  `I agree that my photos are sent to ${name} to describe and score them. I can withdraw this here.`
+export const AI_HELPERS_CONSENT_GIVEN = (when: string) => `Agreed ${when}`
+export const AI_HELPERS_CONSENT_NOT_GIVEN = 'Not agreed: no photo is sent'
+export const AI_HELPERS_AGREE = 'Agree'
+export const AI_HELPERS_WITHDRAW = 'Withdraw'
+export const AI_HELPERS_IN_USE = 'describes and scores'
+export const AI_HELPERS_CHECK_AGAIN = 'Check again'
+export const AI_HELPERS_STAGE_READY = 'Ready'
+export const AI_HELPERS_STAGE_OFF = 'Off'
+export const AI_HELPERS_WHERE = { this_mac: 'On this Mac', your_network: 'On your network', online: 'Online' } as const
+export const AI_HELPERS_PARKED = 'Turned off'
+/** What failed, by layer. */
+export const AI_LAYER_LABEL: Record<string, string> = {
+  address: 'Address',
+  not_answering: 'Not answering',
+  key: 'Key',
+  billing: 'Billing',
+  model: 'Model',
+  limit: 'Limit',
+  consent: 'Your agreement',
+  photo: 'Photo',
+  answer: 'Answer',
+}
+
+// A run that paused on an AI failure, or waits for a limit or an AI helper
+export const RUN_PAUSE_KEPT = (done: string, toDo: string) =>
+  `The ${done} already done are kept. The ${toDo} still to do wait here.`
+export const RUN_RETRY = 'Retry'
+export const RUN_RETRY_WHEN_LIMIT_RESETS = 'Retry when the limit resets'
+export const RUN_SWITCH_MODEL = 'or switch model for this run:'
+export const RUN_SWITCH_MODEL_CONTINUE = 'Continue with it'
+export const RUN_SWITCH_MODEL_NOTE = 'Only this run uses it; AI helpers keeps the model you chose for every run.'
+export const RUN_OPEN_AI_HELPERS = 'Open AI helpers'
+export const RUN_WAIT_LIMIT = (name: string, left: string) =>
+  `${name} lets your key send a set number of photos in a while. Fixer continues on its own in ${left}; nothing is lost.`
+export const RUN_WAIT_AI_HELPER =
+  'These photos get their description and score once an AI helper can read photos. Fixer continues on its own.'

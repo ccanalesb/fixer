@@ -147,6 +147,12 @@ async function visionModel(
   if (!registry.isCascadeEligible(providerId)) {
     return { model: planModel, readiness: notReady(`${name} has no key.`, 'ai_helpers') };
   }
+  if (registry.needsPhotoConsent(providerId)) {
+    return {
+      model: planModel,
+      readiness: notReady(`You haven't agreed to send photos to ${name}.`, 'ai_helpers'),
+    };
+  }
   const probe = await registry.probeConnection(providerId);
   if (!probe.ok) {
     const detail = probe.detail ? `: ${probe.detail}` : '.';
