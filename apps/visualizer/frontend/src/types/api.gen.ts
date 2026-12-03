@@ -4068,6 +4068,63 @@ export interface paths {
         };
         trace?: never;
     };
+    "/api/cull/lightroom-writeback/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["LrWritebackScope"];
+                };
+            };
+            responses: {
+                /** @description What a write would change; nothing is written */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LrWritebackPreview"];
+                    };
+                };
+                /** @description Run not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/cull/lightroom-writeback/write": {
         parameters: {
             query?: never;
@@ -4084,15 +4141,202 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["LrWritebackScope"];
+                };
+            };
             responses: {
-                /** @description Write-back job enqueued */
+                /** @description The confirmed write, queued */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
                         "application/json": components["schemas"]["LrWritebackWriteResponse"];
+                    };
+                };
+                /** @description Nothing to write */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                /** @description Run not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                /** @description A write is already queued or running */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cull/lightroom-writeback/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    run_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description What the run wrote to Lightroom or the files */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LrWritebackRunWrites"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cull/lightroom-writeback/runs/{run_id}/undo-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    run_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description What undoing everything the run wrote would put back; nothing is written */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LrWritebackRunUndo"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cull/lightroom-writeback/runs/{run_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    run_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description What undo put back */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LrWritebackRunUndo"];
+                    };
+                };
+                /** @description The catalog cannot be written now */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                /** @description A write is queued or running */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
                     };
                 };
                 /** @description Unprocessable Content */
@@ -7434,8 +7678,69 @@ export interface components {
                 };
             };
         };
+        LrWritebackPreview: {
+            /** @enum {string} */
+            catalog_kind: "lightroom" | "folder";
+            kinds: ("stars" | "reject")[];
+            photos: number;
+            changed: number;
+            stars: number;
+            stars_removed: number;
+            reject: number;
+            reject_removed: number;
+            not_found: number;
+            protected_count: number;
+            protected: {
+                image_key: string;
+                filename: string | null;
+                /** @enum {string} */
+                kind: "stars" | "reject";
+            }[];
+            sample: {
+                image_key: string;
+                filename: string | null;
+                stars: number | null;
+                reject: boolean;
+                stars_removed: boolean;
+                reject_removed: boolean;
+            }[];
+            live_read_error: string | null;
+        };
+        LrWritebackScope: {
+            /** @description The run whose photos are written; each write is recorded under it */
+            run_id?: string;
+            /** @description These photos only */
+            image_keys?: string[];
+            /** @description These kinds only, among the authorized ones */
+            kinds?: ("stars" | "reject")[];
+        };
         LrWritebackWriteResponse: {
             job_id: string;
+        };
+        LrWritebackRunWrites: {
+            run_id: string;
+            /** @description Photos the run ever wrote to */
+            wrote_photos: number;
+            /** @description Photos whose marks are still the run's write */
+            current_photos: number;
+            last_written_at: string | null;
+            /** @description A write for this run is queued or running */
+            writing: boolean;
+        };
+        LrWritebackRunUndo: {
+            photos: number;
+            restored: number;
+            stars: number;
+            reject: number;
+            changed_since: number;
+            failed: number;
+            sample: {
+                image_key: string;
+                filename: string | null;
+                stars: boolean;
+                reject: boolean;
+            }[];
+            live_read_error: string | null;
         };
         LrWritebackPhotoDetailResponse: {
             image_key: string;
@@ -7457,6 +7762,19 @@ export interface components {
             written_at: string | null;
             written_file_label: string | null;
             user_changed_message: string | null;
+            /** @description The run behind each mark Fixer wrote and that is still its write */
+            written_by: {
+                stars: {
+                    id: string;
+                    name: string | null;
+                    type: string | null;
+                } | null;
+                reject: {
+                    id: string;
+                    name: string | null;
+                    type: string | null;
+                } | null;
+            };
         };
         AppModelsListResponse: {
             models: components["schemas"]["AppModel"][];
