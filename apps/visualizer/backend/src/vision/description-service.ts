@@ -105,7 +105,7 @@ export function storeStructured(
       composition: structured.composition ?? {},
       technical: structured.technical ?? {},
       subjects: structured.subjects ?? [],
-      model_used: modelUsed || getDescriptionModel(),
+      model_used: modelUsed || getDescriptionModel() || undefined,
       dominant_colors: dc,
       mood_tags: mt,
       has_repetition: hr,
