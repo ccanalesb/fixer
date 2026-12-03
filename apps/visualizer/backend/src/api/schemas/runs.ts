@@ -86,6 +86,18 @@ export const Run = z
     follow_ups: z.array(RunFollowUp),
     pause: RunPause.nullable(),
     wait: RunWait.nullable(),
+    preparation: z
+      .object({
+        prepared: z.int(),
+        photos: z.int(),
+        archive_prepared: z.int(),
+        archive_photos: z.int(),
+      })
+      .nullable()
+      .openapi({
+        description:
+          "On a run's own page while the archive is first prepared: how many of its photos, and of the archive, are prepared",
+      }),
   })
   .openapi('Run');
 

@@ -252,6 +252,8 @@ export interface PassContext {
   logPrefix: string;
   settle: 'job' | 'stage';
   checkpoint: PassCheckpoint;
+  /** True when the pass should stop and give way to a run waiting for it; the pass queues its job again. */
+  shouldYield?: () => boolean;
 }
 
 /** A pass that is the whole job: the full bar, no prefix, its own checkpoint. */

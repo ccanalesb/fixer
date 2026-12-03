@@ -54,16 +54,22 @@ function windowedCatalogKeys(db: Db, window: ClipEmbedWindow): string[] {
   return rows.map((r) => r.key);
 }
 
-/** Catalog keys in the window that have no vector yet. */
-export function listCatalogKeysNeedingClipEmbedding(db: Db, window: ClipEmbedWindow): string[] {
-  const keys = windowedCatalogKeys(db, window);
-  // Read the embedded keys in one pass rather than joining: `vec0` is a virtual
-  // table, and a correlated subquery against one is not something to rely on.
-  const embedded = new Set(
+/**
+ * Every key with a vector. Read in one pass rather than joined: `vec0` is a virtual
+ * table, and a correlated subquery against one is not something to rely on.
+ */
+export function embeddedImageKeys(db: Db): Set<string> {
+  return new Set(
     (db.prepare('SELECT image_key FROM image_clip_embeddings').all() as { image_key: string }[]).map(
       (r) => String(r.image_key),
     ),
   );
+}
+
+/** Catalog keys in the window that have no vector yet. */
+export function listCatalogKeysNeedingClipEmbedding(db: Db, window: ClipEmbedWindow): string[] {
+  const keys = windowedCatalogKeys(db, window);
+  const embedded = embeddedImageKeys(db);
   return keys.filter((k) => !embedded.has(k));
 }
 

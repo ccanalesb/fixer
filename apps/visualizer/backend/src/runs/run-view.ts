@@ -16,7 +16,9 @@ import { canonicalJson } from '../utils/canonical-json.js';
 import type { JobRow } from '../db/jobs/jobs.js';
 import { listRunPhotoKeys, runPhotosByDecision } from '../db/library/run-photos.js';
 import { RESUMED_AFTER_RESTART_META_KEY } from '../jobs/processor.js';
-import { SOURCE_UNAVAILABLE_META_KEY } from '../jobs/handlers/catalog-cache.js';
+import { runScopeCatalogKeys, SOURCE_UNAVAILABLE_META_KEY } from '../jobs/handlers/catalog-cache.js';
+import { firstCatalogImportCompleted } from '../db/library/bootstrap.js';
+import { embeddedImageKeys, listCatalogKeysForClipEmbedForce } from '../db/library/embeddings.js';
 import { readAiPause, readAiWait, type AiPause, type AiWait } from '../jobs/interruption.js';
 import { RUN_NAME_META_KEY, RUN_PHOTO_COUNT_META_KEY } from '../jobs/handlers/run-scope.js';
 import { selectKeysWithDescribeWork, selectKeysWithScoreWork } from '../jobs/handlers/work-keys.js';
@@ -138,6 +140,29 @@ export interface RunView {
   pause: AiPause | null;
   /** What a waiting run waits for. */
   wait: AiWait | null;
+  /** On a run's own page while the archive is first prepared: how far its photos, and the archive, are. */
+  preparation: RunPreparation | null;
+}
+
+export interface RunPreparation {
+  prepared: number;
+  photos: number;
+  archive_prepared: number;
+  archive_photos: number;
+}
+
+/** How many of the run's photos, and of the archive, have their previews and image features; null once the archive is prepared. */
+export function runPreparation(db: Db, job: Pick<JobRow, 'metadata'>): RunPreparation | null {
+  if (firstCatalogImportCompleted(db)) return null;
+  const embedded = embeddedImageKeys(db);
+  const keys = runScopeCatalogKeys(db, job.metadata ?? {});
+  const archive = listCatalogKeysForClipEmbedForce(db, { months: null, year: null, minRating: null });
+  return {
+    prepared: keys.filter((k) => embedded.has(k)).length,
+    photos: keys.length,
+    archive_prepared: archive.filter((k) => embedded.has(k)).length,
+    archive_photos: archive.length,
+  };
 }
 
 export interface RunCullingProfiles {
@@ -231,6 +256,7 @@ export function buildRunView(
     follow_ups: (opts.followUps ?? []).map((f) => ({ id: f.id, type: f.type, status: runStatusOf(f) })),
     pause: status === 'paused' ? readAiPause(meta) : null,
     wait: status === 'waiting' ? readAiWait(meta) : null,
+    preparation: opts.detail && photoRun && opts.libraryDb ? runPreparation(opts.libraryDb, job) : null,
   };
 }
 

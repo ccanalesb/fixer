@@ -20,6 +20,8 @@ import {
   markChangedSinceRanking,
 } from '../src/db/library/ranking-stale.js';
 import { libraryWrite } from '../src/db/library/write.js';
+import { FIRST_CATALOG_IMPORT_META_KEY } from '../src/db/library/bootstrap.js';
+import { runPreparation } from '../src/runs/run-view.js';
 
 vi.unmock('../src/jobs/handlers/catalog-cache.js');
 
@@ -290,5 +292,58 @@ describe('the catalog cache check', () => {
       .map((l) => l.message)
       .filter((m) => !m.startsWith('[cache]') && !m.startsWith('Job ') && m !== job.error);
     expect(own).toEqual([]);
+  });
+});
+
+describe("a run while the archive's first preparation waits behind it", () => {
+  async function checkWithPreparationQueued(metadata: Record<string, unknown>) {
+    return withJobsDb(async (db) => {
+      createJob(db, 'catalog_cache_build', {});
+      const runner = new JobRunner(db);
+      const jobId = createJob(db, 'batch_describe', metadata);
+      runner.startJob(jobId, 'batch_describe');
+      const ready = await ensureCatalogCache(runner, jobId, 'batch_describe', metadata);
+      return { ready, messages: getJob(db, jobId)!.logs.map((l) => l.message) };
+    });
+  }
+
+  it('prepares only its own photos, and leaves bursts to the archive', async () => {
+    await seedCatalog(['shot-a', 'shot-b', 'shot-c']);
+    await withLibraryAsync((db) => syncCatalog(lrcatPath, db));
+    const [first] = fx.query<{ key: string }>('SELECT key FROM images ORDER BY key LIMIT 1');
+
+    const { ready, messages } = await checkWithPreparationQueued({ image_keys: [first!.key] });
+
+    expect(ready).toBe(true);
+    expect(enc.encoded).toBe(1);
+    expect(fx.query('SELECT image_key FROM image_clip_embeddings')).toEqual([{ image_key: first!.key }]);
+    expect(messages).toContain("[cache] the archive is still being prepared: preparing this run's photos first");
+    expect(messages).not.toContain('[cache] stage=stack status=start');
+  });
+
+  it("counts how many of the run's photos, and of the archive, are prepared", async () => {
+    await seedCatalog(['shot-a', 'shot-b', 'shot-c']);
+    await withLibraryAsync((db) => syncCatalog(lrcatPath, db));
+    const [first] = fx.query<{ key: string }>('SELECT key FROM images ORDER BY key LIMIT 1');
+    const metadata = { image_keys: [first!.key] };
+    await checkWithPreparationQueued(metadata);
+
+    expect(fx.withDb((db) => runPreparation(db, { metadata }))).toEqual({
+      prepared: 1,
+      photos: 1,
+      archive_prepared: 1,
+      archive_photos: 3,
+    });
+    fx.exec(`INSERT INTO library_meta (key, value) VALUES ('${FIRST_CATALOG_IMPORT_META_KEY}', '2026-01-01T00:00:00Z')`);
+    expect(fx.withDb((db) => runPreparation(db, { metadata }))).toBeNull();
+  });
+
+  it('checks the whole catalog as before when no archive preparation is queued', async () => {
+    await seedCatalog(['shot-a', 'shot-b']);
+
+    const { messages } = await check();
+
+    expect(countOf('image_clip_embeddings')).toBe(2);
+    expect(messages).toContain('[cache] stage=stack status=start');
   });
 });

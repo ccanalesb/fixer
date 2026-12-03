@@ -19,6 +19,7 @@ import {
 import { CHECKPOINT_VERSION } from './checkpoint.js';
 import type { AiFailure } from '../providers/ai-failure.js';
 import { AI_PAUSE_META_KEY, AI_WAIT_META_KEY, cullingModelWait, interruptionFor } from './interruption.js';
+import { PHOTO_RUN_TYPES } from './photo-runs.js';
 
 export type EmitProgress = (jobId: string, progress: number, currentStep: string) => void;
 
@@ -225,6 +226,35 @@ export class JobRunner {
         `Waiting for ${outcome.wait.provider_name ?? 'the AI service'}'s limit to reset, until ${outcome.wait.until} (${failure.detail})`,
       );
     }
+    this.clearCancelRegistration(jobId);
+  }
+
+  /** Whether a run that works on photos is queued: archive preparation gives way to it. */
+  photoRunQueued(): boolean {
+    const types = [...PHOTO_RUN_TYPES];
+    const row = this.db
+      .prepare(`SELECT 1 FROM jobs WHERE status = 'pending' AND type IN (${types.map(() => '?').join(',')}) LIMIT 1`)
+      .get(...types);
+    return row !== undefined;
+  }
+
+  /** Whether archive preparation is queued, waiting for the job running now. */
+  archivePreparationQueued(): boolean {
+    return (
+      this.db.prepare("SELECT 1 FROM jobs WHERE status = 'pending' AND type = 'catalog_cache_build' LIMIT 1").get() !==
+      undefined
+    );
+  }
+
+  /**
+   * Stop here and queue the job again behind the run waiting for it. What it did stays: its
+   * checkpoint, and work saved as it went.
+   */
+  yieldToRun(jobId: string): void {
+    const row = getJob(this.db, jobId, { logsLimit: 0 });
+    if (!row || row.status !== 'running') return;
+    updateJobStatus(this.db, jobId, 'pending');
+    addJobLog(this.db, jobId, 'info', 'Paused to prepare the photos of a run first; continuing after it');
     this.clearCancelRegistration(jobId);
   }
 
