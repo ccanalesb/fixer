@@ -239,6 +239,8 @@ Status: **exists** (usable as is), **partial** (some of it exists), **missing**.
 
 ## 6. Implementation phases
 
+The owner agreed this order.
+
 Each phase is usable end to end by a photographer, ships its backend and UI together, and is ordered by value and dependency. Phases 1 to 4 help the current library first; phases 5 to 7 complete the new-shoot journey; phases 8 and 9 complete criteria; phase 10 completes first use; phase 11 completes Rediscover.
 
 ### Phase 1. A new install reaches its photos, and preparation survives quitting
@@ -346,7 +348,7 @@ Each phase is usable end to end by a photographer, ships its backend and UI toge
 - **Goal:** a new photographer reaches a first useful result and can state the product sentence.
 - **Scope:** the onboarding steps on Home: archive, capabilities with fixed examples (replaced by real answers once a model answers), AI per capability (reusing phase 7), laya-base offered with size, source and licence and prepared in the background, criteria in full with the starting-criteria line, a starting scope, Review and start, results page that fills in while preparation runs; culling waits for laya-base photo by photo; quitting keeps the step; reopening setup later from Home or AI helpers skips the archive and marks changes on Review and start; "no culling model Fixer can offer yet" path; after the first result, Home shows the rest of the archive with an estimate.
 - **Out of scope:** a permissively licensed culling model (#608).
-- **Dependencies:** phases 1, 3, 5, 7, 8; **IP Legal approval for laya-base**; packaged conversion; prepare-the-run's-photos-first; a Forecast answer for new users (risk 1).
+- **Dependencies:** phases 1, 3, 5, 7, 8; **IP Legal approval for laya-base**; packaged conversion; prepare-the-run's-photos-first; the Forecast on with laya-base, its quality unmeasured (risk 1).
 - **Acceptance:**
   - Given a new install and a folder of 20,000 photos, when the photographer chooses Set aside frames and Describe, connects a model that answers its test, chooses "last week" and starts, then a results page fills in while the rest is prepared and says how many photos are prepared and checked.
   - Given the photographer chooses Set aside frames, when the AI step opens, then it shows laya-base's size, its source and its licence before anything is downloaded.
@@ -369,13 +371,13 @@ Phase 11 can move earlier at any point: it depends only on phase 2.
 
 ## 7. Open risks and decisions left
 
-1. **Forecast on a new install.** Laya-new is fine-tuned on this owner's library. Decide whether laya-base answers forecast questions (unvalidated), whether the Forecast starts off for new photographers, or whether it waits for #608. The first-use prototype assumes it runs.
+1. **Forecast on a new install (decided).** The Forecast starts on with laya-base for new photographers, although its quality on another photographer's library is unmeasured. #608 holds the minimal measurement: 2,000 photos laya-new never trained on, and a second photographer's library.
 2. **laya-base availability.** Pending IP Legal, and only while Fixer is non-commercial. Phase 10 must ship with the "not available yet" path working. Packaged conversion (`uv`, PyTorch, several GB) is unverified.
 3. **Set aside by you.** #599 adds it; #595 defined only Keep. Decide whether it is protected from later re-decides, and whether it writes a reject.
-4. **Writing without asking.** #595 allowed authorization "once"; the later tickets require a preview each time. The proposal removes automatic writing; confirm that the owner's current automatic write after culling may go.
+4. **Writing without asking (decided).** Automatic writing goes, including the current automatic write after culling. #596 requires a preview every time.
 5. **Estimates.** Review and start and onboarding promise time estimates that have no source today; they need measured per-model timings or must say "about" honestly.
 6. **Bursts and near-duplicates as tasks** (G1, G2) were not prototyped; the 17,697-pair backlog remains.
-7. **Naming:** Home vs Insights for the starting point.
+7. **Naming (decided):** Home, Photos, Criteria, Rediscover, with Activity, AI helpers and Settings.
 8. **Remote clients:** onboarding's archive step and sync are local-only (ADR-0019); copy for a remote client is not designed.
 
 ---
