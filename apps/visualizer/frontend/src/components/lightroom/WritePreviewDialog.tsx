@@ -20,6 +20,7 @@ import {
   WRITE_PREVIEW_REJECT_REMOVED,
   WRITE_PREVIEW_REJECT_REMOVED_SAMPLE,
   WRITE_PREVIEW_REJECT_SAMPLE,
+  WRITE_PREVIEW_REJECT_SET_ASIDE_BY_YOU,
   WRITE_PREVIEW_STARS,
   WRITE_PREVIEW_STARS_REMOVED,
   WRITE_PREVIEW_STARS_REMOVED_SAMPLE,
@@ -118,7 +119,16 @@ export function WritePreviewDialog({
               <p>{WRITE_PREVIEW_OF(changed, preview.photos)}</p>
               <ul className="list-disc space-y-1 pl-5 text-text">
                 {preview.stars > 0 && <li>{WRITE_PREVIEW_STARS(preview.stars)}</li>}
-                {preview.reject > 0 && <li>{WRITE_PREVIEW_REJECT(preview.reject)}</li>}
+                {preview.reject > 0 && (
+                  <li>
+                    {WRITE_PREVIEW_REJECT(preview.reject)}
+                    {preview.reject_set_aside_by_you > 0 && (
+                      <p className="text-text-secondary">
+                        {WRITE_PREVIEW_REJECT_SET_ASIDE_BY_YOU(preview.reject_set_aside_by_you)}
+                      </p>
+                    )}
+                  </li>
+                )}
                 {preview.stars_removed > 0 && <li>{WRITE_PREVIEW_STARS_REMOVED(preview.stars_removed)}</li>}
                 {preview.reject_removed > 0 && <li>{WRITE_PREVIEW_REJECT_REMOVED(preview.reject_removed)}</li>}
               </ul>

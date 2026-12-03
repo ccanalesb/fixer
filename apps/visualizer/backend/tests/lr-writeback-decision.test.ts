@@ -208,4 +208,12 @@ describe('decideWriteback stars.why', () => {
     patchLrWritebackSettings(db, { write_stars: false });
     expect(decide(KEY).stars).toMatchObject({ rating: null, earnedRating: 3, strong: 4, why: 'strong' });
   });
+
+  it('no stars for a photo set aside by you, however strong its answers; it earns a reject instead', async () => {
+    await cull(KEY, fakeModels(STRONG));
+    const { recordCullUserAction } = await import('../src/db/library/cull-user-actions.js');
+    recordCullUserAction(db, KEY, 'set_aside_by_hand');
+    expect(decide(KEY).stars).toMatchObject({ rating: null, earnedRating: null, why: 'set_aside_by_hand' });
+    expect(decide(KEY).reject).toEqual({ want: true, why: 'set_aside_by_hand' });
+  });
 });

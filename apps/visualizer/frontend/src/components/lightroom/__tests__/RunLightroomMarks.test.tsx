@@ -15,6 +15,7 @@ import {
   WRITE_PREVIEW_PROTECTED,
   WRITE_PREVIEW_READ_FAILED_LR,
   WRITE_PREVIEW_REJECT,
+  WRITE_PREVIEW_REJECT_SET_ASIDE_BY_YOU,
   WRITE_PREVIEW_STARS,
   WRITE_TO_LIGHTROOM,
 } from '../../../constants/strings'
@@ -72,6 +73,7 @@ const preview = (overrides: Partial<LrWritebackPreview> = {}): LrWritebackPrevie
   stars: 63,
   stars_removed: 0,
   reject: 337,
+  reject_set_aside_by_you: 0,
   reject_removed: 0,
   not_found: 0,
   protected_count: 2,
@@ -146,6 +148,14 @@ describe('Lightroom marks on a results page', () => {
 
     fireEvent.click(within(dialog).getByRole('button', { name: WRITE_PREVIEW_CONFIRM(400) }))
     await waitFor(() => expect(api.write).toHaveBeenCalledWith({ run_id: 'run-1' }))
+  })
+
+  it('the preview names the rejects that go on photos you set aside yourself', async () => {
+    api.preview.mockResolvedValue(preview({ reject_set_aside_by_you: 3 }))
+    renderResult()
+    fireEvent.click(await screen.findByRole('button', { name: WRITE_TO_LIGHTROOM }))
+    const dialog = await screen.findByRole('dialog')
+    expect(await within(dialog).findByText(WRITE_PREVIEW_REJECT_SET_ASIDE_BY_YOU(3))).toBeTruthy()
   })
 
   it('says so when Lightroom cannot be read, and cannot write', async () => {
