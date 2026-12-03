@@ -23,6 +23,7 @@ import { recordCullUserAction } from '../src/db/library/cull-user-actions.js';
 import { createPipelineSettingVersion, getCurrentPipelineSetting } from '../src/db/library/cull-pipeline.js';
 import { JobRunner } from '../src/jobs/runner.js';
 import { noteRunPhotos } from '../src/jobs/handlers/run-scope.js';
+import { enqueueRedecideCullVerdicts } from '../src/jobs/handlers/redecide.js';
 import { tick } from '../src/jobs/processor.js';
 import { closeAppModels } from '../src/app-models/app-models.js';
 import { createApp } from '../src/app.js';
@@ -246,6 +247,25 @@ describe('which runs decide their photos', () => {
       summary: { photos: 3, checked: 3, kept: 2, set_aside: 1, to_do: 0 },
     });
     expect(await gridKeys(`run=${jobId}&run_decision=set_aside`)).toEqual({ total: 1, keys: ['b'] });
+  });
+
+  it('a re-decide Fixer queues on its own is named after every decided photo, not their folder', async () => {
+    await addPhoto('a', PASS);
+    await addPhoto('b', PROFILE_CUT);
+    await withJobsDb(async (db) => {
+      createJob(db, 'batch_cull_photos_before_scoring', { image_keys: ['a', 'b'] });
+      await tick(db, new JobRunner(db));
+    });
+
+    const jobId = await withJobsDb(async (db) => {
+      const id = enqueueRedecideCullVerdicts(db, 'culling turned on')!;
+      await tick(db, new JobRunner(db));
+      return id;
+    });
+
+    expect(await getRun(jobId)).toMatchObject({ name: 'Every decided photo', summary: { photos: 2 } });
+    const listed = (await listRuns('past')).data.find((r) => r.id === jobId);
+    expect(listed).toMatchObject({ name: 'Every decided photo', summary: { photos: 2, to_do: 0 } });
   });
 });
 
