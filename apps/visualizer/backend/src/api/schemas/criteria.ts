@@ -128,9 +128,8 @@ export const ForecastQuestionFollowSchema = z
 
 export const CriteriaEffectRequest = z.object({ draft: CriteriaDraftSchema }).openapi('CriteriaEffectRequest');
 
-export const CriteriaEffectResponse = z
+const DraftWorkSchema = z
   .object({
-    scope: CheckedScope,
     instant: z
       .object({ to_kept: z.number().int(), to_set_aside: z.number().int() })
       .nullable()
@@ -138,11 +137,18 @@ export const CriteriaEffectResponse = z
     answers_needed: z.number().int(),
     scores_needed: z.number().int(),
     estimate: z.object({ seconds: z.number().int(), basis: z.enum(['measured', 'typical']) }),
-    forecast_questions: z
-      .array(ForecastQuestionFollowSchema)
-      .openapi({ description: 'A rubric draft: the Forecast questions that follow the perspective, before and after' }),
   })
-  .openapi('CriteriaEffect');
+  .openapi('CriteriaDraftWork');
+
+export const CriteriaEffectResponse = DraftWorkSchema.extend({
+  scope: CheckedScope,
+  forecast_questions: z
+    .array(ForecastQuestionFollowSchema)
+    .openapi({ description: 'A rubric draft: the Forecast questions that follow the perspective, before and after' }),
+  with_forecast_update: DraftWorkSchema.nullable().openapi({
+    description: 'A rubric draft with questions that follow it: the effect when they are updated too',
+  }),
+}).openapi('CriteriaEffect');
 
 export const SaveCriteriaRequest = z
   .object({

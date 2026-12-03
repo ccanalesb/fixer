@@ -62,6 +62,7 @@ const instant: CriteriaEffect = {
   scores_needed: 0,
   estimate: { seconds: 0, basis: 'typical' },
   forecast_questions: [],
+  with_forecast_update: null,
 }
 
 const saved = { version: 1, saved_at: '2026-11-01T10:00:00Z', by_fixer: true, has_fixer_version: true }
@@ -271,5 +272,31 @@ describe('Criteria', () => {
       ),
     )
     expect(await screen.findByText(/Street v2 and Forecast v3 saved/)).toBeInTheDocument()
+  })
+
+  it('updating the forecast question too says the photos need new answers, and applying runs them again', async () => {
+    api.overview.mockResolvedValue({ ...overview, perspectives: [street], forecast: { ...overview.forecast, content: { ...forecastContent, questions: [streetQuestion] } } })
+    api.effect.mockResolvedValue({
+      ...instant,
+      instant: { to_kept: 0, to_set_aside: 0 },
+      forecast_questions: [
+        { id: 'street', name: 'Street', linked: true, before: streetQuestion, after: { ...streetQuestion, instructions: 'Candid moments' } },
+      ],
+      with_forecast_update: { instant: null, answers_needed: 412, scores_needed: 0, estimate: { seconds: 300, basis: 'typical' } },
+    })
+    api.save.mockResolvedValue({ version: 2, forecast_version: 3 })
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: CRITERIA_EDIT_RUBRIC }))
+    fireEvent.change(screen.getByLabelText(CRITERIA_PERSPECTIVE_DESCRIPTION), { target: { value: 'Candid moments' } })
+    const follow = await screen.findByTestId('forecast-follow')
+    expect(screen.getByTestId('impact')).toHaveTextContent('No AI needed')
+    fireEvent.click(within(follow).getByRole('button', { name: CRITERIA_FOLLOW_UPDATE }))
+    expect(screen.getByTestId('impact')).toHaveTextContent('412 photos')
+    expect(screen.getByTestId('impact')).not.toHaveTextContent('No AI needed')
+    fireEvent.click(screen.getByRole('button', { name: CRITERIA_SAVE }))
+    fireEvent.click(await screen.findByRole('button', { name: CRITERIA_APPLY }))
+    await waitFor(() =>
+      expect(api.draftForCriteria).toHaveBeenCalledWith({ run_id: 'job-1', redecide_only: false, perspective_slug: 'street' }),
+    )
   })
 })
