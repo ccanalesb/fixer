@@ -67,7 +67,7 @@ const model = { provider_id: 'local', provider_name: 'Local', model: 'small', fo
 function planFor(over: Partial<WorkPlan> = {}): WorkPlan {
   return {
     photos: 412,
-    cull: { on: false, profiles: [], choosable: [], combine: 'any', for_this_run: false, forecast: false, model: null, readiness: READY, reused: 0, new: 0, redecide_only: false, redecided: 0, answers_needed: 0 },
+    cull: { on: false, profiles: [], choosable: [], combine: 'any', for_this_run: false, forecast: false, model: null, readiness: READY, reused: 0, new: 0, redecide_only: false, redecided: 0, answers_needed: 0, left: 0 },
     describe: { chosen: true, model, readiness: READY, reused: 100, new: 312 },
     score: { chosen: true, model, perspectives: [{ slug: 'street', name: 'Street' }], readiness: READY, reused: 50, new: 362 },
     ready: true,
@@ -187,6 +187,15 @@ describe('Review and start', () => {
     await waitFor(() => expect(api.start).toHaveBeenCalledWith(folderRequest, 'all'))
     expect(await screen.findByText('Started on 412 photos. You can leave this page.', { exact: false })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: RS_FOLLOW_RUN })).toHaveAttribute('href', runResultsRoute('job-1'))
+  })
+
+  it('the set aside counts account for every photo: decided, to check, and left out of this run', async () => {
+    api.plan.mockResolvedValue(planFor({ cull: { ...planFor().cull, on: true, reused: 1, new: 60, left: 7 } }))
+    renderPage()
+    const cullLine = (await screen.findByText(/already decided under these criteria/)).closest('[data-line="cull"]') as HTMLElement
+    expect(
+      within(cullLine).getByText('1 already decided under these criteria · 60 to check · 7 not checked by this run'),
+    ).toBeInTheDocument()
   })
 
   it('choosing only Weddings makes this run use that profile, and leaves Criteria as it is', async () => {

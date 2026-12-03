@@ -364,7 +364,7 @@ export function ReviewAndStartPage() {
                 {plan.cull.redecide_only ? (
                   <p data-testid="rs-redecide-counts">{RS_REDECIDE_COUNTS(plan.cull.redecided, plan.cull.answers_needed)}</p>
                 ) : (
-                  <p>{RS_CULL_COUNTS(plan.cull.reused, plan.cull.new)}</p>
+                  <p>{RS_CULL_COUNTS(plan.cull.reused, plan.cull.new, plan.cull.left)}</p>
                 )}
                 <Check
                   id="rs-redecide-only"
