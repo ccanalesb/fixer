@@ -10,6 +10,7 @@ import { StackSuggestionsPage } from './pages/StackSuggestionsPage'
 import { ActivityPage } from './pages/ActivityPage'
 import { RunResultPage } from './pages/RunResultPage'
 import { SettingsPage } from './pages/SettingsPage'
+import { CriteriaPage } from './pages/CriteriaPage'
 import { ThemeProvider } from './contexts/ThemeContext'
 import { REVIEW_AND_START_ROUTE } from './constants/strings'
 
@@ -26,11 +27,12 @@ function App() {
             <Route path="analytics" element={<Navigate to="/photos" replace />} />
             <Route path="rediscover" element={<ErrorBoundary><RediscoverPage /></ErrorBoundary>} />
             <Route path="identity" element={<IdentityRedirect />} />
-            <Route path="processing" element={<ErrorBoundary><ProcessingRoute /></ErrorBoundary>} />
+            <Route path="criteria" element={<ErrorBoundary><CriteriaPage /></ErrorBoundary>} />
+            <Route path="processing" element={<ProcessingRoute />} />
             <Route path="review-and-start" element={<ErrorBoundary><ReviewAndStartPage /></ErrorBoundary>} />
             <Route path="stacks/confirm" element={<ErrorBoundary><StackSuggestionsPage /></ErrorBoundary>} />
             <Route path="instagram" element={<Navigate to="/photos" replace />} />
-            <Route path="matching" element={<Navigate to="/processing" replace />} />
+            <Route path="matching" element={<Navigate to="/criteria" replace />} />
             <Route path="descriptions" element={<Navigate to={REVIEW_AND_START_ROUTE} replace />} />
             <Route path="activity" element={<ErrorBoundary><ActivityPage /></ErrorBoundary>} />
             <Route path="activity/:runId" element={<ErrorBoundary><RunResultPage /></ErrorBoundary>} />
@@ -38,7 +40,7 @@ function App() {
             <Route path="jobs" element={<Navigate to="/activity" replace />} />
             <Route
               path="providers"
-              element={<Navigate to={{ pathname: '/processing', search: '?tab=providers' }} replace />}
+              element={<Navigate to={{ pathname: '/settings', hash: '#ai-providers' }} replace />}
             />
           </Route>
         </Routes>

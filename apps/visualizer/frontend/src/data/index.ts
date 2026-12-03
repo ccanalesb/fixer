@@ -6,6 +6,7 @@ export {
   catalogCacheChanged,
   catalogLibraryChanged,
   clipModelChanged,
+  criteriaChanged,
   cullingChanged,
   cullingModelsChanged,
   cullingProfilesChanged,

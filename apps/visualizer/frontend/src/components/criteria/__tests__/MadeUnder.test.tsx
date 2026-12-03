@@ -1,0 +1,52 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { MadeUnder } from '../MadeUnder'
+
+const api = vi.hoisted(() => ({ draftForCriteria: vi.fn() }))
+
+vi.mock('../../../services/api', () => ({
+  ReviewAndStartAPI: { draftForCriteria: (b: unknown) => api.draftForCriteria(b) },
+}))
+
+const profile = (version: number) => ({ kind: 'culling_profile' as const, subject: 'default', name: 'Default culling profile', version })
+
+function renderMark(outdated: boolean) {
+  render(
+    <MemoryRouter initialEntries={['/activity/run-1']}>
+      <Routes>
+        <Route
+          path="/activity/run-1"
+          element={
+            <MadeUnder
+              madeUnder={{ made_under: [profile(3)], current: [profile(outdated ? 4 : 3)], outdated, decided_at: null }}
+              runId="run-1"
+            />
+          }
+        />
+        <Route path="/review-and-start" element={<p>Review and start page</p>} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+beforeEach(() => api.draftForCriteria.mockReset().mockResolvedValue({}))
+
+describe('MadeUnder', () => {
+  it('a result made under an earlier version names it and the current one, and runs again with the current one', async () => {
+    renderMark(true)
+    expect(screen.getByTestId('made-under')).toHaveTextContent(
+      'Made under Default culling profile v3; current is Default culling profile v4.',
+    )
+    expect(screen.getByRole('button', { name: 'Re-decide (no AI)' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Run again with Default culling profile v4' }))
+    await screen.findByText('Review and start page')
+    expect(api.draftForCriteria).toHaveBeenCalledWith({ run_id: 'run-1', redecide_only: false })
+  })
+
+  it('a result made under the current criteria offers nothing to apply', async () => {
+    renderMark(false)
+    expect(screen.getByTestId('made-under')).toHaveTextContent('Made under Default culling profile v3, the current criteria.')
+    await waitFor(() => expect(screen.queryByRole('button')).toBeNull())
+  })
+})

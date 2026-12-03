@@ -20,6 +20,7 @@ export function makeRun(overrides: Partial<Run> = {}): Run {
     provider_model: null,
     photo_run: true,
     summary: { photos: 412, kept: 40, set_aside: 187, to_do: 185 },
+    criteria: null,
     follow_ups: [],
     ...overrides,
   }

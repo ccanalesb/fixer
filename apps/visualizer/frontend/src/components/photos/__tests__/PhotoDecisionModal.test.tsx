@@ -80,6 +80,7 @@ const FORECAST_SET_ASIDE = detail({
   decided_by: 'score_forecast',
   criterion: {
     kind: 'score_forecast',
+    subject: 'forecast',
     name: null,
     version: 3,
     is_current: false,

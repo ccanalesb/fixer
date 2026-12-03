@@ -4,8 +4,8 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { IdentityRedirect, ImagesRedirect, ProcessingRoute } from '../legacyRedirects'
 
 function PhotosProbe() {
-  const { pathname, search } = useLocation()
-  return <div data-testid="at">{`${pathname}${search}`}</div>
+  const { pathname, search, hash } = useLocation()
+  return <div data-testid="at">{`${pathname}${search}${hash}`}</div>
 }
 
 function visit(path: string) {
@@ -18,6 +18,8 @@ function visit(path: string) {
         <Route path="/review-and-start" element={<PhotosProbe />} />
         <Route path="/identity" element={<IdentityRedirect />} />
         <Route path="/rediscover" element={<PhotosProbe />} />
+        <Route path="/criteria" element={<PhotosProbe />} />
+        <Route path="/settings" element={<PhotosProbe />} />
       </Routes>
     </MemoryRouter>,
   )
@@ -33,6 +35,20 @@ describe('old links into Photos', () => {
 
   it('Processing → Analyze opens Review and start', () => {
     expect(visit('/processing?tab=analyze')).toBe('/review-and-start')
+  })
+
+  it('Processing opens Criteria, keeping the way back to Review and start', () => {
+    expect(visit('/processing')).toBe('/criteria')
+    cleanup()
+    expect(visit('/processing?tab=perspectives&return=review-and-start')).toBe('/criteria?return=review-and-start')
+  })
+
+  it('Processing → Settings, Catalog cache and Providers open Settings', () => {
+    expect(visit('/processing?tab=settings#stage-score_forecast')).toBe('/settings#stage-score_forecast')
+    cleanup()
+    expect(visit('/processing?tab=cache')).toBe('/settings#catalog-cache')
+    cleanup()
+    expect(visit('/processing?tab=providers')).toBe('/settings#ai-providers')
   })
 
   it('the Culling catalog opens Photos with the Kept filter', () => {
