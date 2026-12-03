@@ -18,8 +18,11 @@ import type { Run, RunDecision } from '../types/run'
 import {
   runBadge,
   runCulls,
+  runMakes,
   runModels,
+  runPercent,
   runPhotosLine,
+  runProgress,
   runStatusBesideCount,
   runTitle,
   runWhen,
@@ -33,6 +36,7 @@ import {
   RUN_CHOOSING_PHOTOS,
   RUN_CULLING_PROFILES,
   RUN_FILLING_IN,
+  RUN_KEPT_NOT_YET,
   RUN_PREPARED_OF,
   RUN_DISAGREE_HINT,
   RUN_DONE_OF,
@@ -70,11 +74,14 @@ function Num({ value, onClick, label }: { value: number; onClick: () => void; la
 
 function Summary({ run, onPick }: { run: Run; onPick: (t: Tab) => void }) {
   const s = run.summary!
-  const toDo = s.to_do ?? 0
+  const toDo = runProgress(run)?.toDo ?? 0
   const partial = toDo > 0
   const moving = isMoving(run)
+  const finished = run.status === 'finished'
   const photos = s.photos === 1 ? 'photo' : 'photos'
   const fewer = s.checked !== null && s.checked < s.photos
+  const keptToDo = s.kept_to_do ?? 0
+  const made = runMakes(run)
   return (
     <Card className="mb-6">
       {runCulls(run) ? (
@@ -85,13 +92,15 @@ function Summary({ run, onPick }: { run: Run; onPick: (t: Tab) => void }) {
           {partial && (
             <>
               {' '}
-              <Num value={toDo} onClick={() => onPick('to_do')} label={RUN_STILL_TO_DO(toDo)} /> still to do.
+              <Num value={toDo} onClick={() => onPick('to_do')} label={RUN_STILL_TO_DO(toDo)} /> still to do
+              {keptToDo > 0 && made ? `, ${RUN_KEPT_NOT_YET(keptToDo, toDo, made)}` : ''}.
             </>
           )}
         </p>
       ) : (
         <p className="text-text-secondary">
-          {fewer ? 'This run covers' : 'Fixer worked on'} <b className="text-text">{fmt(s.photos)}</b> {photos}
+          {fewer || partial || !finished ? 'This run covers' : 'Fixer worked on'}{' '}
+          <b className="text-text">{fmt(s.photos)}</b> {photos}
           {partial ? (
             <>
               ; <Num value={toDo} onClick={() => onPick('to_do')} label={RUN_STILL_TO_DO(toDo)} /> still to do.
@@ -102,7 +111,9 @@ function Summary({ run, onPick }: { run: Run; onPick: (t: Tab) => void }) {
         </p>
       )}
       {fewer && (
-        <p className="mt-1 text-sm text-text-secondary">{RUN_CHECKED_FEWER(s.checked!, s.photos, runCulls(run))}</p>
+        <p className="mt-1 text-sm text-text-secondary">
+          {RUN_CHECKED_FEWER(s.checked!, s.photos, runCulls(run), finished)}
+        </p>
       )}
       {runCulls(run) && <p className="mt-1 text-sm text-text-tertiary">{RUN_DISAGREE_HINT}</p>}
       {run.culling_profiles && run.culling_profiles.names.length > 0 ? (
@@ -121,12 +132,12 @@ function Summary({ run, onPick }: { run: Run; onPick: (t: Tab) => void }) {
 
 function ProgressNotice({ run, onChanged }: { run: Run; onChanged: () => void }) {
   const { busy, error, stop, resume } = useRunControls(run, onChanged)
-  const s = run.summary
-  const toDo = s?.to_do ?? 0
+  const progress = runProgress(run)
+  const toDo = progress?.toDo ?? 0
   const active = canStop(run)
   const moving = isMoving(run)
   if (!active && !(canResume(run) && toDo > 0) && run.status !== 'failed') return null
-  const done = s ? s.photos - toDo : 0
+  const done = progress?.done ?? 0
   return (
     <div
       role="status"
@@ -135,17 +146,17 @@ function ProgressNotice({ run, onChanged }: { run: Run; onChanged: () => void })
       }`}
     >
       <p className="font-semibold text-text">{runStatusBesideCount(run)}</p>
-      {s && (
+      {progress && (
         <p className="mt-1 text-sm text-text-secondary">
-          {RUN_DONE_OF(done, s.photos)} <b className="text-text">{RUN_STILL_TO_DO(toDo)}</b>
+          {RUN_DONE_OF(done, progress.total)} <b className="text-text">{RUN_STILL_TO_DO(toDo)}</b>
           {run.status === 'running' ? ` · ${RUN_RUNNING_NOW}` : ''}
         </p>
       )}
-      {canResume(run) && s && done > 0 && (
+      {canResume(run) && progress && done > 0 && (
         <p className="mt-1 text-sm text-text-secondary">{RUN_STOPPED_KEEPS(done)}</p>
       )}
       <RunPausePanel run={run} onChanged={onChanged} />
-      {moving && <RunProgressBar value={run.progress} />}
+      {moving && <RunProgressBar value={runPercent(run)} />}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {canResume(run) && (
           <Button size="sm" variant="primary" disabled={busy} onClick={() => void resume()}>
@@ -168,15 +179,17 @@ function FillingIn({ run }: { run: Run }) {
   const p = run.preparation
   if (!p) return null
   const s = run.summary
-  const total = s?.photos ?? p.photos
-  const checked = s ? s.photos - (s.to_do ?? 0) : 0
+  const total = s?.photos ?? (p.reading ? null : p.photos)
+  const checked = runProgress(run)?.done ?? 0
   return (
     <section className="mb-4" data-testid="run-filling-in" aria-label={RUN_FILLING_IN}>
       <Card>
         <h2 className="text-card-title text-text">{RUN_FILLING_IN}</h2>
-        <p className="mt-1 text-sm text-text-secondary">{RUN_PREPARED_OF(p.prepared, p.photos)}</p>
+        <p className="mt-1 text-sm text-text-secondary">{RUN_PREPARED_OF(p.prepared, p.photos, p.reading)}</p>
         <p className="text-sm text-text-secondary">{RUN_CHECKED_OF(checked, total)}</p>
-        <p className="mt-2 text-xs text-text-tertiary">{RUN_ARCHIVE_PREPARED_OF(p.archive_prepared, p.archive_photos)}</p>
+        <p className="mt-2 text-xs text-text-tertiary">
+          {RUN_ARCHIVE_PREPARED_OF(p.archive_prepared, p.archive_photos, p.reading)}
+        </p>
       </Card>
     </section>
   )

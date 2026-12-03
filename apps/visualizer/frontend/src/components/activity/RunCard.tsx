@@ -7,6 +7,7 @@ import {
   runDoes,
   runModels,
   runOutcome,
+  runPercent,
   runPhotosLine,
   runSoFar,
   runStatusBesideCount,
@@ -57,7 +58,7 @@ export function RunCard({ run, onChanged }: { run: Run; onChanged: () => void })
         </div>
         <Badge variant={badge.variant}>{badge.label}</Badge>
       </div>
-      {run.status !== 'paused' && <RunProgressBar value={run.progress} />}
+      {run.status !== 'paused' && <RunProgressBar value={runPercent(run)} />}
       <RunPausePanel run={run} onChanged={onChanged} />
       <dl className="mt-3 grid grid-cols-[7rem_1fr] gap-x-3 gap-y-1 text-sm">
         {photos && (

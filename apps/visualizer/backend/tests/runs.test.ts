@@ -154,7 +154,7 @@ describe('a finished culling run', () => {
     recordCullUserAction(lib, 'b', 'sent_by_hand');
     lib.close();
 
-    expect((await getRun(jobId)).summary).toEqual({ photos: 3, checked: 3, kept: 1, set_aside: 2, to_do: 0 });
+    expect((await getRun(jobId)).summary).toEqual({ photos: 3, checked: 3, kept: 1, set_aside: 2, to_do: 0, kept_to_do: 0 });
     expect(await gridKeys(`run=${jobId}&run_decision=kept`)).toEqual({ total: 1, keys: ['b'] });
     expect(await gridKeys(`run=${jobId}&run_decision=set_aside`)).toEqual({ total: 2, keys: ['a', 'c'] });
   });
@@ -176,7 +176,7 @@ describe('a finished culling run', () => {
     });
 
     expect(photosAsked()).toEqual(['c']);
-    expect((await getRun(jobId)).summary).toEqual({ photos: 3, checked: 1, kept: 2, set_aside: 1, to_do: 0 });
+    expect((await getRun(jobId)).summary).toEqual({ photos: 3, checked: 1, kept: 2, set_aside: 1, to_do: 0, kept_to_do: 0 });
     expect(await gridKeys(`run=${jobId}`)).toEqual({ total: 3, keys: ['a', 'b', 'c'] });
   });
 

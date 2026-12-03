@@ -333,9 +333,21 @@ describe("a run while the archive's first preparation waits behind it", () => {
       photos: 1,
       archive_prepared: 1,
       archive_photos: 3,
+      reading: false,
     });
     fx.exec(`INSERT INTO library_meta (key, value) VALUES ('${FIRST_CATALOG_IMPORT_META_KEY}', '2026-01-01T00:00:00Z')`);
     expect(fx.withDb((db) => runPreparation(db, { metadata }))).toBeNull();
+  });
+
+  it('says its counts are the photos found so far until a sync has read the whole catalog', async () => {
+    await seedCatalog(['shot-a', 'shot-b', 'shot-c']);
+    await withLibraryAsync((db) => syncCatalog(lrcatPath, db));
+    const metadata = {};
+    expect(fx.withDb((db) => runPreparation(db, { metadata }))).toMatchObject({ archive_photos: 3, reading: true });
+
+    await checkWithPreparationQueued(metadata);
+
+    expect(fx.withDb((db) => runPreparation(db, { metadata }))).toMatchObject({ archive_photos: 3, reading: false });
   });
 
   it('checks the whole catalog as before when no archive preparation is queued', async () => {

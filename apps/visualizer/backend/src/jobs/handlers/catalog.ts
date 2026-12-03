@@ -15,6 +15,8 @@ import { existsSync } from 'node:fs';
 import { config, resolveConfiguredCatalogPath } from '../../config.js';
 import { inferCatalogKind } from '../../catalog-library.js';
 import type { Db } from '../../db/connection.js';
+import { markCatalogReadCompleted } from '../../db/library/bootstrap.js';
+import { libraryWrite } from '../../db/library/write.js';
 import {
   CATALOG_LOCKED_MSG,
   CatalogSyncError,
@@ -191,6 +193,7 @@ export async function runCatalogSyncPass(
     runner.finalizeCancelled(jobId);
     return null;
   }
+  libraryWrite(libDb, () => markCatalogReadCompleted(libDb));
   if (ctx.settle === 'stage') {
     if (isFolder) {
       const folderResult = outcome.result as FolderCatalogSyncResult;
