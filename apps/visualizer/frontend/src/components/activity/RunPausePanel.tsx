@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { JobsAPI, ProvidersAPI, RunsAPI, type DescriptionModel } from '../../services/api'
 import type { Run } from '../../types/run'
+import { runProgress } from '../../utils/runWords'
 import { Button } from '../ui/Button'
 import {
   AI_HELPERS_PROBLEM_WITH,
@@ -119,8 +120,7 @@ function PausedRunActions({ run, onChanged }: { run: Run; onChanged: () => void 
     }
   }
   const chosen = models.find((m) => modelKey(m) === choice)
-  const s = run.summary
-  const done = s && s.to_do !== null ? s.photos - s.to_do : null
+  const progress = runProgress(run)
 
   return (
     <div role="alert" className="mt-3 space-y-3 rounded-card border border-warning/30 bg-warning/5 p-4">
@@ -130,9 +130,9 @@ function PausedRunActions({ run, onChanged }: { run: Run; onChanged: () => void 
             {AI_HELPERS_PROBLEM_WITH} <b className="text-text">{AI_LAYER_LABEL[pause.layer] ?? pause.layer}</b>. {pause.message}
           </p>
         )}
-        {s && done !== null && (
+        {progress && (
           <p className="mt-1 text-text-secondary">
-            {RUN_PAUSE_KEPT(done, s.to_do ?? 0)}
+            {RUN_PAUSE_KEPT(progress.done, progress.toDo)}
           </p>
         )}
       </div>

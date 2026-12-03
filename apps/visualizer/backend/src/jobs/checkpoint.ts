@@ -474,10 +474,7 @@ export interface LoadResumeStateArgs {
  * to be skipped is about to be redone.
  */
 export function loadResumeState(args: LoadResumeStateArgs): Set<string> {
-  const body =
-    args.analyzeStage === undefined
-      ? checkpointBody(args.metadata, args.jobType)
-      : readAnalyzeCheckpoint(args.metadata)[args.analyzeStage];
+  const body = passBody(args.metadata, args.jobType, args.analyzeStage);
   if (body === null) return new Set();
 
   if (body['fingerprint'] === args.fingerprint) {
@@ -486,6 +483,29 @@ export function loadResumeState(args: LoadResumeStateArgs): Set<string> {
   }
   if (body['fingerprint'] && args.mismatchMessage) args.log(args.mismatchMessage);
   return new Set();
+}
+
+/**
+ * The units a pass's checkpoint lists as done, without checking its fingerprint: what a
+ * resumed run would skip when its inputs have not moved. Empty without a checkpoint.
+ */
+export function checkpointUnits(
+  metadata: Record<string, unknown>,
+  jobType: string,
+  resumeKey: ResumeKey,
+  analyzeStage?: AnalyzeStage,
+): Set<string> {
+  const units = passBody(metadata, jobType, analyzeStage)?.[resumeKey];
+  return new Set(Array.isArray(units) ? units.map((u) => String(u)) : []);
+}
+
+/** A pass's checkpoint body: its own job's, or one stage's of a `batch_analyze`. */
+function passBody(
+  metadata: Record<string, unknown>,
+  jobType: string,
+  analyzeStage: AnalyzeStage | undefined,
+): Record<string, unknown> | null {
+  return analyzeStage === undefined ? checkpointBody(metadata, jobType) : readAnalyzeCheckpoint(metadata)[analyzeStage];
 }
 
 /** A current-version checkpoint of `jobType`, or `null`. */

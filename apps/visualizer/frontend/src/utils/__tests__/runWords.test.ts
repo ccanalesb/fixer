@@ -1,10 +1,48 @@
 import { describe, expect, it } from 'vitest'
-import { runModels } from '../runWords'
+import { makeRun } from '../../components/activity/__tests__/runFixtures'
+import { activityIndicatorLabel, runModels, runOutcome, runProgress, runStatusSentence } from '../runWords'
 
 describe('runModels', () => {
   it('names the model chosen for the run without the provider’s internal id', () => {
     const run = { type: 'batch_describe', decides: false, provider_id: 'qa_stub_b', provider_model: 'qwen-vl' }
     expect(runModels(run)).toBe('qwen-vl')
     expect(runModels({ ...run, type: 'batch_analyze', decides: true })).toBe('Your culling models · qwen-vl')
+  })
+})
+
+describe('how far a run is', () => {
+  const twoOf28 = { photos: 28, checked: 28, kept: 1, set_aside: 1, to_do: 26, kept_to_do: 0 }
+
+  it('the header’s percent is the share of its photos done, not the job’s own progress', () => {
+    const run = makeRun({ name: 'The last week', progress: 52, summary: twoOf28 })
+    expect(runProgress(run)).toEqual({ done: 2, toDo: 26, total: 28, percent: 7 })
+    expect(activityIndicatorLabel([run])).toBe('1 running · The last week, 7%')
+    expect(runStatusSentence({ ...run, current_step: '[cull] Deciding' })).toBe('Setting aside · 7%')
+  })
+
+  it('reaches 100% only when every photo is done', () => {
+    const run = makeRun({ summary: { ...twoOf28, to_do: 1 } })
+    expect(runProgress(run)?.percent).toBe(96)
+  })
+
+  it('falls back to the job’s progress while the run has no count of its photos', () => {
+    expect(activityIndicatorLabel([makeRun({ progress: 8, summary: null })])).toBe('1 running · Street 4, 8%')
+  })
+})
+
+describe('a finished run’s row', () => {
+  it('says what a re-decide left to do beside what it kept and set aside', () => {
+    const run = makeRun({
+      type: 'batch_redecide_cull_verdicts_from_stored_answers',
+      status: 'finished',
+      summary: { photos: 68, checked: 68, kept: 1, set_aside: 53, to_do: 14, kept_to_do: 0 },
+    })
+    expect(runOutcome(run)).toBe('1 kept, 53 set aside, 14 still to do')
+    expect(runStatusSentence(run)).toBe('Finished · 1 kept, 53 set aside, 14 still to do')
+  })
+
+  it('says only what it kept and set aside when it left nothing to do', () => {
+    const run = makeRun({ status: 'finished', summary: { ...makeRun().summary!, to_do: 0 } })
+    expect(runOutcome(run)).toBe('40 kept, 187 set aside')
   })
 })

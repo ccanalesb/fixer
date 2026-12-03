@@ -32,7 +32,7 @@ beforeEach(() => {
                 status: 'finished',
                 progress: 100,
                 completed_at: '2026-10-24T18:51:00',
-                summary: { photos: 412, checked: null, kept: 61, set_aside: 351, to_do: null },
+                summary: { photos: 412, checked: null, kept: 61, set_aside: 351, to_do: null, kept_to_do: null },
               }),
               makeRun({ id: 'prep', type: 'catalog_cache_build', name: null, status: 'finished', photo_run: false, summary: null }),
               makeRun({
@@ -41,7 +41,7 @@ beforeEach(() => {
                 status: 'finished',
                 progress: 100,
                 completed_at: '2026-10-24T18:51:00',
-                summary: { photos: 66, checked: 66, kept: 40, set_aside: 26, to_do: null },
+                summary: { photos: 66, checked: 66, kept: 40, set_aside: 26, to_do: null, kept_to_do: null },
                 follow_ups: [{ id: 'w1', type: 'lr_writeback', status: 'finished' }],
               }),
             ],
