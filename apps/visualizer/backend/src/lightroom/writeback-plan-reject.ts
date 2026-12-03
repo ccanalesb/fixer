@@ -27,9 +27,9 @@ export async function planRejectPhoto(
   }
 
   if (live && row && userChangedAfterWrite('reject', live, row)) {
+    if (catalog && writeNow) await Promise.resolve(catalog.removeAutoRejectKeyword(imageKey));
     if ((live.pick ?? 0) !== 0) return { ...row, status: 'skipped' };
     // Unflagging the app's reject in Lightroom is an undo: never written again.
-    if (catalog && writeNow) await Promise.resolve(catalog.removeAutoRejectKeyword(imageKey));
     return { ...row, status: 'undone', written_pick: null, written_at: null };
   }
 

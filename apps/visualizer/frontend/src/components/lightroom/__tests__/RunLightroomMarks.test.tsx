@@ -6,7 +6,9 @@ import { useSocketStore } from '../../../stores/socketStore'
 import { RunResultPage } from '../../../pages/RunResultPage'
 import type { LrWritebackPreview, LrWritebackRunUndo, LrWritebackSettingsResponse } from '../../../services/api'
 import { catalogRow, fakeSocket, makeRun } from '../../activity/__tests__/runFixtures'
+import { lightroomWritten } from '../../../data'
 import {
+  RUN_LIGHTROOM_UNDONE_LR,
   UNDO_RUN,
   UNDO_RUN_CHANGED_SINCE,
   UNDO_RUN_CONFIRM,
@@ -210,16 +212,22 @@ describe('Lightroom marks on a results page', () => {
       live_read_error: null,
     }
     api.runUndoPreview.mockResolvedValue(outcome)
-    api.undoRun.mockResolvedValue(outcome)
+    api.undoRun.mockImplementation(async () => {
+      api.runWrites.mockResolvedValue({ ...noWrites, wrote_photos: 349, current_photos: 0, last_written_at: '2026-10-24T18:51:00' })
+      lightroomWritten()
+      return outcome
+    })
     renderResult()
     fireEvent.click(await screen.findByRole('button', { name: UNDO_RUN }))
 
     const dialog = await screen.findByRole('dialog')
-    expect(await within(dialog).findByText(UNDO_RUN_LEAD(349))).toBeTruthy()
+    expect(await within(dialog).findByText(UNDO_RUN_LEAD(337))).toBeTruthy()
     expect(within(dialog).getByText(UNDO_RUN_CHANGED_SINCE(12))).toBeTruthy()
     expect(api.undoRun).not.toHaveBeenCalled()
 
     fireEvent.click(within(dialog).getByRole('button', { name: UNDO_RUN_CONFIRM(337) }))
     await waitFor(() => expect(api.undoRun).toHaveBeenCalledWith('run-1'))
+    expect(await screen.findByText(RUN_LIGHTROOM_UNDONE_LR)).toBeTruthy()
+    expect(screen.queryByText(/still have what this run wrote/)).toBeNull()
   })
 })

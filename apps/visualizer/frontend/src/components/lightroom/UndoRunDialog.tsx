@@ -83,7 +83,7 @@ export function UndoRunDialog({
             <p>{UNDO_RUN_NOTHING}</p>
           ) : (
             <>
-              <p>{UNDO_RUN_LEAD(preview.photos)}</p>
+              <p>{UNDO_RUN_LEAD(restored)}</p>
               <ul className="list-disc space-y-1 pl-5 text-text">
                 {preview.stars > 0 && <li>{UNDO_RUN_STARS(preview.stars)}</li>}
                 {preview.reject > 0 && <li>{UNDO_RUN_REJECT(preview.reject)}</li>}
