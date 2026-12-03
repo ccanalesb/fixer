@@ -36,15 +36,15 @@ export function PrimaryScorePill({ image, source }: PrimaryScorePillProps) {
     case 'catalog': {
       const catalog = image.catalog_perspective_score
       if (typeof catalog !== 'number') return null
-      const slug = image.catalog_score_perspective ?? undefined
-      return <ScorePill score={catalog} label={shortSlug(slug)} />
+      const name = image.catalog_score_perspective_name ?? image.catalog_score_perspective ?? undefined
+      return <ScorePill score={catalog} label={shortLabel(name)} />
     }
     case 'none':
       return null
   }
 }
 
-function shortSlug(slug: string | undefined): string | undefined {
-  if (!slug) return undefined
-  return slug.length > 10 ? `${slug.slice(0, 10)}…` : slug
+function shortLabel(name: string | undefined): string | undefined {
+  if (!name) return undefined
+  return name.length > 14 ? `${name.slice(0, 14)}…` : name
 }
