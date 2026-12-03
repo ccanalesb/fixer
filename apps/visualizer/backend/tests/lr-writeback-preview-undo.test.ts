@@ -250,6 +250,17 @@ describe('a finished run with write-back authorized', () => {
     expect(after).toMatchObject({ wrote_photos: 3, current_photos: 1 });
   });
 
+  it('never gives stars to a photo set aside by you, and names it among the rejects', async () => {
+    const db = openLibraryDb(fx.dbPath);
+    seedOneStrongDimension(db, SET_ASIDE_BY_YOU);
+    db.close();
+    const preview = await (await post('/api/cull/lightroom-writeback/preview', { run_id: runId })).json();
+    expect(preview).toMatchObject({ stars: 1, reject: 2, reject_set_aside_by_you: 1 });
+    await post('/api/cull/lightroom-writeback/write', { run_id: runId });
+    await drainJobs();
+    expect(live('aside')).toEqual({ pick: -1, rating: null });
+  });
+
   it('writes only the kinds asked for, on the photos asked for', async () => {
     const scope = { image_keys: [FILTERED, STRONG], kinds: ['reject'] };
     const preview = await (await post('/api/cull/lightroom-writeback/preview', scope)).json();

@@ -110,6 +110,7 @@ export const LrWritebackPreviewSchema = z
     stars: z.number().int(),
     stars_removed: z.number().int(),
     reject: z.number().int(),
+    reject_set_aside_by_you: z.number().int().openapi({ description: 'Of the rejects, photos the photographer set aside' }),
     reject_removed: z.number().int(),
     not_found: z.number().int(),
     protected_count: z.number().int(),

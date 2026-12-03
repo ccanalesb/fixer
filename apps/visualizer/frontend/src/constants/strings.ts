@@ -850,7 +850,7 @@ export const DECISION_OVERRULED =
 export const DECISION_KEPT_BY_YOU_NOTE =
   'Kept by you: Fixer will not mark it as rejected, and later re-decides keep it.'
 export const DECISION_SET_ASIDE_BY_YOU_NOTE =
-  'Set aside by you: later re-decides keep it set aside. Fixer writes nothing to Lightroom for it.'
+  'Set aside by you: later re-decides keep it set aside. Fixer never gives it stars; it gets a reject only when you write a run to Lightroom, after the preview.'
 export const DECISION_DESCRIPTION_WAITS =
   'Its description and score wait for an AI helper; they follow once one can read photos.'
 export const DECISION_DESCRIPTION_QUEUED = 'Fixer is describing and scoring it.'
@@ -1536,6 +1536,8 @@ export const WRITE_PREVIEW_READ_FAILED_FILES = 'Fixer could not read your photo 
 export const WRITE_PREVIEW_STARS = (n: number) => `${countOf(n, 'photo gets', 'photos get')} stars`
 export const WRITE_PREVIEW_STARS_REMOVED = (n: number) => `${countOf(n, 'photo loses', 'photos lose')} the stars Fixer wrote`
 export const WRITE_PREVIEW_REJECT = (n: number) => `${countOf(n, 'photo gets', 'photos get')} the reject`
+export const WRITE_PREVIEW_REJECT_SET_ASIDE_BY_YOU = (n: number) =>
+  `${n === 1 ? 'One of them is a photo' : `${n.toLocaleString('en-US')} of them are photos`} you set aside yourself; Fixer never gives ${n === 1 ? 'it' : 'them'} stars.`
 export const WRITE_PREVIEW_REJECT_REMOVED = (n: number) => `${countOf(n, 'photo loses', 'photos lose')} the reject Fixer wrote`
 export const WRITE_PREVIEW_NOTHING = 'Nothing would change: every photo already has these marks, or has your own.'
 export const WRITE_PREVIEW_OF = (changed: number, photos: number) =>

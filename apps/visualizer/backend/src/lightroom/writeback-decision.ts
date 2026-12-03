@@ -19,7 +19,7 @@ export type RejectWhy =
   | 'void_frame'
   | 'passed';
 
-export type StarsWhy = 'no_profile' | 'profile_off' | 'void_frame' | 'none' | 'strong';
+export type StarsWhy = 'no_profile' | 'profile_off' | 'set_aside_by_hand' | 'void_frame' | 'none' | 'strong';
 
 export interface WritebackDecision {
   reject: { want: boolean; why: RejectWhy };
@@ -67,6 +67,9 @@ function decideStars(
   if (!profile) return { rating: null, earnedRating: null, strong: 0, profileName: null, why: 'no_profile' };
   if (!getCurrentPipelineSetting(db).config.culling_profiles_enabled) {
     return { rating: null, earnedRating: null, strong: 0, profileName: profile.name, why: 'profile_off' };
+  }
+  if (userDecision(db, imageKey) === 'set_aside') {
+    return { rating: null, earnedRating: null, strong: 0, profileName: profile.name, why: 'set_aside_by_hand' };
   }
   if (isFrameSubstanceVoid(db, imageKey)) {
     return { rating: null, earnedRating: null, strong: 0, profileName: profile.name, why: 'void_frame' };

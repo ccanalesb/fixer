@@ -113,6 +113,8 @@ export interface WritebackPhotoOutcome {
   reject: WritebackChange;
   /** The stars a `writes` puts on the photo. */
   rating: number | null;
+  /** The photographer set it aside: a reject is all Fixer writes for it. */
+  setAsideByYou: boolean;
 }
 
 type TallyKey = keyof ReconcileRunTally;
@@ -296,7 +298,13 @@ export async function walkWriteback(
         }
         const decision = decideWriteback(db, settings, imageKey, starsSlug);
         const photo = { imageKey, live, writeNow, decision };
-        const outcome: WritebackPhotoOutcome = { imageKey, stars: 'none', reject: 'none', rating: null };
+        const outcome: WritebackPhotoOutcome = {
+          imageKey,
+          stars: 'none',
+          reject: 'none',
+          rating: null,
+          setAsideByYou: decision.reject.why === 'set_aside_by_hand' || decision.stars.why === 'set_aside_by_hand',
+        };
 
         if (doReject) {
           const before = { ...tally };
