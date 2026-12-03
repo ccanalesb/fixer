@@ -332,6 +332,17 @@ describe('deciding again under the current criteria', () => {
     expect(fakeModels.calls).toHaveLength(0);
   });
 
+  it('photos already checked say how many a re-decide can decide from stored answers: all after a threshold change, none after a question change', async () => {
+    await cullThree();
+    expect(withLib((db) => criteriaMadeUnder(db, ['a', 'b', 'c']))).toMatchObject({ outdated: false, redecidable: 3 });
+
+    withLib((db) => applyCriteriaDraft(db, forecastDraft(db, { threshold: 0.04 })));
+    expect(withLib((db) => criteriaMadeUnder(db, ['a', 'b', 'c']))).toMatchObject({ outdated: true, redecidable: 3 });
+
+    withLib((db) => applyCriteriaDraft(db, forecastDraft(db, { questions: editedQuestions(db) })));
+    expect(withLib((db) => criteriaMadeUnder(db, ['a', 'b', 'c']))).toMatchObject({ outdated: true, redecidable: 0 });
+  });
+
   it('after a Forecast question changed, running again on the photos checked asks the new question', async () => {
     await cullThree();
     const version = withLib((db) => applyCriteriaDraft(db, forecastDraft(db, { questions: editedQuestions(db) })));

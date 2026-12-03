@@ -11,7 +11,7 @@ vi.mock('../../../services/api', () => ({
 
 const profile = (version: number) => ({ kind: 'culling_profile' as const, subject: 'default', name: 'Default culling profile', version })
 
-function renderMark(outdated: boolean) {
+function renderMark(outdated: boolean, over: { redecidable?: number; chosen_for_run?: boolean } = {}) {
   render(
     <MemoryRouter initialEntries={['/activity/run-1']}>
       <Routes>
@@ -19,7 +19,14 @@ function renderMark(outdated: boolean) {
           path="/activity/run-1"
           element={
             <MadeUnder
-              madeUnder={{ made_under: [profile(3)], current: [profile(outdated ? 4 : 3)], outdated, chosen_for_run: false, decided_at: null }}
+              madeUnder={{
+                made_under: [profile(3)],
+                current: [profile(outdated ? 4 : 3)],
+                outdated,
+                chosen_for_run: over.chosen_for_run ?? false,
+                decided_at: null,
+                redecidable: over.redecidable ?? 12,
+              }}
               runId="run-1"
             />
           }
@@ -44,9 +51,21 @@ describe('MadeUnder', () => {
     expect(api.draftForCriteria).toHaveBeenCalledWith({ run_id: 'run-1', redecide_only: false })
   })
 
+  it('without stored answers for the current criteria, only running again is offered', () => {
+    renderMark(true, { redecidable: 0 })
+    expect(screen.queryByRole('button', { name: 'Re-decide (no AI)' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Run again with Default culling profile v4' })).toBeInTheDocument()
+  })
+
   it('a result made under the current criteria offers nothing to apply', async () => {
     renderMark(false)
     expect(screen.getByTestId('made-under')).toHaveTextContent('Made under Default culling profile v3, the current criteria.')
     await waitFor(() => expect(screen.queryByRole('button')).toBeNull())
+  })
+
+  it('a run that chose its profiles, none of them changed since, does not call them the current criteria', () => {
+    renderMark(false, { chosen_for_run: true })
+    expect(screen.getByTestId('made-under')).toHaveTextContent('Made under Default culling profile v3, each at its latest version.')
+    expect(screen.getByTestId('made-under')).not.toHaveTextContent('the current criteria')
   })
 })

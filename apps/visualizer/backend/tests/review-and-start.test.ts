@@ -243,6 +243,25 @@ describe('the plan for a folder', () => {
     expect(back.cull.profiles.find((p) => p.slug === slug)!.version).toBe(3);
   });
 
+  it('names the Forecast at the version Criteria shows, and none when the Forecast is off', async () => {
+    useProvider(await answeringProvider());
+    fx.cullingStagesOn().addForecastQuestions();
+    seedShoot();
+    const db = openLibraryDb(fx.dbPath);
+    const forecast = readCriterionContent(db, 'forecast', 'forecast')!;
+    const before = currentCriterionVersion(db, 'forecast', 'forecast')!.version;
+    applyCriteriaDraft(db, { kind: 'forecast', content: { ...forecast, threshold: 0.2 } });
+    db.close();
+    const plan = await json<WorkPlan>(await send(createApp(), 'POST', '/plan', folderRequest()));
+    expect(plan.cull).toMatchObject({ forecast: true, forecast_version: before + 1 });
+
+    const off = openLibraryDb(fx.dbPath);
+    applyCriteriaDraft(off, { kind: 'forecast', content: { ...forecast, enabled: false } });
+    off.close();
+    const without = await json<WorkPlan>(await send(createApp(), 'POST', '/plan', folderRequest()));
+    expect(without.cull).toMatchObject({ forecast: false, forecast_version: null });
+  });
+
   it('with culling on, counts a photo you kept among the decided ones, so every photo is accounted for', async () => {
     useProvider(await answeringProvider());
     fx.cullingStagesOn().addForecastQuestions();

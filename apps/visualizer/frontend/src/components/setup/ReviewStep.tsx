@@ -86,7 +86,7 @@ function aiLine(plan: WorkPlan, caps: OnboardingCapabilities): string {
 
 function criteriaLine(plan: WorkPlan): string {
   return [
-    plan.cull.on ? RS_CULL_CRITERIA(plan.cull.profiles, plan.cull.forecast) : null,
+    plan.cull.on ? RS_CULL_CRITERIA(plan.cull.profiles, plan.cull.forecast, plan.cull.forecast_version) : null,
     plan.score.chosen ? plan.score.perspectives.map((p) => p.name).join(', ') : null,
   ]
     .filter(Boolean)

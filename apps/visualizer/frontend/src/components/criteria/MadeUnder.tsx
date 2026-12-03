@@ -4,6 +4,7 @@ import { Button } from '../ui/Button'
 import {
   CRITERIA_MADE_UNDER,
   CRITERIA_MADE_UNDER_CURRENT,
+  CRITERIA_MADE_UNDER_LATEST,
   CRITERIA_REDECIDE,
   CRITERIA_REFS,
   CRITERIA_RUN_AGAIN,
@@ -17,14 +18,25 @@ export function MadeUnder({ madeUnder, runId }: { madeUnder: CriteriaMadeUnder; 
   return (
     <div className="space-y-2 text-sm" data-testid="made-under">
       <p className="text-text-secondary">
-        {madeUnder.outdated ? CRITERIA_MADE_UNDER(under, current) : CRITERIA_MADE_UNDER_CURRENT(under)}
+        {madeUnder.outdated
+          ? CRITERIA_MADE_UNDER(under, current)
+          : madeUnder.chosen_for_run
+            ? CRITERIA_MADE_UNDER_LATEST(under)
+            : CRITERIA_MADE_UNDER_CURRENT(under)}
       </p>
       {madeUnder.outdated ? (
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="primary" disabled={busy} onClick={() => void apply({ run_id: runId, redecide_only: true })}>
-            {CRITERIA_REDECIDE}
-          </Button>
-          <Button size="sm" disabled={busy} onClick={() => void apply({ run_id: runId, redecide_only: false })}>
+          {madeUnder.redecidable > 0 ? (
+            <Button size="sm" variant="primary" disabled={busy} onClick={() => void apply({ run_id: runId, redecide_only: true })}>
+              {CRITERIA_REDECIDE}
+            </Button>
+          ) : null}
+          <Button
+            size="sm"
+            variant={madeUnder.redecidable > 0 ? undefined : 'primary'}
+            disabled={busy}
+            onClick={() => void apply({ run_id: runId, redecide_only: false })}
+          >
             {CRITERIA_RUN_AGAIN(current)}
           </Button>
         </div>
