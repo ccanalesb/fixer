@@ -6925,6 +6925,327 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/onboarding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The step, the choices, and what laya-base is */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OnboardingResponse"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["OnboardingUpdate"];
+                };
+            };
+            responses: {
+                /** @description Kept */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OnboardingResponse"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/onboarding/laya-base": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Download and prepare laya-base in the background, and use it to set aside frames and for the Forecast */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Preparing, or ready */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OnboardingResponse"];
+                    };
+                };
+                /** @description Fixer cannot offer laya-base */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LayaBaseNotOffered"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/onboarding/scopes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Photos a first run can start with, and how many each holds */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StartingScopesResponse"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/onboarding/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["OnboardingReopen"];
+                };
+            };
+            responses: {
+                /** @description Setup reopened with the current choices */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OnboardingResponse"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/onboarding/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Leave setup without starting a run; the choices made stay */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Setup closed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OnboardingResponse"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/onboarding/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start the run setup chose, the way Review and start starts one */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Started */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StartWorkResponse"];
+                    };
+                };
+                /** @description A chosen capability cannot run */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkNotReadyError"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/identity/best-photos": {
         parameters: {
             query?: never;
@@ -7536,6 +7857,13 @@ export interface components {
             follow_ups: components["schemas"]["RunFollowUp"][];
             pause: components["schemas"]["RunPause"];
             wait: components["schemas"]["RunWait"];
+            /** @description On a run's own page while the archive is first prepared: how many of its photos, and of the archive, are prepared */
+            preparation: {
+                prepared: number;
+                photos: number;
+                archive_prepared: number;
+                archive_photos: number;
+            } | null;
         };
         /** @enum {string} */
         RunStatus: "queued" | "running" | "paused" | "waiting" | "stopped" | "failed" | "finished";
@@ -7581,10 +7909,11 @@ export interface components {
         AiFailureLayer: "address" | "not_answering" | "key" | "billing" | "model" | "limit" | "consent";
         RunWait: {
             /** @enum {string} */
-            reason: "limit" | "ai_helper";
+            reason: "limit" | "ai_helper" | "culling_model";
             until: string | null;
             provider_id: string | null;
             provider_name: string | null;
+            model?: string | null;
             since: string;
         } | null;
         RunSwitchModelBody: {
@@ -9110,6 +9439,72 @@ export interface components {
             run_id: string | null;
             redecide_only: boolean;
             perspective_slug?: string | null;
+        };
+        OnboardingResponse: {
+            state: components["schemas"]["OnboardingState"];
+            active: boolean;
+            laya_base: components["schemas"]["LayaBaseOffer"];
+            changes: components["schemas"]["OnboardingChanges"];
+        };
+        OnboardingState: {
+            step: components["schemas"]["OnboardingStep"];
+            capabilities: components["schemas"]["OnboardingCapabilities"];
+            scope_choice: string | null;
+            first_run_id: string | null;
+            reopened: boolean;
+        } | null;
+        /** @enum {string} */
+        OnboardingStep: "capabilities" | "ai" | "criteria" | "scope" | "review" | "done";
+        OnboardingCapabilities: {
+            cull: boolean;
+            describe: boolean;
+            score: boolean;
+            rediscover: boolean;
+        };
+        LayaBaseOffer: {
+            offered: boolean;
+            /** @enum {string} */
+            status: "not_added" | "preparing" | "ready";
+            job_id: string | null;
+            last_error: string | null;
+            name: string;
+            repository: string;
+            source_url: string;
+            licence: string;
+            licence_url: string;
+            licence_terms: string;
+            download_mb: number;
+            tools: string;
+        };
+        OnboardingChanges: {
+            capabilities: boolean;
+            ai: boolean;
+            criteria: boolean;
+            scope: boolean;
+        } | null;
+        OnboardingUpdate: {
+            step?: components["schemas"]["OnboardingStep"];
+            capabilities?: components["schemas"]["OnboardingCapabilities"];
+            scope_choice?: string | null;
+        };
+        LayaBaseNotOffered: {
+            error: string;
+            /** @enum {string} */
+            code: "not_offered";
+        };
+        StartingScopesResponse: {
+            scopes: components["schemas"]["StartingScope"][];
+        };
+        StartingScope: {
+            id: string;
+            label: string;
+            detail: string;
+            photos: number;
+            scope: components["schemas"]["WorkScope"];
+        };
+        OnboardingReopen: {
+            /** @enum {string} */
+            at: "capabilities" | "ai";
         };
         IdentityBestPhotosResponse: {
             items: components["schemas"]["IdentityBestPhotoItem"][];
