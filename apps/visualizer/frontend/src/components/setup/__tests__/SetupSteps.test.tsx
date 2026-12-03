@@ -216,6 +216,19 @@ describe('setup on Home', () => {
     expect(await screen.findByText('results page')).toBeInTheDocument()
   })
 
+  it('with Describe only, Review and start says no criteria are used', async () => {
+    vi.mocked(ReviewAndStartAPI.plan).mockResolvedValue({
+      ...plan,
+      cull: { ...plan.cull, on: false },
+      score: { ...plan.score, chosen: false },
+    } as WorkPlan)
+    renderSetup(
+      view({ step: 'review', scope_choice: 'last_week', capabilities: { cull: false, describe: true, score: false, rediscover: false } }),
+    )
+    const row = (await screen.findByText('Criteria')).closest('div') as HTMLElement
+    await waitFor(() => expect(row).toHaveTextContent('None: describing does not use criteria.'))
+  })
+
   it('reopened, leaves out the archive and marks what changed on Review and start', async () => {
     renderSetup(
       view(
