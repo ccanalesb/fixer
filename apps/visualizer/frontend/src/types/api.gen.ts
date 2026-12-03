@@ -7866,6 +7866,8 @@ export interface components {
                 photos: number;
                 archive_prepared: number;
                 archive_photos: number;
+                /** @description Fixer is still reading the archive's files: photos and archive_photos are the ones found so far */
+                reading: boolean;
             } | null;
         };
         /** @enum {string} */
@@ -7878,6 +7880,8 @@ export interface components {
             kept: number;
             set_aside: number;
             to_do: number | null;
+            /** @description Of to_do, the photos the run kept that still miss what it makes. Null with to_do */
+            kept_to_do: number | null;
         } | null;
         /** @description On a run's own page, for a run that decides photos: the criteria they were decided under */
         CriteriaMadeUnder: {
