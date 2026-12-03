@@ -266,6 +266,25 @@ describe('starting and reopening', () => {
     expect(closed.state?.reopened).toBe(false);
   });
 
+  it('reopened after a run, the same starting photos chosen again are not marked as changed', async () => {
+    await useAnsweringProvider();
+    for (let i = 0; i < 4; i++) fx.addImage({ key: `w${i}`, filepath: `/P/Street/IMG_${i}.jpg`, date_taken: daysAgo(1) });
+    await send('PUT', '', {
+      step: 'review',
+      capabilities: { cull: false, describe: true, score: false, rediscover: false },
+      scope_choice: 'last_week',
+    });
+    expect((await send('POST', '/start')).status).toBe(201);
+
+    await send('POST', '/reopen', { at: 'capabilities' });
+    await send('PUT', '', { capabilities: { cull: false, describe: true, score: true, rediscover: true }, step: 'ai' });
+    const review = await json<View>(await send('PUT', '', { scope_choice: 'last_week', step: 'review' }));
+    expect(review.changes).toEqual({ capabilities: true, ai: false, criteria: false, scope: false });
+
+    const other = await json<View>(await send('PUT', '', { scope_choice: 'last_month', step: 'review' }));
+    expect(other.changes?.scope).toBe(true);
+  });
+
   it('a library that never went through setup can reopen it with what is set up now', async () => {
     fx.exec("DELETE FROM library_meta WHERE key = 'onboarding'");
     const view = await json<View>(await send('POST', '/reopen', { at: 'ai' }));
