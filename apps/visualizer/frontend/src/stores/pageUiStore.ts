@@ -8,7 +8,6 @@ export const PROCESSING_TAB_IDS = [
   'cull',
   'perspectives',
   'cache',
-  'jobs',
   'providers',
   'settings',
 ] as const

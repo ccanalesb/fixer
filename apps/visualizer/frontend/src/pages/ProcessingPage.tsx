@@ -1,19 +1,15 @@
-import { Suspense, useCallback, useState, useTransition } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Suspense, useCallback } from 'react';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Tabs, Tab } from '../components/ui/Tabs';
 import { AnalyzeTab } from '../components/processing/AnalyzeTab';
 import { CatalogCacheTab } from '../components/processing/CatalogCacheTab';
-import { JobQueueTab } from '../components/processing/JobQueueTab';
 import { JobsHealthBanner } from '../components/processing/JobsHealthBanner';
 import { ProvidersTab } from '../components/processing/ProvidersTab';
 import { SettingsTab } from '../components/processing/SettingsTab';
 import { PerspectivesTab } from '../components/processing/PerspectivesTab';
 import { CullReviewTab } from '../components/cull/CullReviewTab';
-import { Button } from '../components/ui/Button';
-import { useJobSocket } from '../hooks/useJobSocket';
 import { usePageTab } from '../hooks/usePageTab';
-import { JobsAPI } from '../services/api';
-import { ErrorBoundary, ErrorState, cullingChanged, keys, catalogCacheChanged, perspectivesChanged, providersChanged, retryJobsList, useQuery } from '../data';
+import { ErrorBoundary, ErrorState, cullingChanged, catalogCacheChanged, perspectivesChanged, providersChanged } from '../data';
 import { AnalyzeOptionsProvider } from '../stores/analyzeOptionsContext';
 import { PROCESSING_TAB_IDS, usePageUiStore } from '../stores/pageUiStore';
 import {
@@ -21,17 +17,11 @@ import {
   TAB_CULL,
   TAB_PERSPECTIVES,
   TAB_CATALOG_CACHE,
-  TAB_JOB_QUEUE,
   TAB_PROVIDERS,
   TAB_SETTINGS,
   NAV_PROCESSING,
-  PROCESSING_JOB_QUEUE_ROUTE,
+  ACTIVITY_ROUTE,
 } from '../constants/strings';
-
-const PAGE_SIZE = 50;
-
-const JOBS_RECOVERED_BANNER =
-  'Some jobs were automatically resumed after the last server restart. Check the job queue for progress.';
 
 const tabSuspenseFallback = (
   <div className="rounded-card border border-border bg-surface p-8 text-center text-sm text-text-secondary">
@@ -39,41 +29,16 @@ const tabSuspenseFallback = (
   </div>
 );
 
-function JobQueueTabWithData({
-  connected,
-  refreshJobList,
-}: {
-  connected: boolean;
-  refreshJobList: () => void;
-}) {
-  const [jobsOffset, setJobsOffset] = useState(0);
-  const [isPending, startTransition] = useTransition();
-  const listResponse = useQuery(
-    keys.jobs.list({ limit: PAGE_SIZE, offset: jobsOffset }),
-    () => JobsAPI.list({ limit: PAGE_SIZE, offset: jobsOffset }),
-  );
-
-  const jobs = Array.isArray(listResponse?.data) ? listResponse.data : [];
-  const jobsTotal = typeof listResponse?.total === 'number' ? listResponse.total : 0;
-
-  return (
-    <JobQueueTab
-      jobs={jobs}
-      connected={connected}
-      onRefreshJobs={refreshJobList}
-      onInvalidateJobList={refreshJobList}
-      isPending={isPending}
-      pagination={{
-        offset: jobsOffset,
-        limit: PAGE_SIZE,
-        total: jobsTotal,
-      }}
-      onOffsetChange={(offset) => startTransition(() => setJobsOffset(offset))}
-    />
-  );
+/** The job list moved to Activity; an old link to it lands there. */
+export function ProcessingPage() {
+  const location = useLocation();
+  if (new URLSearchParams(location.search).get('tab') === 'jobs') {
+    return <Navigate to={ACTIVITY_ROUTE} replace />;
+  }
+  return <ProcessingTabs />;
 }
 
-export function ProcessingPage() {
+function ProcessingTabs() {
   const navigate = useNavigate();
   const processingTab = usePageUiStore((s) => s.processingTab);
   const setProcessingTab = usePageUiStore((s) => s.setProcessingTab);
@@ -85,17 +50,8 @@ export function ProcessingPage() {
     setStoredTab: setProcessingTab,
   });
 
-  const [jobsRecoveredBanner, setJobsRecoveredBanner] = useState<string | null>(null);
-
-  const { connected, jobListRevision, refreshJobList } = useJobSocket({
-    onJobsRecovered: () => setJobsRecoveredBanner(JOBS_RECOVERED_BANNER),
-  });
-  // jobListRevision drives ProcessingPage re-renders so JobQueueTabWithData
-  // re-renders after the jobs list cache is cleared.
-  void jobListRevision;
-
-  const openJobQueueTab = useCallback(() => {
-    navigate(PROCESSING_JOB_QUEUE_ROUTE, { replace: true });
+  const openActivity = useCallback(() => {
+    navigate(ACTIVITY_ROUTE);
   }, [navigate]);
 
   const tabs: Tab[] = [
@@ -174,31 +130,7 @@ export function ProcessingPage() {
           )}
         >
           <Suspense fallback={tabSuspenseFallback}>
-            <CatalogCacheTab onOpenJobQueue={openJobQueueTab} />
-          </Suspense>
-        </ErrorBoundary>
-      ),
-    },
-    {
-      id: 'jobs',
-      label: TAB_JOB_QUEUE,
-      content: (
-        <ErrorBoundary
-          fallback={({ error, reset }) => (
-            <ErrorState
-              error={error}
-              reset={() => {
-                retryJobsList();
-                reset();
-              }}
-            />
-          )}
-        >
-          <Suspense fallback={tabSuspenseFallback}>
-            <JobQueueTabWithData
-              connected={connected}
-              refreshJobList={refreshJobList}
-            />
+            <CatalogCacheTab onOpenActivity={openActivity} />
           </Suspense>
         </ErrorBoundary>
       ),
@@ -232,28 +164,11 @@ export function ProcessingPage() {
       <div className="mb-6">
         <h1 className="text-section text-text mb-2">{NAV_PROCESSING}</h1>
         <p className="text-text-secondary">
-          Descriptions, scoring, catalog cache management, and job monitoring
+          Descriptions, scoring, culling, catalog cache management and AI providers
         </p>
       </div>
 
       <JobsHealthBanner />
-
-      {jobsRecoveredBanner ? (
-        <div
-          className="mb-4 flex items-start justify-between gap-4 rounded-card border border-border bg-surface p-4 shadow-card"
-          role="status"
-        >
-          <p className="text-sm text-text">{jobsRecoveredBanner}</p>
-          <Button
-            variant="secondary"
-            size="sm"
-            type="button"
-            onClick={() => setJobsRecoveredBanner(null)}
-          >
-            Dismiss
-          </Button>
-        </div>
-      ) : null}
 
       <Tabs tabs={tabs} activeTab={activeTab} onTabChange={handleTabChange} />
     </div>

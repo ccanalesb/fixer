@@ -6,6 +6,8 @@ import { DashboardPage } from './pages/DashboardPage'
 import { ImagesPage } from './pages/ImagesPage'
 import { ProcessingPage } from './pages/ProcessingPage'
 import { StackSuggestionsPage } from './pages/StackSuggestionsPage'
+import { ActivityPage } from './pages/ActivityPage'
+import { RunResultPage } from './pages/RunResultPage'
 import { ThemeProvider } from './contexts/ThemeContext'
 
 function App() {
@@ -27,7 +29,9 @@ function App() {
               path="descriptions"
               element={<Navigate to={{ pathname: '/processing', search: '?tab=analyze' }} replace />}
             />
-            <Route path="jobs" element={<Navigate to={{ pathname: '/processing', search: '?tab=jobs' }} replace />} />
+            <Route path="activity" element={<ErrorBoundary><ActivityPage /></ErrorBoundary>} />
+            <Route path="activity/:runId" element={<ErrorBoundary><RunResultPage /></ErrorBoundary>} />
+            <Route path="jobs" element={<Navigate to="/activity" replace />} />
             <Route
               path="providers"
               element={<Navigate to={{ pathname: '/processing', search: '?tab=providers' }} replace />}

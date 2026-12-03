@@ -59,8 +59,8 @@ import {
   CATALOG_CACHE_STAT_TOTAL_HELPER_FOLDER,
   CATALOG_CACHE_STAT_TOTAL_LABEL,
   PROCESSING_EMBED_CATALOG_QUEUED,
-  PROCESSING_JOB_QUEUE_ROUTE,
-  PROCESSING_OPEN_JOB_QUEUE,
+  ACTIVITY_ROUTE,
+  PROCESSING_OPEN_ACTIVITY,
   MSG_FAILED_START_JOB,
 } from '../../constants/strings';
 
@@ -95,10 +95,10 @@ type ClipConfirmAction =
   | { kind: 'embed' };
 
 export interface CatalogCacheTabProps {
-  onOpenJobQueue?: () => void;
+  onOpenActivity?: () => void;
 }
 
-export function CatalogCacheTab({ onOpenJobQueue }: CatalogCacheTabProps) {
+export function CatalogCacheTab({ onOpenActivity }: CatalogCacheTabProps) {
   const catalogKind = useCatalogKind();
   const [showPipeline, setShowPipeline] = useState(false);
   const stats = useQuery(keys.catalog.cache.stats(), fetchCacheStats);
@@ -127,13 +127,13 @@ export function CatalogCacheTab({ onOpenJobQueue }: CatalogCacheTabProps) {
     catalogCacheChanged();
   }, []);
 
-  const handleOpenJobQueue = useCallback(() => {
-    if (onOpenJobQueue) {
-      onOpenJobQueue();
+  const handleOpenActivity = useCallback(() => {
+    if (onOpenActivity) {
+      onOpenActivity();
       return;
     }
-    window.location.assign(PROCESSING_JOB_QUEUE_ROUTE);
-  }, [onOpenJobQueue]);
+    window.location.assign(ACTIVITY_ROUTE);
+  }, [onOpenActivity]);
 
   const runBuildCatalogCache = useCallback(async () => {
     setBuildStarting(true);
@@ -300,8 +300,8 @@ export function CatalogCacheTab({ onOpenJobQueue }: CatalogCacheTabProps) {
                 <p className="text-sm text-success" role="status">
                   {CATALOG_CACHE_BUILD_SUCCESS}
                 </p>
-                <Button variant="secondary" size="sm" type="button" onClick={handleOpenJobQueue}>
-                  {PROCESSING_OPEN_JOB_QUEUE}
+                <Button variant="secondary" size="sm" type="button" onClick={handleOpenActivity}>
+                  {PROCESSING_OPEN_ACTIVITY}
                 </Button>
               </div>
             ) : null}
@@ -362,8 +362,8 @@ export function CatalogCacheTab({ onOpenJobQueue }: CatalogCacheTabProps) {
                   <p className="text-sm text-success" role="status">
                     {pipelineQueuedMessage}
                   </p>
-                  <Button variant="secondary" size="sm" type="button" onClick={handleOpenJobQueue}>
-                    {PROCESSING_OPEN_JOB_QUEUE}
+                  <Button variant="secondary" size="sm" type="button" onClick={handleOpenActivity}>
+                    {PROCESSING_OPEN_ACTIVITY}
                   </Button>
                 </div>
               ) : null}
@@ -503,7 +503,7 @@ function CatalogSimilarityGroupsPreview({
             {CATALOG_CACHE_SIMILARITY_TOTAL_GROUPS_LABEL(total ?? groups.length)}
           </span>
           <Link
-            to={PROCESSING_JOB_QUEUE_ROUTE}
+            to={ACTIVITY_ROUTE}
             className="text-xs font-medium text-accent hover:underline"
           >
             {CATALOG_CACHE_SIMILARITY_VIEW_ALL}

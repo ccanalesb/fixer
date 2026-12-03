@@ -9,7 +9,7 @@ import type {
 } from '../../services/api'
 import {
   APP_MODEL_VIEW_JOB,
-  PROCESSING_JOB_QUEUE_ROUTE,
+  ACTIVITY_ROUTE,
   STAGE_CONVERTING,
   STAGE_IN_SENTENCE,
   STAGE_NO_MODEL,
@@ -94,7 +94,7 @@ export function stageDescription(kind: CullingStageKind, v: StageView): ReactNod
       <>
         {STAGE_CONVERTING(model!)}
         <span className="text-warning">{STAGE_STILL_CONVERTING}</span> ·{' '}
-        <Link to={PROCESSING_JOB_QUEUE_ROUTE} className="text-accent underline">
+        <Link to={ACTIVITY_ROUTE} className="text-accent underline">
           {APP_MODEL_VIEW_JOB}
         </Link>
       </>

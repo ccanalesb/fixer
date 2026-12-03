@@ -92,6 +92,10 @@ export const InstagramPostedResponse = z
 export const CatalogListQuery = z
   .object({
     catalog_presence: z.enum(['present', 'missing']).optional(),
+    /** A run's id: only the photos it works on. */
+    run: z.string().optional(),
+    /** With `run`: only its kept, set-aside or still-to-do photos. */
+    run_decision: z.enum(['kept', 'set_aside', 'to_do']).optional(),
   })
   .passthrough()
   .openapi('CatalogListQuery');

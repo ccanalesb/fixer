@@ -24,8 +24,8 @@ import {
   CATALOG_CACHE_SYNC_HELPER,
   CATALOG_CACHE_SYNC_LABEL,
   PROCESSING_EMBED_CATALOG_QUEUED,
-  PROCESSING_JOB_QUEUE_ROUTE,
-  PROCESSING_OPEN_JOB_QUEUE,
+  ACTIVITY_ROUTE,
+  PROCESSING_OPEN_ACTIVITY,
 } from '../../../constants/strings';
 
 const mockCreate = vi.fn();
@@ -54,7 +54,7 @@ vi.mock('../../../services/api', async (importOriginal) => {
 
 vi.stubGlobal('fetch', mockFetch);
 
-function renderCatalogCacheTab(props: { onOpenJobQueue?: () => void } = {}) {
+function renderCatalogCacheTab(props: { onOpenActivity?: () => void } = {}) {
   return render(
     <MemoryRouter>
       <Suspense fallback={null}>
@@ -207,23 +207,23 @@ describe('CatalogCacheTab', () => {
     });
   });
 
-  it('shows success copy and Open Job Queue after chain enqueue', async () => {
+  it('shows success copy and Open Activity after chain enqueue', async () => {
     mockCreate.mockResolvedValue({ id: 'job-chain', type: 'catalog_cache_build' });
     renderCatalogCacheTab();
     fireEvent.click(await screen.findByRole('button', { name: CATALOG_CACHE_BUILD_CTA }));
     expect(await screen.findByText(CATALOG_CACHE_BUILD_SUCCESS)).toBeTruthy();
-    expect(screen.getByRole('button', { name: PROCESSING_OPEN_JOB_QUEUE })).toBeTruthy();
+    expect(screen.getByRole('button', { name: PROCESSING_OPEN_ACTIVITY })).toBeTruthy();
   });
 
-  it('queue action invokes onOpenJobQueue or targets jobs route', async () => {
+  it('queue action invokes onOpenActivity or targets Activity', async () => {
     mockCreate.mockResolvedValue({ id: 'job-chain', type: 'catalog_cache_build' });
-    const onOpenJobQueue = vi.fn();
-    renderCatalogCacheTab({ onOpenJobQueue });
+    const onOpenActivity = vi.fn();
+    renderCatalogCacheTab({ onOpenActivity });
     fireEvent.click(await screen.findByRole('button', { name: CATALOG_CACHE_BUILD_CTA }));
-    const queueButton = await screen.findByRole('button', { name: PROCESSING_OPEN_JOB_QUEUE });
+    const queueButton = await screen.findByRole('button', { name: PROCESSING_OPEN_ACTIVITY });
     fireEvent.click(queueButton);
-    expect(onOpenJobQueue).toHaveBeenCalledTimes(1);
-    expect(PROCESSING_JOB_QUEUE_ROUTE).toBe('/processing?tab=jobs');
+    expect(onOpenActivity).toHaveBeenCalledTimes(1);
+    expect(ACTIVITY_ROUTE).toBe('/activity');
   });
 
   it('reveals pipeline disclosure when toggled (no matching controls)', async () => {
@@ -303,7 +303,7 @@ describe('CatalogCacheTab', () => {
     expect(screen.getByText(CATALOG_CACHE_SIMILARITY_TOTAL_GROUPS_LABEL(22))).toBeTruthy();
     expect(screen.getByRole('link', { name: 'View all' })).toHaveAttribute(
       'href',
-      PROCESSING_JOB_QUEUE_ROUTE,
+      ACTIVITY_ROUTE,
     );
   });
 
@@ -339,7 +339,7 @@ describe('CatalogCacheTab', () => {
     });
   });
 
-  it('shows success copy and Open Job Queue after embed enqueue', async () => {
+  it('shows success copy and Open Activity after embed enqueue', async () => {
     mockCreate.mockResolvedValue({ id: 'job-embed', type: 'batch_embed_image' });
     renderCatalogCacheTab();
     fireEvent.click(
@@ -347,7 +347,7 @@ describe('CatalogCacheTab', () => {
     );
     fireEvent.click(await screen.findByRole('button', { name: CATALOG_CACHE_EMBED_CATALOG_LABEL }));
     expect(await screen.findByText(PROCESSING_EMBED_CATALOG_QUEUED)).toBeTruthy();
-    expect(screen.getByRole('button', { name: PROCESSING_OPEN_JOB_QUEUE })).toBeTruthy();
+    expect(screen.getByRole('button', { name: PROCESSING_OPEN_ACTIVITY })).toBeTruthy();
   });
 
   it('renders helper copy and Never run badge when no pipeline jobs exist', async () => {

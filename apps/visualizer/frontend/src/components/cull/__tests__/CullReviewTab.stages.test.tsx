@@ -115,7 +115,7 @@ describe('CullReviewTab: culling stages that cannot run', () => {
     renderTab()
     expect(await screen.findByText("The culling profile's model is still converting.")).toBeInTheDocument()
     expect(screen.getByText('It can be used once the conversion job finishes.')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'View job' })).toHaveAttribute('href', '/processing?tab=jobs')
+    expect(screen.getByRole('link', { name: 'View job' })).toHaveAttribute('href', '/activity')
     expect(screen.queryByRole('button', { name: 'Turn culling profile off' })).not.toBeInTheDocument()
   })
 
@@ -158,7 +158,7 @@ describe('CullReviewTab: culling stages that cannot run', () => {
         '/processing?tab=settings#stage-score_forecast',
       )
     } else if (problem === 'converting') {
-      expect(within(warning).getByRole('link', { name: 'View job' })).toHaveAttribute('href', '/processing?tab=jobs')
+      expect(within(warning).getByRole('link', { name: 'View job' })).toHaveAttribute('href', '/activity')
     } else {
       expect(within(warning).getByRole('link', { name: 'Open Providers' })).toHaveAttribute(
         'href',

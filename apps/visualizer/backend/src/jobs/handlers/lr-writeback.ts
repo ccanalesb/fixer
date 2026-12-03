@@ -16,6 +16,7 @@ import { signalCancel } from '../processor.js';
 import type { JobRunner } from '../runner.js';
 import { transitionCancel } from '../transitions.js';
 import { asMetadata, failureSeverityFromError, resolveLibraryDbOrFail, withLibraryDb } from './common.js';
+import { PART_OF_RUN_META_KEY } from './run-scope.js';
 
 export const LR_WRITEBACK_JOB_TYPE = 'lr_writeback';
 
@@ -51,20 +52,24 @@ export function enqueueLrWritebackWrite(jobsDb: Db): string {
  */
 export function maybeEnqueueLrWriteback(
   jobsDb: Db,
-  opts?: { imageKeys?: readonly string[] },
+  opts?: { imageKeys?: readonly string[]; partOfRun?: string },
 ): string | null {
   const pending = pendingLrWritebackJobs(jobsDb);
   const keyed = Boolean(opts?.imageKeys?.length);
+  const run = opts?.partOfRun ? { [PART_OF_RUN_META_KEY]: opts.partOfRun } : {};
   if (!keyed) {
     if (pending.some(isFullLrWritebackJob)) return null;
-    return createJob(jobsDb, LR_WRITEBACK_JOB_TYPE, {});
+    return createJob(jobsDb, LR_WRITEBACK_JOB_TYPE, { ...run });
   }
   if (pending.length > 0) return null;
-  return createJob(jobsDb, LR_WRITEBACK_JOB_TYPE, { image_keys: [...opts!.imageKeys!] });
+  return createJob(jobsDb, LR_WRITEBACK_JOB_TYPE, { image_keys: [...opts!.imageKeys!], ...run });
 }
 
 /** After cull / re-decide / send-by-hand: queue a write-back run when a switch is on, and announce it. */
-export function enqueueLrWritebackIfEnabled(libraryDb: Db, opts?: { imageKeys?: readonly string[] }): void {
+export function enqueueLrWritebackIfEnabled(
+  libraryDb: Db,
+  opts?: { imageKeys?: readonly string[]; partOfRun?: string },
+): void {
   const settings = getLrWritebackSettings(libraryDb);
   if (!settings.write_stars && !settings.write_reject) return;
   const jobsDb = initJobsDb(config.VISUALIZER_DB);
