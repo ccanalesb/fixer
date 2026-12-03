@@ -2,6 +2,7 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { deleteMatching } from '../../../data/cache'
+import { RUN_REFRESH_MS } from '../../../hooks/useRuns'
 import { useSocketStore } from '../../../stores/socketStore'
 import { ActivityIndicator } from '../ActivityIndicator'
 import { RunFinishNotice } from '../RunFinishNotice'
@@ -44,18 +45,27 @@ beforeEach(() => {
 })
 
 describe('the running-work indicator and the finish notice', () => {
-  it('shows the running cull from any page, follows its progress, and says when it is done', async () => {
+  it('shows the running cull from any page, follows how many of its photos are done, and says when it is done', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     api.list.mockResolvedValue({ total: 1, data: [makeRun()], pagination: {} })
     renderOnRediscover()
 
     expect(await screen.findByText('1 running · Street 4, 55%')).toBeTruthy()
 
     act(() => socket.emit('job_updated', jobPayload({ progress: 80 })))
+    expect(screen.getByText('1 running · Street 4, 55%')).toBeTruthy()
+
+    const moreDone = { photos: 412, checked: null, kept: 90, set_aside: 240, to_do: 82, kept_to_do: 0 }
+    api.list.mockResolvedValue({ total: 1, data: [makeRun({ progress: 80, summary: moreDone })], pagination: {} })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(RUN_REFRESH_MS)
+    })
     expect(screen.getByText('1 running · Street 4, 80%')).toBeTruthy()
+    vi.useRealTimers()
 
     api.list.mockResolvedValue({ total: 0, data: [], pagination: {} })
     api.get.mockResolvedValue(
-      makeRun({ status: 'finished', progress: 100, summary: { photos: 412, checked: null, kept: 63, set_aside: 349, to_do: 0 } }),
+      makeRun({ status: 'finished', progress: 100, summary: { photos: 412, checked: null, kept: 63, set_aside: 349, to_do: 0, kept_to_do: 0 } }),
     )
     act(() => socket.emit('job_updated', jobPayload({ status: 'completed', progress: 100 })))
 

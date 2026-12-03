@@ -5,7 +5,7 @@ import { ACTIVITY_ROUTE } from '../../constants/strings'
 
 /** The header's running-work indicator; opens Activity. */
 export function ActivityIndicator() {
-  const { runs } = useLiveRuns('active')
+  const { runs } = useLiveRuns('active', { poll: true })
   const active = runs ?? []
   const label = activityIndicatorLabel(active)
   const running = active.some((r) => r.status === 'running')

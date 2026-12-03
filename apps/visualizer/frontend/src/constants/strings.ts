@@ -1494,24 +1494,35 @@ export const RUN_TECHNICAL_DETAILS_OPEN = (what: string) => `Log and data of ${w
 const isAre = (n: number) => (n === 1 ? 'is' : 'are')
 export const RUN_STOPPED_KEEPS = (done: number) =>
   `The ${countOf(done, 'photo', 'photos')} already done ${isAre(done)} kept; Resume continues with the same request.`
-/** On a run whose other photos were already done: how many it worked on itself. */
-export const RUN_CHECKED_FEWER = (checked: number, photos: number, decides: boolean) => {
+/** On a run whose other photos were already done: how many it works on itself, or worked on once it finished. */
+export const RUN_CHECKED_FEWER = (checked: number, photos: number, decides: boolean, finished: boolean) => {
   const rest = photos - checked
   const verb = rest === 1 ? 'was' : 'were'
-  return decides
-    ? `It checked ${countOf(checked, 'photo', 'photos')}; the other ${rest.toLocaleString('en-US')} ${verb} already decided.`
-    : `It worked on ${countOf(checked, 'photo', 'photos')}; the other ${rest.toLocaleString('en-US')} ${verb} already done.`
+  const does = decides ? (finished ? 'checked' : 'checks') : finished ? 'worked on' : 'works on'
+  const already = decides ? 'already decided' : 'already done'
+  return `It ${does} ${countOf(checked, 'photo', 'photos')}; the other ${rest.toLocaleString('en-US')} ${verb} ${already}.`
 }
+/** Of the photos still to do, the ones the run kept and has not finished with: "3 of them kept and not described yet". */
+export const RUN_KEPT_NOT_YET = (kept: number, toDo: number, made: string) =>
+  `${kept === toDo ? 'all of them' : `${kept.toLocaleString('en-US')} of them`} kept and not ${made} yet`
 /** A follow-up of a run, such as a write to Lightroom from its page. */
 export const RUN_FOLLOW_UP = (what: string, status: string) => `Then: ${what} · ${status}`
 export const RUN_STILL_TO_DO = (n: number) => `${n.toLocaleString('en-US')} still to do`
 export const RUN_FILLING_IN = 'Filling in'
-export const RUN_PREPARED_OF = (prepared: number, total: number) =>
-  `Your photos: ${prepared.toLocaleString('en-US')} of ${total.toLocaleString('en-US')} prepared.`
-export const RUN_CHECKED_OF = (checked: number, total: number) =>
-  `Checked ${checked.toLocaleString('en-US')} of ${total.toLocaleString('en-US')}.`
-export const RUN_ARCHIVE_PREPARED_OF = (prepared: number, total: number) =>
-  `The whole archive: ${prepared.toLocaleString('en-US')} of ${total.toLocaleString('en-US')} prepared. It goes on being prepared after this run; Home offers the rest when it is ready.`
+/** While Fixer still reads the files, `total` is the photos found so far. */
+export const RUN_PREPARED_OF = (prepared: number, total: number, reading: boolean) =>
+  reading
+    ? `Your photos: ${prepared.toLocaleString('en-US')} prepared of ${total.toLocaleString('en-US')} found so far.`
+    : `Your photos: ${prepared.toLocaleString('en-US')} of ${total.toLocaleString('en-US')} prepared.`
+/** `total` is null while the run's photos are still being found. */
+export const RUN_CHECKED_OF = (checked: number, total: number | null) =>
+  total === null
+    ? `Checked ${checked.toLocaleString('en-US')} so far.`
+    : `Checked ${checked.toLocaleString('en-US')} of ${total.toLocaleString('en-US')}.`
+export const RUN_ARCHIVE_PREPARED_OF = (prepared: number, total: number, reading: boolean) =>
+  reading
+    ? `The whole archive: ${prepared.toLocaleString('en-US')} prepared of ${total.toLocaleString('en-US')} found so far; Fixer is still reading your files. It goes on being prepared after this run; Home offers the rest when it is ready.`
+    : `The whole archive: ${prepared.toLocaleString('en-US')} of ${total.toLocaleString('en-US')} prepared. It goes on being prepared after this run; Home offers the rest when it is ready.`
 export const RUN_DONE_OF = (done: number, total: number) =>
   `${done.toLocaleString('en-US')} of ${total.toLocaleString('en-US')} done; these are below.`
 export const RUN_RUNNING_NOW = 'running now.'

@@ -42,6 +42,8 @@ export const KEYWORDS_BACKFILL_META_KEY = 'keywords_backfilled_v1';
 /** Set when the first `catalog_cache_build` finishes; the Insights setup screen reads it. */
 export const FIRST_CATALOG_IMPORT_META_KEY = 'first_catalog_import_completed';
 export const CATALOG_CACHE_BUILT_META_KEY = 'catalog_cache_built_at';
+/** Set when a catalog sync first reads the whole catalog or folder to its end. */
+export const CATALOG_READ_META_KEY = 'catalog_read_completed';
 
 /**
  * Descriptions and scores made from a vision-cache image that has since been
@@ -518,6 +520,17 @@ export function firstCatalogImportCompleted(db: Db): boolean {
 export function markFirstCatalogImportCompleted(db: Db): void {
   if (firstCatalogImportCompleted(db)) return;
   setLibraryMeta(db, FIRST_CATALOG_IMPORT_META_KEY, nowIsoUtc());
+}
+
+/** Whether every photo of the catalog has been found at least once; until then its count still grows. */
+export function catalogReadCompleted(db: Db): boolean {
+  return getLibraryMeta(db, CATALOG_READ_META_KEY) !== null;
+}
+
+/** Record that a sync read the catalog to its end; idempotent. Does NOT commit — call inside `libraryWrite`. */
+export function markCatalogReadCompleted(db: Db): void {
+  if (catalogReadCompleted(db)) return;
+  setLibraryMeta(db, CATALOG_READ_META_KEY, nowIsoUtc());
 }
 
 /** Whether the stack and similarity stages have run over the whole catalog at least once. */

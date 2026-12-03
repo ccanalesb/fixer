@@ -23,7 +23,7 @@ import {
 import { stagesOn } from '../cull/stage-models.js';
 import { RESUMED_AFTER_RESTART_META_KEY } from '../jobs/processor.js';
 import { runScopeCatalogKeys, SOURCE_UNAVAILABLE_META_KEY } from '../jobs/handlers/catalog-cache.js';
-import { firstCatalogImportCompleted } from '../db/library/bootstrap.js';
+import { catalogReadCompleted, firstCatalogImportCompleted } from '../db/library/bootstrap.js';
 import { embeddedImageKeys, listCatalogKeysForClipEmbedForce } from '../db/library/embeddings.js';
 import { readAiPause, readAiProblem, readAiWait, type AiPause, type AiWait } from '../jobs/interruption.js';
 import {
@@ -33,6 +33,8 @@ import {
   RUN_PHOTO_COUNT_META_KEY,
 } from '../jobs/handlers/run-scope.js';
 import { selectKeysWithDescribeWork, selectKeysWithScoreWork } from '../jobs/handlers/work-keys.js';
+import { resolveScoreSlugs } from '../jobs/handlers/score.js';
+import { checkpointUnits } from '../jobs/checkpoint.js';
 
 export type RunStatus = 'queued' | 'running' | 'paused' | 'waiting' | 'stopped' | 'failed' | 'finished';
 
@@ -93,8 +95,39 @@ function checkedKeysOf(db: Db, job: Pick<JobRow, 'id' | 'metadata'>, all: readon
   return new Set(recorded ? listRunCheckedKeys(db, job.id) : all);
 }
 
+/** The metadata flag that makes a run of this type redo its describe or score pass, keyed by type. */
+const REDO_DESCRIBE: Record<string, string> = { batch_describe: 'force', batch_analyze: 'force_describe' };
+const REDO_SCORE: Record<string, string> = { batch_score: 'force', batch_analyze: 'force_score' };
+
+/**
+ * Photos a run asked to describe or score again and has not yet: their units are not in its
+ * checkpoint, which is what Resume skips. A finished run redid them all.
+ */
+function notRedoneYet(
+  db: Db,
+  job: Pick<JobRow, 'type' | 'status' | 'metadata'>,
+  keys: readonly string[],
+): Set<string> {
+  const out = new Set<string>();
+  const meta = job.metadata ?? {};
+  if (job.status === 'completed' || keys.length === 0) return out;
+  const nested = job.type === 'batch_analyze';
+  const describeFlag = REDO_DESCRIBE[job.type];
+  if (describeFlag && meta[describeFlag]) {
+    const done = checkpointUnits(meta, job.type, 'processed_pairs', nested ? 'describe' : undefined);
+    for (const k of keys) if (!done.has(`${k}|catalog`)) out.add(k);
+  }
+  const scoreFlag = REDO_SCORE[job.type];
+  if (scoreFlag && meta[scoreFlag]) {
+    const done = checkpointUnits(meta, job.type, 'processed_triplets', nested ? 'score' : undefined);
+    const slugs = resolveScoreSlugs(db, meta);
+    for (const k of keys) if (slugs.some((s) => !done.has(`${k}|catalog|${s}`))) out.add(k);
+  }
+  return out;
+}
+
 /** The run's photos, grouped the way its results page filters them. */
-export function runPhotoGroups(db: Db, job: Pick<JobRow, 'id' | 'type' | 'metadata'>): RunPhotoGroups {
+export function runPhotoGroups(db: Db, job: Pick<JobRow, 'id' | 'type' | 'status' | 'metadata'>): RunPhotoGroups {
   const all = listRunPhotoKeys(db, job.id);
   const byDecision = runPhotosByDecision(db, job.id);
   // A photo the run did not check stays as it was: undecided, it is not this run's to do.
@@ -102,7 +135,6 @@ export function runPhotoGroups(db: Db, job: Pick<JobRow, 'id' | 'type' | 'metada
   const toDo = new Set(runDecides(db, job) ? byDecision.undecided.filter((k) => checked.has(k)) : []);
   const setAside = new Set(byDecision.setAside);
   const selection = all.filter((k) => !setAside.has(k)).map((k) => [k, 'catalog'] as const);
-  // Missing work only: a forced run's redo of finished photos is not "still to do".
   const meta = { ...job.metadata, force: false };
   if (selection.length > 0 && DESCRIBES.has(job.type)) {
     for (const k of selectKeysWithDescribeWork(db, meta, selection)) toDo.add(k);
@@ -110,6 +142,7 @@ export function runPhotoGroups(db: Db, job: Pick<JobRow, 'id' | 'type' | 'metada
   if (selection.length > 0 && SCORES.has(job.type)) {
     for (const k of selectKeysWithScoreWork(db, meta, selection)) toDo.add(k);
   }
+  for (const k of notRedoneYet(db, job, selection.map(([k]) => k))) toDo.add(k);
   return {
     all,
     kept: byDecision.kept,
@@ -121,7 +154,7 @@ export function runPhotoGroups(db: Db, job: Pick<JobRow, 'id' | 'type' | 'metada
 /** The keys behind one number of a run's summary; every photo of the run when `decision` is null. */
 export function runPhotoKeysFor(
   db: Db,
-  job: Pick<JobRow, 'id' | 'type' | 'metadata'>,
+  job: Pick<JobRow, 'id' | 'type' | 'status' | 'metadata'>,
   decision: RunDecisionFilter | null,
 ): string[] {
   if (decision === null) return listRunPhotoKeys(db, job.id);
@@ -137,8 +170,10 @@ export interface RunSummary {
   checked: number | null;
   kept: number;
   set_aside: number;
-  /** `null` when not worked out (a finished run in a list). */
+  /** `null` when not worked out (a finished describe or score run in a list). */
   to_do: number | null;
+  /** Of `to_do`, the photos it kept that still miss what it makes; `null` with `to_do`. */
+  kept_to_do: number | null;
 }
 
 export interface RunFollowUp {
@@ -187,6 +222,8 @@ export interface RunPreparation {
   photos: number;
   archive_prepared: number;
   archive_photos: number;
+  /** Fixer is still reading the archive's files: `photos` and `archive_photos` are the ones found so far. */
+  reading: boolean;
 }
 
 /** How many of the run's photos, and of the archive, have their previews and image features; null once the archive is prepared. */
@@ -200,6 +237,7 @@ export function runPreparation(db: Db, job: Pick<JobRow, 'metadata'>): RunPrepar
     photos: keys.length,
     archive_prepared: archive.filter((k) => embedded.has(k)).length,
     archive_photos: archive.length,
+    reading: !catalogReadCompleted(db),
   };
 }
 
@@ -257,12 +295,28 @@ export function runCullingProfiles(db: Db, job: Pick<JobRow, 'id' | 'type' | 'me
 
 const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v : null);
 
-export function runSummary(db: Db, job: Pick<JobRow, 'id' | 'type' | 'metadata'>, withToDo: boolean): RunSummary {
+/**
+ * The run's counts. "Still to do" is worked out when asked, and always for a run that neither
+ * describes nor scores, where it costs no more than the decisions.
+ */
+export function runSummary(
+  db: Db,
+  job: Pick<JobRow, 'id' | 'type' | 'status' | 'metadata'>,
+  withToDo: boolean,
+): RunSummary {
   const recorded = job.metadata?.[RUN_CHECKED_COUNT_META_KEY];
   const checked = typeof recorded === 'number' ? countRunCheckedPhotos(db, job.id) : null;
-  if (withToDo) {
+  if (withToDo || !(DESCRIBES.has(job.type) || SCORES.has(job.type))) {
     const g = runPhotoGroups(db, job);
-    return { photos: g.all.length, checked, kept: g.kept.length, set_aside: g.setAside.length, to_do: g.toDo.length };
+    const toDo = new Set(g.toDo);
+    return {
+      photos: g.all.length,
+      checked,
+      kept: g.kept.length,
+      set_aside: g.setAside.length,
+      to_do: toDo.size,
+      kept_to_do: g.kept.filter((k) => toDo.has(k)).length,
+    };
   }
   const byDecision = runPhotosByDecision(db, job.id);
   return {
@@ -271,6 +325,7 @@ export function runSummary(db: Db, job: Pick<JobRow, 'id' | 'type' | 'metadata'>
     kept: byDecision.kept.length,
     set_aside: byDecision.setAside.length,
     to_do: null,
+    kept_to_do: null,
   };
 }
 
