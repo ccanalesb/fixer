@@ -1,0 +1,52 @@
+/**
+ * The request being edited (the draft) and the last request that started, kept in the library so
+ * they survive leaving Review and start and quitting Fixer.
+ */
+import type { Db } from '../db/connection.js';
+import { deleteLibraryMeta, getLibraryMeta, setLibraryMeta } from '../db/library/bootstrap.js';
+import { libraryWrite } from '../db/library/write.js';
+import { DEFAULT_WORK_REQUEST, normalizeWorkRequest, type WorkRequest } from './request.js';
+
+const DRAFT_KEY = 'review_and_start.draft';
+const LAST_KEY = 'review_and_start.last';
+
+export type RequestSource = 'draft' | 'last' | 'default';
+
+function read(db: Db, key: string): WorkRequest | null {
+  const raw = getLibraryMeta(db, key);
+  if (raw === null) return null;
+  try {
+    return normalizeWorkRequest(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
+
+/** The draft if there is one; else the last request's choices; else Fixer's defaults. */
+export function currentWorkRequest(db: Db): { request: WorkRequest; source: RequestSource } {
+  const draft = read(db, DRAFT_KEY);
+  if (draft) return { request: draft, source: 'draft' };
+  const last = read(db, LAST_KEY);
+  if (last) {
+    // A selection belongs to the moment it was made; the rest of the choices carry over.
+    const scope = last.scope.kind === 'selection' ? DEFAULT_WORK_REQUEST.scope : last.scope;
+    return { request: { ...last, scope }, source: 'last' };
+  }
+  return { request: DEFAULT_WORK_REQUEST, source: 'default' };
+}
+
+export function saveDraft(db: Db, request: WorkRequest): void {
+  libraryWrite(db, () => setLibraryMeta(db, DRAFT_KEY, JSON.stringify(request)));
+}
+
+export function discardDraft(db: Db): void {
+  libraryWrite(db, () => deleteLibraryMeta(db, DRAFT_KEY));
+}
+
+/** A request that started: its choices prefill the next one, and the draft is done. */
+export function recordStarted(db: Db, request: WorkRequest): void {
+  libraryWrite(db, () => {
+    setLibraryMeta(db, LAST_KEY, JSON.stringify(request));
+    deleteLibraryMeta(db, DRAFT_KEY);
+  });
+}

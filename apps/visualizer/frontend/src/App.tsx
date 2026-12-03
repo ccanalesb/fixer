@@ -4,9 +4,11 @@ import { ErrorBoundary } from './components/ui/ErrorBoundary'
 import { IdentityPage } from './pages/IdentityPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { PhotosPage } from './pages/PhotosPage'
+import { ReviewAndStartPage } from './pages/ReviewAndStartPage'
 import { ImagesRedirect, ProcessingRoute } from './routes/legacyRedirects'
 import { StackSuggestionsPage } from './pages/StackSuggestionsPage'
 import { ThemeProvider } from './contexts/ThemeContext'
+import { REVIEW_AND_START_ROUTE } from './constants/strings'
 
 function App() {
   return (
@@ -21,13 +23,11 @@ function App() {
             <Route path="analytics" element={<Navigate to="/photos" replace />} />
             <Route path="identity" element={<ErrorBoundary><IdentityPage /></ErrorBoundary>} />
             <Route path="processing" element={<ErrorBoundary><ProcessingRoute /></ErrorBoundary>} />
+            <Route path="review-and-start" element={<ErrorBoundary><ReviewAndStartPage /></ErrorBoundary>} />
             <Route path="stacks/confirm" element={<ErrorBoundary><StackSuggestionsPage /></ErrorBoundary>} />
             <Route path="instagram" element={<Navigate to="/photos" replace />} />
             <Route path="matching" element={<Navigate to="/processing" replace />} />
-            <Route
-              path="descriptions"
-              element={<Navigate to={{ pathname: '/processing', search: '?tab=analyze' }} replace />}
-            />
+            <Route path="descriptions" element={<Navigate to={REVIEW_AND_START_ROUTE} replace />} />
             <Route path="jobs" element={<Navigate to={{ pathname: '/processing', search: '?tab=jobs' }} replace />} />
             <Route
               path="providers"

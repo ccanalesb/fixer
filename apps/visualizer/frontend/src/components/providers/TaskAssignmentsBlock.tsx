@@ -1,10 +1,8 @@
 import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import {
   AppModelsAPI,
   CullingModelsAPI,
-  CULLING_JOB_TYPE,
-  JobsAPI,
   ProvidersAPI,
   ScoreForecastQuestionsAPI,
   type AppModel,
@@ -16,6 +14,7 @@ import { keys, useQuery } from '../../data'
 import { useJobSocket } from '../../hooks/useJobSocket'
 import type { Job } from '../../types/job'
 import {
+  REVIEW_AND_START_ROUTE,
   TASK_ASSIGNMENTS_HEADING,
   TASK_ASSIGNMENTS_LEAD,
   THIS_APP_SECTION_ID,
@@ -23,7 +22,6 @@ import {
 import { applyPipelineStageChange } from '../cull/pipelineStageSwitch'
 import { PipelineSavedNote } from '../cull/PipelineSavedNote'
 import { useOptimisticPipeline } from '../cull/useOptimisticPipeline'
-import { useCullingGate } from '../cull/useCullingGate'
 import { CullingStageTaskRow } from './CullingStageTaskRow'
 import { DescriptionTaskRow } from './DescriptionTaskRow'
 
@@ -75,8 +73,6 @@ function TaskAssignmentsBlockInner({
   })
   const [busy, setBusy] = useState<Stage | null>(null)
   const [suggest, setSuggest] = useState<Stage | null>(null)
-  const [queued, setQueued] = useState<Stage | null>(null)
-  const [queueing, setQueueing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState<{ stage: Stage; jobId: string | null } | null>(null)
   const [turningOn, setTurningOn] = useState<Stage | null>(null)
@@ -127,8 +123,7 @@ function TaskAssignmentsBlockInner({
         const now = models.find((m) => m.name === s.model)
         if (was?.status === 'converting' && now?.status === 'ready') {
           setSuggest(stage)
-          setQueued(null)
-        }
+              }
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -148,8 +143,6 @@ function TaskAssignmentsBlockInner({
       document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     }
   }, [hash, stageModels])
-
-  const { run: runCullingGate, dialog: cullingDialog } = useCullingGate()
 
   const onJobUpdated = useCallback(
     (job: Job) => {
@@ -176,7 +169,6 @@ function TaskAssignmentsBlockInner({
 
   const onEndpoint = async (stage: Stage, endpoint: string) => {
     setSuggest(null)
-    setQueued(null)
     if (!stageModels || stageModels[stage].endpoint === endpoint) return
     await saveStage(stage, { endpoint })
   }
@@ -186,22 +178,14 @@ function TaskAssignmentsBlockInner({
     const previous = stageModels[stage].model
     const next = await saveStage(stage, { model })
     if (!next) return
-    setQueued(null)
     setSuggest(model && model !== previous ? stage : null)
   }
 
-  const processPhotos = async (stage: Stage) => {
-    if (queueing) return
-    setQueueing(true)
-    setError(null)
-    const result = await runCullingGate('cull', () => JobsAPI.create(CULLING_JOB_TYPE, {}))
-    if (result.status === 'started') {
-      setQueued(stage)
-      setSuggest(null)
-    } else if (result.status === 'failed') {
-      setError(result.error instanceof Error ? result.error.message : String(result.error))
-    }
-    setQueueing(false)
+  const navigate = useNavigate()
+  // Photos are checked again through Review and start, which shows what the new model redoes.
+  const checkAgain = () => {
+    setSuggest(null)
+    navigate(REVIEW_AND_START_ROUTE)
   }
 
   const scrollToThisApp = () =>
@@ -299,8 +283,6 @@ function TaskAssignmentsBlockInner({
           providerModels={providerModels[stage]}
           busy={busy === stage}
           suggest={suggest}
-          queued={queued}
-          queueing={queueing}
           questionCount={stage === 'score_forecast' ? questionCount : undefined}
           onEndpoint={(endpoint) => void onEndpoint(stage, endpoint)}
           onModel={(model) => void onModel(stage, model)}
@@ -309,11 +291,10 @@ function TaskAssignmentsBlockInner({
           onTurnOn={() => void turnOnStage(stage)}
           turnOnBusy={turningOn === stage}
           savedNote={savedNote(stage)}
-          onProcessPhotos={() => void processPhotos(stage)}
+          onCheckAgain={checkAgain}
           onDismissSuggest={() => setSuggest(null)}
         />
       ))}
-      {cullingDialog}
     </div>
   )
 }

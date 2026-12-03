@@ -34,6 +34,8 @@ import {
   OWN_JOB,
   readIntOrNull,
   resolveDateWindow,
+  readImageKeysFromMetadata,
+  resolveFolderScope,
   resolveLibraryDbOrFail,
   selectCatalogKeys,
   withLibraryDb,
@@ -208,13 +210,19 @@ export async function handleBatchScore(
       // undescribed ones. A score is per rubric version, so whether an image is
       // already done depends on perspectives this query knows nothing about; the
       // pre-filter in `runScorePass` decides it once the triples exist.
-      const selection = selectCatalogKeys(db, {
+      let selection = selectCatalogKeys(db, {
         months,
         year,
         minRating,
+        folder: resolveFolderScope(metadata),
         undescribedOnly: false,
         excludeVoidSubstance: true,
       });
+      const scopedKeys = readImageKeysFromMetadata(metadata['image_keys']);
+      if (scopedKeys) {
+        const scope = new Set(scopedKeys);
+        selection = selection.filter(([k]) => scope.has(k));
+      }
 
       const tJob = performance.now();
       const workKeys = selectKeysWithScoreWork(db, metadata, selection);

@@ -11,7 +11,7 @@ function LocationProbe() {
   return <div data-testid="location">{`${location.pathname}${location.search}`}</div>
 }
 
-function renderPageTab(initialPath: string, storedTab: 'analyze') {
+function renderPageTab(initialPath: string, storedTab: 'perspectives') {
   usePageUiStore.setState({ processingTab: storedTab })
 
   const wrapper = ({ children }: { children: ReactNode }) => (
@@ -34,8 +34,8 @@ function renderPageTab(initialPath: string, storedTab: 'analyze') {
     () =>
       usePageTab({
         pagePath: '/processing',
-        tabIds: ['analyze', 'jobs'] as const,
-        defaultTab: 'analyze',
+        tabIds: ['perspectives', 'jobs'] as const,
+        defaultTab: 'perspectives',
         storedTab: usePageUiStore((s) => s.processingTab),
         setStoredTab: usePageUiStore((s) => s.setProcessingTab),
       }),
@@ -47,7 +47,7 @@ describe('usePageTab', () => {
   beforeEach(() => {
     usePageUiStore.setState({
       photosPage: 1,
-      processingTab: 'analyze',
+      processingTab: 'perspectives',
       filterStates: {},
     })
   })
@@ -57,23 +57,23 @@ describe('usePageTab', () => {
     deleteMatching(() => true)
     usePageUiStore.setState({
       photosPage: 1,
-      processingTab: 'analyze',
+      processingTab: 'perspectives',
       filterStates: {},
     })
   })
 
   it('uses the default tab', async () => {
-    const { result } = renderPageTab('/processing', 'analyze')
+    const { result } = renderPageTab('/processing', 'perspectives')
     await waitFor(() => {
-      expect(result.current.activeTab).toBe('analyze')
+      expect(result.current.activeTab).toBe('perspectives')
     })
   })
 
   it('redirects away from deleted tab query params', async () => {
-    const { result } = renderPageTab('/processing?tab=cull', 'analyze')
+    const { result } = renderPageTab('/processing?tab=cull', 'perspectives')
     await waitFor(() => {
-      expect(result.current.activeTab).toBe('analyze')
+      expect(result.current.activeTab).toBe('perspectives')
     })
-    expect(usePageUiStore.getState().processingTab).toBe('analyze')
+    expect(usePageUiStore.getState().processingTab).toBe('perspectives')
   })
 })

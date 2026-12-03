@@ -5635,6 +5635,275 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/review-and-start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The draft, else the last choices, else the defaults */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkRequestResponse"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/review-and-start/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["WorkRequest"];
+                };
+            };
+            responses: {
+                /** @description Draft kept */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkRequestResponse"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Draft discarded; the request the next visit opens with */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkRequestResponse"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/review-and-start/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["WorkRequest"];
+                };
+            };
+            responses: {
+                /** @description What the request would do, without running it */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkPlan"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/review-and-start/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["StartWorkRequest"];
+                };
+            };
+            responses: {
+                /** @description Started */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StartWorkResponse"];
+                    };
+                };
+                /** @description A chosen capability cannot run */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkNotReadyError"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/review-and-start/folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Folders that hold photos, with how many */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PhotoFoldersResponse"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/identity/best-photos": {
         parameters: {
             query?: never;
@@ -7252,6 +7521,114 @@ export interface components {
             source: "config" | "user";
             vision?: boolean | null;
             image_refused_reason?: string | null;
+        };
+        WorkRequestResponse: {
+            request: components["schemas"]["WorkRequest"];
+            /** @enum {string} */
+            source: "draft" | "last" | "default";
+        };
+        WorkRequest: {
+            scope: components["schemas"]["WorkScope"];
+            min_rating: number | null;
+            describe: boolean;
+            score: boolean;
+            perspective_slugs: string[] | null;
+            model: {
+                provider_id: string;
+                model: string | null;
+            } | null;
+            redo: {
+                cull: boolean;
+                describe: boolean;
+                score: boolean;
+            };
+            max_workers: number;
+            backfill_visual_tags: boolean;
+        };
+        WorkScope: {
+            /** @enum {string} */
+            kind: "all" | "folder" | "dates" | "selection";
+            folder: string | null;
+            date_filter: string | null;
+            image_keys: string[] | null;
+            label: string | null;
+        };
+        WorkPlan: {
+            photos: number;
+            cull: {
+                reused: number;
+                new: number;
+                on: boolean;
+                profiles: {
+                    slug: string;
+                    name: string;
+                    version: number;
+                }[];
+                forecast: boolean;
+                model: string | null;
+                readiness: components["schemas"]["PlanReadiness"];
+            };
+            describe: {
+                reused: number;
+                new: number;
+                chosen: boolean;
+                model: components["schemas"]["PlanModel"];
+                readiness: components["schemas"]["PlanReadiness"];
+            };
+            score: {
+                reused: number;
+                new: number;
+                chosen: boolean;
+                model: components["schemas"]["PlanModel"];
+                perspectives: {
+                    slug: string;
+                    name: string;
+                }[];
+                readiness: components["schemas"]["PlanReadiness"];
+            };
+            ready: boolean;
+            estimate: {
+                seconds: number;
+                /** @enum {string} */
+                basis: "measured" | "typical";
+            };
+        };
+        PlanReadiness: {
+            ready: boolean;
+            message: string | null;
+            /** @enum {string|null} */
+            repair: "turn_provider_on" | "ai_helpers" | "criteria" | null;
+            provider_id: string | null;
+        };
+        PlanModel: {
+            provider_id: string | null;
+            provider_name: string | null;
+            model: string | null;
+            for_this_run: boolean;
+        };
+        StartWorkResponse: {
+            job: components["schemas"]["Job"];
+        };
+        WorkNotReadyError: {
+            error: string;
+            /** @enum {string} */
+            code: "not_ready";
+            plan: components["schemas"]["WorkPlan"];
+        };
+        StartWorkRequest: {
+            request: components["schemas"]["WorkRequest"];
+            /**
+             * @default all
+             * @enum {string}
+             */
+            stage: "all" | "cull" | "describe" | "score";
+        };
+        PhotoFoldersResponse: {
+            folders: {
+                path: string;
+                label: string;
+                photos: number;
+            }[];
         };
         IdentityBestPhotosResponse: {
             items: components["schemas"]["IdentityBestPhotoItem"][];

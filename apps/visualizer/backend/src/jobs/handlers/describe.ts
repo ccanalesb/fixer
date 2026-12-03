@@ -42,6 +42,7 @@ import {
   resolveDateWindow,
   resolveLibraryDbOrFail,
   readImageKeysFromMetadata,
+  resolveFolderScope,
   selectCatalogKeys,
   selectCatalogKeysMissingVisualTags,
   selectionFromImageKeys,
@@ -303,11 +304,14 @@ export function selectDescribeCandidates(
   // way `force` does: rows written by an *older* model are described already, so
   // an undescribed-only selection would never surface them.
   const redoUnlessModel = String(metadata['redo_unless_model'] ?? '').trim() || null;
-  const selectAll = force || redoUnlessModel !== null;
+  // `whole_scope` asks for every photo in scope: the passes drop the work already done, so a
+  // described photo still gets its missing scores.
+  const selectAll = force || redoUnlessModel !== null || Boolean(metadata['whole_scope']);
   const backfillVisualTags = Boolean(metadata['backfill_visual_tags']);
 
   const { months, year } = resolveDateWindow(metadata);
   const minRating = readIntOrNull(metadata['min_rating']);
+  const folder = resolveFolderScope(metadata);
 
   if (
     backfillVisualTags &&
@@ -318,8 +322,8 @@ export function selectDescribeCandidates(
 
   // Backfill uses missing visual tags; otherwise undescribed-only unless force/redo.
   const selection = backfillVisualTags
-    ? selectCatalogKeysMissingVisualTags(db, { months, year, minRating })
-    : selectCatalogKeys(db, { months, year, minRating, undescribedOnly: !selectAll });
+    ? selectCatalogKeysMissingVisualTags(db, { months, year, minRating, folder })
+    : selectCatalogKeys(db, { months, year, minRating, folder, undescribedOnly: !selectAll });
 
   if (backfillVisualTags && selection.length === 0) {
     runner.log(

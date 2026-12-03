@@ -13,7 +13,6 @@ export const NAV_IDENTITY = 'Identity'
 
 // Tab labels
 export const TAB_CATALOG = 'Catalog'
-export const TAB_ANALYZE = 'Analyze'
 export const TAB_PERSPECTIVES = 'Perspectives'
 export const TAB_CATALOG_CACHE = 'Catalog Cache'
 export const TAB_JOB_QUEUE = 'Job Queue'
@@ -294,7 +293,7 @@ export const INSIGHTS_LINK_CATALOG = '/photos'
 export const INSIGHTS_LINK_SCORING_9_PLUS = '/photos?min_score_on_active=9'
 export const INSIGHTS_LINK_BURST_STACKS = '/photos?burst_stack=true'
 export const INSIGHTS_LINK_FRAME_SUBSTANCE_FLAGGED = '/photos?flagged=true'
-export const INSIGHTS_LINK_SCORE_JOB = '/processing?tab=analyze'
+export const INSIGHTS_LINK_SCORE_JOB = '/review-and-start'
 
 // Actions
 export const ACTION_CANCEL = 'Cancel'
@@ -818,33 +817,7 @@ export const DESC_ERROR_UNAVAILABLE = 'Provider unavailable — try a different 
 export const DESC_ERROR_GENERIC = 'Description generation failed.'
 
 // Analyze (Processing → Analyze tab, Phase 3 / JOB-06)
-export const ANALYZE_CARD_TITLE = 'Analyze Images'
-export const ANALYZE_CARD_SUBTITLE =
-  'Run AI description + scoring in a single job. Advanced options let you run stages separately.'
-export const ANALYZE_PRIMARY_BUTTON = 'Analyze'
 export const ANALYZE_PRIMARY_BUTTON_STARTING = 'Starting…'
-export const ANALYZE_ADVANCED_RUN_SEPARATELY_TITLE = 'Run stages separately'
-export const ANALYZE_ADVANCED_CULL_ONLY = 'Run culling only'
-export const ANALYZE_ADVANCED_DESCRIBE_ONLY = 'Generate Descriptions only'
-export const ANALYZE_ADVANCED_SCORE_ONLY = 'Run scoring only'
-export const ANALYZE_FORCE_CULL_LABEL = 'Force re-run culling'
-export const ANALYZE_FORCE_CULL_HINT =
-  `Asks each culling stage's model again on every photo in the date range, even ones it already answered. Your own decisions ("Yes, keep it", sent by hand) are kept.`
-export const ANALYZE_FORCE_DESCRIBE_LABEL = 'Force regenerate descriptions'
-export const ANALYZE_FORCE_SCORE_LABEL = 'Force regenerate scores'
-export const ANALYZE_BACKFILL_VISUAL_TAGS_LABEL =
-  'Backfill visual tags (re-describe images with missing color/mood data)'
-export const ANALYZE_BACKFILL_FORCE_EXCLUSIVE_HINT =
-  'Backfill and force regenerate cannot be combined — only one mode is active at a time.'
-export const ANALYZE_JOB_STARTED =
-  'Analyze job started! Check Job Queue tab to monitor progress.'
-export const ANALYZE_CULL_JOB_STARTED =
-  'Culling job started on every photo with no current verdict. Check Job Queue for progress.'
-export const ANALYZE_DESCRIBE_JOB_STARTED =
-  'Description generation job started! Check Job Queue tab to monitor progress.'
-export const ANALYZE_SCORE_JOB_STARTED =
-  'Batch scoring job started (1–10 scores + short rationale per perspective). Check Job Queue for progress.'
-export const ANALYZE_JOB_FAILED_PREFIX = 'Failed to start job:'
 
 // Decisions: Keep and Set aside, in Photos and the photo's Decision tab
 export const PHOTOS_TITLE = 'Photos'
@@ -1255,12 +1228,11 @@ export const STAGE_CONVERTING = (model: string) => `${model} on this app — `
 export const STAGE_STILL_CONVERTING = 'still converting'
 export const MODEL_CHANGE_TITLE = (stage: string, model: string) => `${stage} now uses ${model}.`
 export const MODEL_CHANGE_ANSWERED = (photos: number, previous: string, model: string) =>
-  `${photos.toLocaleString('en-US')} ${photos === 1 ? 'photo was' : 'photos were'} answered by ${previous}. Process them with ${model} in a background job? Until then their verdicts stay as they are; earlier answers are kept.`
+  `${photos.toLocaleString('en-US')} ${photos === 1 ? 'photo was' : 'photos were'} answered by ${previous}. Check them again with ${model}? Review and start shows what is redone before anything runs; until then their verdicts stay as they are.`
 export const MODEL_CHANGE_UNANSWERED = (stage: string, total: number) =>
-  `No photo has been answered by ${stage} yet. Process the ${total.toLocaleString('en-US')} photos in a background job?`
-export const MODEL_CHANGE_PROCESS = 'Process photos'
+  `No photo has been answered by ${stage} yet. Check the ${total.toLocaleString('en-US')} photos? Review and start shows what runs before anything starts.`
+export const MODEL_CHANGE_PROCESS = 'Check again with the new model…'
 export const MODEL_CHANGE_LATER = 'Later'
-export const MODEL_CHANGE_QUEUED = 'Job queued ·'
 
 // A culling stage that is on but cannot run: Culling tab notes and the dialog before a job starts
 export const CULLING_CHECKING = 'Checking culling models…'
@@ -1372,3 +1344,111 @@ export const SETTINGS_DELETE_ALL_CONFIRM_BODY_FOLDER =
   'This removes Fixer’s data folder, log files and web browser data from this computer, then quits the app. Your photo files and the ratings Fixer wrote into them are not changed.'
 export const SETTINGS_DELETE_ALL_CONFIRM_BUTTON = 'Delete and quit'
 export const SETTINGS_DELETE_ALL_WORKING = 'Deleting…'
+
+// Review and start: the one way to start work on many photos
+export const REVIEW_AND_START_ROUTE = '/review-and-start'
+/** `?return=` on a place Review and start sends the photographer to fix something. */
+export const REVIEW_AND_START_RETURN_PARAM = 'return'
+export const REVIEW_AND_START_RETURN_VALUE = 'review-and-start'
+const withReturn = (route: string) => {
+  const [path, hash] = route.split('#')
+  const sep = path!.includes('?') ? '&' : '?'
+  return `${path}${sep}${REVIEW_AND_START_RETURN_PARAM}=${REVIEW_AND_START_RETURN_VALUE}${hash ? `#${hash}` : ''}`
+}
+export const REVIEW_AND_START_AI_HELPERS_ROUTE = withReturn('/processing?tab=providers')
+export const REVIEW_AND_START_CULLING_CRITERIA_ROUTE = withReturn('/processing?tab=settings')
+export const REVIEW_AND_START_PERSPECTIVES_ROUTE = withReturn('/processing?tab=perspectives')
+/**
+ * Where a started run is followed. The job queue shows it today, and the run's results page takes this
+ * over; `run` names the job for it.
+ */
+export const runResultsRoute = (jobId: string) => `/processing?tab=jobs&run=${encodeURIComponent(jobId)}`
+
+export const REVIEW_AND_START_TITLE = 'Review and start'
+export const REVIEW_AND_START_OPEN = 'Review and start…'
+export const REVIEW_AND_START_LEAD =
+  'What Fixer will do, on which photos, with which models and criteria, and how long it takes. Your choices are kept if you leave.'
+export const REVIEW_AND_START_LEAD_LAST = 'Your choices from last time. Change anything before you start.'
+export const REVIEW_AND_START_LEAD_DRAFT = 'As you left it. Change anything before you start.'
+export const REVIEW_AND_START_DISCARD = 'Discard changes'
+export const REVIEW_AND_START_LOADING = 'Loading your request…'
+
+export const RS_PHOTOS = 'Photos'
+export const RS_SCOPE_ALL = 'The whole archive'
+export const RS_SCOPE_FOLDER = 'A folder'
+export const RS_SCOPE_DATES = 'A date range'
+export const RS_SCOPE_SELECTION = (n: number, label: string | null) =>
+  `${label ?? 'The photos you chose'} (${n.toLocaleString('en-US')})`
+export const RS_FOLDER_LABEL = 'Folder'
+export const RS_FOLDER_CHOOSE = 'Choose a folder'
+export const RS_DATES_LABEL = 'Dates'
+export const RS_PHOTO_COUNT = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'photo' : 'photos'}`
+export const RS_PHOTO_COUNT_PENDING = 'Counting…'
+
+export const RS_FIXER_WILL = 'Fixer will'
+export const RS_CAP_CULL = 'Set aside frames'
+export const RS_CAP_DESCRIBE = 'Describe'
+export const RS_CAP_SCORE = 'Score through perspectives'
+export const RS_CULL_FROM_CRITERIA = 'Runs first on every photo, as set in Criteria.'
+export const RS_CULL_OFF = 'Off in Criteria: nothing is set aside.'
+export const RS_CULL_CRITERIA = (profiles: { name: string; version: number }[], forecast: boolean) =>
+  [...profiles.map((p) => `${p.name} v${p.version}`), forecast ? 'Forecast' : null].filter(Boolean).join(' · ') ||
+  'No culling profile'
+export const RS_CULL_COUNTS = (reused: number, fresh: number) =>
+  `${reused.toLocaleString('en-US')} already decided under these criteria · ${fresh.toLocaleString('en-US')} to check`
+export const RS_DESCRIBE_COUNTS = (reused: number, fresh: number) =>
+  `${reused.toLocaleString('en-US')} already described · ${fresh.toLocaleString('en-US')} to describe`
+export const RS_SCORE_COUNTS = (reused: number, fresh: number) =>
+  `${reused.toLocaleString('en-US')} already scored · ${fresh.toLocaleString('en-US')} to score`
+export const RS_REDO_CULL = 'Check every photo again'
+export const RS_REDO_DESCRIBE = 'Describe every photo again'
+export const RS_REDO_SCORE = 'Score every photo again'
+export const RS_MODEL = 'Model'
+export const RS_CRITERIA = 'Criteria'
+export const RS_MODEL_NAME = (model: string | null, provider: string | null) =>
+  model ? `${model}${provider ? ` on ${provider}` : ''}` : 'No model'
+export const RS_MODEL_FOR_THIS_RUN = 'for this run only'
+export const RS_MODEL_CHANGE = 'Change for this run only'
+export const RS_MODEL_USE_DEFAULT = 'Use the model from AI helpers'
+export const RS_MODEL_SHARED_NOTE = 'Scoring uses the same model as describing.'
+export const RS_PERSPECTIVES_CHANGE = 'Choose perspectives'
+export const RS_PERSPECTIVES_ALL = 'Every active perspective'
+export const RS_READY = 'Ready'
+export const RS_FIX_IN_AI_HELPERS = 'Fix in AI helpers'
+export const RS_FIX_IN_CRITERIA = 'Open Criteria'
+export const RS_TURN_BACK_ON = 'Turn it back on'
+export const RS_CHECKING = 'Checking…'
+
+export const RS_TAKES_ABOUT = 'Takes about'
+export const RS_ESTIMATE_MEASURED = 'From your recent runs.'
+export const RS_ESTIMATE_TYPICAL = 'A typical estimate; it follows your own runs once some have finished.'
+export const RS_ESTIMATE_CULL_NOTE = 'Less if photos are set aside first.'
+export const RS_NOTHING_TO_DO = 'Nothing to do: every photo in scope already has this work.'
+
+export const RS_ADVANCED = 'Advanced'
+export const RS_MIN_RATING = 'Only photos rated at least'
+export const RS_MIN_RATING_ANY = 'Any rating'
+export const RS_BACKFILL = 'Only add colours and moods to existing descriptions'
+export const RS_BACKFILL_HINT = 'Describes again only photos whose description predates colours and moods.'
+export const RS_SEPARATE = 'Run one part on its own'
+export const RS_SEPARATE_CULL = 'Set aside frames only'
+export const RS_SEPARATE_DESCRIBE = 'Describe only'
+export const RS_SEPARATE_SCORE = 'Score only'
+
+export const RS_START = 'Start'
+export const RS_STARTING = 'Starting…'
+export const RS_BLOCKED = 'Fix the lines marked above, or leave that part out of this run.'
+export const RS_STARTED = (n: number) => `Started on ${RS_PHOTO_COUNT(n)}. You can leave this page.`
+export const RS_FOLLOW_RUN = 'Follow this run'
+export const RS_RETURN_NOTICE = 'Your Review and start choices are kept.'
+export const RS_RETURN_BACK = 'Back to Review and start'
+export const RS_LIGHTROOM_NOTE = 'Nothing is written to Lightroom or the files from here.'
+
+/** About how long `seconds` takes, rounded the way a person says it. */
+export function formatEstimate(seconds: number): string {
+  if (seconds < 60) return 'under a minute'
+  const minutes = Math.round(seconds / 60)
+  if (minutes < 60) return `about ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`
+  const hours = Math.round(minutes / 6) / 10
+  return `about ${hours.toLocaleString('en-US')} ${hours === 1 ? 'hour' : 'hours'}`
+}

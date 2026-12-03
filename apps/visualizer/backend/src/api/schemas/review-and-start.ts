@@ -1,0 +1,102 @@
+/** Review and start API models (`/api/review-and-start*`): the work request, its plan, and folders. */
+import { z } from '@hono/zod-openapi';
+import { Job } from './jobs.js';
+
+export const WorkScope = z
+  .object({
+    kind: z.enum(['all', 'folder', 'dates', 'selection']),
+    folder: z.string().nullable(),
+    /** `'<N>months'` or a four-digit year. */
+    date_filter: z.string().nullable(),
+    image_keys: z.array(z.string()).nullable(),
+    label: z.string().nullable(),
+  })
+  .openapi('WorkScope');
+
+export const WorkRequest = z
+  .object({
+    scope: WorkScope,
+    min_rating: z.number().int().nullable(),
+    describe: z.boolean(),
+    score: z.boolean(),
+    /** Null scores through every active perspective. */
+    perspective_slugs: z.array(z.string()).nullable(),
+    /** A model for this run only; null uses the one set in AI helpers. */
+    model: z.object({ provider_id: z.string(), model: z.string().nullable() }).nullable(),
+    redo: z.object({ cull: z.boolean(), describe: z.boolean(), score: z.boolean() }),
+    max_workers: z.number().int().min(1).max(16),
+    backfill_visual_tags: z.boolean(),
+  })
+  .openapi('WorkRequest');
+
+export const WorkRequestResponse = z
+  .object({
+    request: WorkRequest,
+    /** Where the request came from: the draft being edited, the last run's choices, or Fixer's defaults. */
+    source: z.enum(['draft', 'last', 'default']),
+  })
+  .openapi('WorkRequestResponse');
+
+export const PlanReadiness = z
+  .object({
+    ready: z.boolean(),
+    message: z.string().nullable(),
+    repair: z.enum(['turn_provider_on', 'ai_helpers', 'criteria']).nullable(),
+    provider_id: z.string().nullable(),
+  })
+  .openapi('PlanReadiness');
+
+export const PlanModel = z
+  .object({
+    provider_id: z.string().nullable(),
+    provider_name: z.string().nullable(),
+    model: z.string().nullable(),
+    for_this_run: z.boolean(),
+  })
+  .openapi('PlanModel');
+
+const Counts = { reused: z.number().int(), new: z.number().int() };
+
+export const WorkPlan = z
+  .object({
+    photos: z.number().int(),
+    cull: z.object({
+      ...Counts,
+      on: z.boolean(),
+      profiles: z.array(z.object({ slug: z.string(), name: z.string(), version: z.number().int() })),
+      forecast: z.boolean(),
+      model: z.string().nullable(),
+      readiness: PlanReadiness,
+    }),
+    describe: z.object({ ...Counts, chosen: z.boolean(), model: PlanModel, readiness: PlanReadiness }),
+    score: z.object({
+      ...Counts,
+      chosen: z.boolean(),
+      model: PlanModel,
+      perspectives: z.array(z.object({ slug: z.string(), name: z.string() })),
+      readiness: PlanReadiness,
+    }),
+    ready: z.boolean(),
+    estimate: z.object({ seconds: z.number().int(), basis: z.enum(['measured', 'typical']) }),
+  })
+  .openapi('WorkPlan');
+
+export const StartWorkRequest = z
+  .object({
+    request: WorkRequest,
+    /** `all` runs what the request chose; one capability runs only that stage. */
+    stage: z.enum(['all', 'cull', 'describe', 'score']).default('all'),
+  })
+  .openapi('StartWorkRequest');
+
+export const StartWorkResponse = z.object({ job: Job }).openapi('StartWorkResponse');
+
+export const NotReadyError = z
+  .object({ error: z.string(), code: z.literal('not_ready'), plan: WorkPlan })
+  .openapi('WorkNotReadyError');
+
+export const PhotoFoldersResponse = z
+  .object({
+    folders: z.array(z.object({ path: z.string(), label: z.string(), photos: z.number().int() })),
+  })
+  .openapi('PhotoFoldersResponse');
