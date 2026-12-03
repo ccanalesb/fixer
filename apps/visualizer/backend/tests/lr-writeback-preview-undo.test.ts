@@ -323,6 +323,25 @@ describe('a finished run with write-back authorized', () => {
     expect(writes).toMatchObject({ wrote_photos: 2, current_photos: 2 });
   });
 
+  it('undoing the run takes its keywords off the photos you changed since, and leaves your marks', async () => {
+    await post('/api/cull/lightroom-writeback/write', { run_id: runId });
+    await drainJobs();
+    expect(hasKeyword(STRONG, AUTO_STARS_KEYWORD)).toBe(true);
+    editCatalog(
+      `UPDATE Adobe_images SET rating = 5 WHERE rootFile = (SELECT id_local FROM AgLibraryFile WHERE baseName = 'strong');
+       UPDATE Adobe_images SET pick = 1 WHERE rootFile = (SELECT id_local FROM AgLibraryFile WHERE baseName = 'aside');`,
+    );
+
+    const undone = await (await post(`/api/cull/lightroom-writeback/runs/${runId}/undo`, {})).json();
+    expect(undone).toMatchObject({ restored: 1, changed_since: 2 });
+    expect(live('strong')).toEqual({ pick: 0, rating: 5 });
+    expect(live('aside')).toEqual({ pick: 1, rating: null });
+    expect(hasKeyword(STRONG, AUTO_STARS_KEYWORD)).toBe(false);
+    expect(hasKeyword(SET_ASIDE_BY_YOU, AUTO_REJECT_KEYWORD)).toBe(false);
+    const after = await (await app.request(`/api/cull/lightroom-writeback/runs/${runId}`)).json();
+    expect(after).toMatchObject({ current_photos: 0 });
+  });
+
   it('writes only the kinds asked for, on the photos asked for', async () => {
     const scope = { image_keys: [FILTERED, STRONG], kinds: ['reject'] };
     const preview = await (await post('/api/cull/lightroom-writeback/preview', scope)).json();

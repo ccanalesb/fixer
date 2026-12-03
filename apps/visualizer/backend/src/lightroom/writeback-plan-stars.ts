@@ -27,9 +27,10 @@ export async function planStarsPhoto(
   }
 
   if (live && row && userChangedAfterWrite('stars', live, row)) {
+    // Fixer's keyword never stays on stars the photographer changed: it would claim them as Fixer's.
+    if (catalog && writeNow) await Promise.resolve(catalog.removeAutoStarsKeyword(imageKey));
     if (live.rating !== null) return { ...row, status: 'skipped' };
     // Clearing the app's stars in Lightroom is an undo: not written again until the profile changes.
-    if (catalog && writeNow) await Promise.resolve(catalog.removeAutoStarsKeyword(imageKey));
     return { ...row, status: 'undone', written_rating: null, written_at: null };
   }
 

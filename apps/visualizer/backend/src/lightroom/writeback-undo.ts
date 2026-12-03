@@ -26,6 +26,8 @@ interface UndoSession {
   readLive(imageKey: string): LivePickRating | null;
   /** Put the mark back; `null` when it worked, otherwise why not. */
   undo(row: LrWritebackStateRow): Promise<string | null>;
+  /** Take Fixer's keyword for the mark off, leaving the mark itself as it is. */
+  removeKeyword(row: LrWritebackStateRow): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -47,6 +49,10 @@ async function openUndoSession(db: Db, catalogPath: string, writing: boolean): P
             : await Promise.resolve(folder.writer.undoStars(row.image_key, row.before_rating));
         return result === 'updated' ? null : folderUndoFailureReason(result);
       },
+      removeKeyword: (row) =>
+        row.kind === 'reject'
+          ? folder.writer.removeAutoRejectKeyword(row.image_key)
+          : folder.writer.removeAutoStarsKeyword(row.image_key),
       close: () => folder.close(),
     };
   }
@@ -78,6 +84,10 @@ async function openUndoSession(db: Db, catalogPath: string, writing: boolean): P
         });
       }
       return null;
+    },
+    async removeKeyword(row) {
+      if (row.kind === 'reject') session.writer.removeAutoRejectKeyword(row.image_key);
+      else session.writer.removeAutoStarsKeyword(row.image_key);
     },
     async close() {
       closeCloudDocstore(cloud);
@@ -216,7 +226,10 @@ export async function undoRunWrites(
         if (!row || row.status !== 'written') continue;
         if (!live || !liveMatchesWritten(kind, live, row)) {
           changed = true;
-          if (opts.apply && live) markChangedByHand(db, row, live);
+          if (opts.apply && live) {
+            await session.removeKeyword(row);
+            markChangedByHand(db, row, live);
+          }
           continue;
         }
         if (opts.apply) {
