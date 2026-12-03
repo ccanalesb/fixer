@@ -13,6 +13,7 @@ import {
 } from '../../services/api'
 import type { Run } from '../../types/run'
 import { runCulls, runTitle } from '../../utils/runWords'
+import { useNewShoot } from '../../hooks/useNewShoot'
 import {
   formatEstimate,
   HOME_ARCHIVE_REST,
@@ -45,6 +46,7 @@ export function ArchiveRestOffer() {
   const [run, setRun] = useState<Run | null>(null)
   const [rest, setRest] = useState<{ request: WorkRequest; plan: WorkPlan } | null>(null)
   const [checking, setChecking] = useState(false)
+  const shoot = useNewShoot()
 
   useEffect(() => {
     if (!firstRunId) return
@@ -84,6 +86,8 @@ export function ArchiveRestOffer() {
 
   if (!run || !finished || !run.summary) return null
   const left = rest ? photosLeft(rest.plan) : null
+  // Photos left that are all new since the last run are already offered as a new shoot.
+  const onlyNewLeft = left !== null && shoot !== null && left <= shoot.count
 
   const review = async () => {
     if (rest) await ReviewAndStartAPI.saveDraft(rest.request).catch(() => {})
@@ -108,7 +112,7 @@ export function ArchiveRestOffer() {
           </Link>
         </div>
       </Card>
-      {left === 0 ? null : (
+      {left === 0 || onlyNewLeft ? null : (
         <Card>
           <p className="font-semibold text-text">{HOME_ARCHIVE_REST_TITLE}</p>
           <p className="mt-1 text-sm text-text-secondary" data-testid="home-archive-rest-line">

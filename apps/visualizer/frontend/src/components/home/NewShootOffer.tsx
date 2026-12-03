@@ -12,20 +12,16 @@ import {
   REVIEW_AND_START_OPEN,
   REVIEW_AND_START_ROUTE,
 } from '../../constants/strings'
-import { keys, useQuery } from '../../data'
 import { useCatalogKind } from '../../hooks/useCatalogKind'
-import { ReviewAndStartAPI, type NewShoot } from '../../services/api'
-
-/** The offer is optional on Home: a failed read shows nothing rather than an error. */
-const readNewShoot = (): Promise<{ shoot: NewShoot | null }> =>
-  ReviewAndStartAPI.newShoot().catch(() => ({ shoot: null }))
+import { useNewShoot } from '../../hooks/useNewShoot'
+import { ReviewAndStartAPI } from '../../services/api'
 
 /**
  * Photos found on sync since the last run, offered as a shoot to review. Accepting keeps a
  * Review and start draft with the last run's choices and these photos, then opens it.
  */
 export function NewShootOffer() {
-  const { shoot } = useQuery(keys.newShoot(), readNewShoot, { initialValue: { shoot: null } })
+  const shoot = useNewShoot()
   const catalogKind = useCatalogKind()
   const navigate = useNavigate()
   const [opening, setOpening] = useState(false)
