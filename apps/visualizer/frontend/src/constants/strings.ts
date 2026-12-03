@@ -1592,9 +1592,20 @@ export const KEEP_REMOVE_REJECT = 'Also remove the reject Fixer wrote…'
 export const AI_HELPERS_TITLE = 'AI helpers'
 export const AI_HELPERS_LEAD =
   'Who answers each task. Test again sends one of your photos and shows the answer, or names what failed.'
-export const AI_HELPERS_DESCRIBE = 'Describe and score'
-export const AI_HELPERS_DESCRIBE_LEAD =
-  'Writes what is in each photo, then scores it through your perspectives. Both use this model.'
+/** The tasks the describe model answers where it is shown: both on AI helpers, the chosen ones in setup. */
+export type VisionTasks = { describe: boolean; score: boolean }
+export const BOTH_VISION_TASKS: VisionTasks = { describe: true, score: true }
+/** "describing and scoring", "describing" or "scoring". */
+export const visionTasksDoing = (t: VisionTasks) =>
+  t.describe && t.score ? 'describing and scoring' : t.describe ? 'describing' : 'scoring'
+export const AI_HELPERS_DESCRIBE = (t: VisionTasks = BOTH_VISION_TASKS) =>
+  t.describe && t.score ? 'Describe and score' : t.describe ? 'Describe' : 'Score'
+export const AI_HELPERS_DESCRIBE_LEAD = (t: VisionTasks = BOTH_VISION_TASKS) =>
+  t.describe && t.score
+    ? 'Writes what is in each photo, then scores it through your perspectives. Both use this model.'
+    : t.describe
+      ? 'Writes what is in each photo with this model.'
+      : 'Scores each photo through your perspectives with this model.'
 export const AI_HELPERS_SET_ASIDE = 'Set aside frames'
 export const AI_HELPERS_SET_ASIDE_LEAD = 'Sets aside frames not worth your time, before anything else runs on a photo.'
 export const AI_HELPERS_ONLINE = 'Photos sent online'
@@ -1606,8 +1617,9 @@ export const AI_HELPERS_ADVANCED_LEAD = 'The services and models in this app, fa
 export const AI_HELPERS_MODEL = 'Model'
 export const AI_HELPERS_LAST_TEST = 'Last test'
 export const AI_HELPERS_NOT_TESTED = 'Not tested yet with one of your photos.'
-export const AI_HELPERS_NO_MODEL =
-  'No AI helper is connected to describe and score photos. Add one under Providers and models.'
+export const AI_HELPERS_NO_MODEL = (t: VisionTasks = BOTH_VISION_TASKS) =>
+  `No AI helper is connected for ${visionTasksDoing(t)} photos yet. Connect the server that runs your model here, add the model, then test it.`
+export const AI_HELPERS_ADD_MODEL_TO = (provider: string) => `Add the model ${provider} runs`
 export const AI_HELPERS_TEST_AGAIN = 'Test again'
 export const AI_HELPERS_TESTING = 'Sending a photo…'
 export const AI_HELPERS_TEST_NOTE = 'Sends one of your photos and shows what the model answers.'
@@ -1886,12 +1898,13 @@ export const SETUP_AI_NO_CULL_MODEL = 'This needs a culling model. There isn’t
 export const SETUP_AI_ADD_OWN = 'Add your own culling model…'
 export const SETUP_AI_WITHOUT_CULL = 'Continue without it'
 export const SETUP_AI_CULL_OWN_READY = 'Your culling models are set.'
-export const SETUP_AI_NEEDS_DESCRIBE = 'Continue unlocks when describing and scoring have a model that answers its test.'
+export const SETUP_AI_NEEDS_DESCRIBE = (t: VisionTasks) =>
+  `Continue unlocks when ${visionTasksDoing(t)} ${t.describe && t.score ? 'have' : 'has'} a model that answers its test.`
 export const SETUP_AI_NEEDS_CULL = 'Continue unlocks once the culling model is downloading, or set aside frames is unticked.'
 export const SETUP_AI_SUMMARY_CULL = (model: string, preparing: boolean) =>
   `Set aside: ${model}${preparing ? ' (preparing on this Mac)' : ''}`
 export const SETUP_AI_OWN_CULL_MODEL = 'your own culling model'
-export const SETUP_AI_SUMMARY_DESCRIBE = (model: string) => `Describe and score: ${model}`
+export const SETUP_AI_SUMMARY_DESCRIBE = (model: string, t: VisionTasks) => `${AI_HELPERS_DESCRIBE(t)}: ${model}`
 
 export const SETUP_CRITERIA_TITLE = 'Read and edit your criteria'
 export const SETUP_STARTING_CRITERIA =
