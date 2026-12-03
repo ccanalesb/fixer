@@ -1,0 +1,130 @@
+/**
+ * Review and start: the one way to start work on many photos.
+ *
+ * The request is kept as a draft while it is edited, planned before it runs (counts, reuse, models,
+ * readiness, estimate), and started as one job whose choices prefill the next request.
+ */
+import { createRoute } from '@hono/zod-openapi';
+import { jobForRequest, normalizeWorkRequest, type RunStage, type WorkRequest } from '../review-and-start/request.js';
+import { listPhotoFolders } from '../review-and-start/folders.js';
+import { planWorkRequest } from '../review-and-start/plan.js';
+import { currentWorkRequest, discardDraft, recordStarted, saveDraft } from '../review-and-start/store.js';
+import { enqueueJob } from './jobs.js';
+import { libraryDb, type LibraryEnv } from './library-db.js';
+import { createOpenApiApp } from './openapi.js';
+import { jsonBody, withValidationError } from './route-helpers.js';
+import {
+  NotReadyError,
+  PhotoFoldersResponse,
+  StartWorkRequest,
+  StartWorkResponse,
+  WorkPlan,
+  WorkRequest as WorkRequestSchema,
+  WorkRequestResponse,
+} from './schemas/review-and-start.js';
+
+export const reviewAndStartRoutes = createOpenApiApp<LibraryEnv>();
+
+reviewAndStartRoutes.use('/review-and-start', libraryDb());
+reviewAndStartRoutes.use('/review-and-start/*', libraryDb({ writeForMethods: ['PUT', 'DELETE', 'POST'] }));
+
+/** The request a single stage runs: only that capability, the rest of the choices unchanged. */
+function forStage(request: WorkRequest, stage: RunStage): WorkRequest {
+  if (stage === 'all') return request;
+  return { ...request, describe: stage === 'describe', score: stage === 'score' };
+}
+
+const getRoute = createRoute({
+  method: 'get',
+  path: '/review-and-start',
+  tags: ['review-and-start'],
+  responses: withValidationError({
+    200: { description: 'The draft, else the last choices, else the defaults', content: jsonBody(WorkRequestResponse) },
+  }),
+});
+
+reviewAndStartRoutes.openapi(getRoute, (c) => c.json(currentWorkRequest(c.get('libraryDb')), 200));
+
+const putDraftRoute = createRoute({
+  method: 'put',
+  path: '/review-and-start/draft',
+  tags: ['review-and-start'],
+  request: { body: { content: jsonBody(WorkRequestSchema) } },
+  responses: withValidationError({
+    200: { description: 'Draft kept', content: jsonBody(WorkRequestResponse) },
+  }),
+});
+
+reviewAndStartRoutes.openapi(putDraftRoute, (c) => {
+  const db = c.get('libraryDb');
+  saveDraft(db, normalizeWorkRequest(c.req.valid('json')));
+  return c.json(currentWorkRequest(db), 200);
+});
+
+const deleteDraftRoute = createRoute({
+  method: 'delete',
+  path: '/review-and-start/draft',
+  tags: ['review-and-start'],
+  responses: withValidationError({
+    200: { description: 'Draft discarded; the request the next visit opens with', content: jsonBody(WorkRequestResponse) },
+  }),
+});
+
+reviewAndStartRoutes.openapi(deleteDraftRoute, (c) => {
+  const db = c.get('libraryDb');
+  discardDraft(db);
+  return c.json(currentWorkRequest(db), 200);
+});
+
+const planRoute = createRoute({
+  method: 'post',
+  path: '/review-and-start/plan',
+  tags: ['review-and-start'],
+  request: { body: { content: jsonBody(WorkRequestSchema) } },
+  responses: withValidationError({
+    200: { description: 'What the request would do, without running it', content: jsonBody(WorkPlan) },
+  }),
+});
+
+reviewAndStartRoutes.openapi(planRoute, async (c) => {
+  const plan = await planWorkRequest(c.get('libraryDb'), normalizeWorkRequest(c.req.valid('json')));
+  return c.json(plan, 200);
+});
+
+const startRoute = createRoute({
+  method: 'post',
+  path: '/review-and-start/start',
+  tags: ['review-and-start'],
+  request: { body: { content: jsonBody(StartWorkRequest) } },
+  responses: withValidationError({
+    201: { description: 'Started', content: jsonBody(StartWorkResponse) },
+    409: { description: 'A chosen capability cannot run', content: jsonBody(NotReadyError) },
+  }),
+});
+
+reviewAndStartRoutes.openapi(startRoute, async (c) => {
+  const db = c.get('libraryDb');
+  const body = c.req.valid('json');
+  const request = normalizeWorkRequest(body.request);
+  const stage = body.stage;
+  const plan = await planWorkRequest(db, forStage(request, stage));
+  if (!plan.ready) {
+    const message = [plan.cull.readiness, plan.describe.readiness, plan.score.readiness].find((r) => !r.ready)?.message;
+    return c.json({ error: message ?? 'Something this run needs cannot run yet.', code: 'not_ready' as const, plan }, 409);
+  }
+  const { type, metadata } = jobForRequest(request, stage);
+  const job = enqueueJob(type, metadata);
+  recordStarted(db, request);
+  return c.json({ job }, 201);
+});
+
+const foldersRoute = createRoute({
+  method: 'get',
+  path: '/review-and-start/folders',
+  tags: ['review-and-start'],
+  responses: withValidationError({
+    200: { description: 'Folders that hold photos, with how many', content: jsonBody(PhotoFoldersResponse) },
+  }),
+});
+
+reviewAndStartRoutes.openapi(foldersRoute, (c) => c.json({ folders: listPhotoFolders(c.get('libraryDb')) }, 200));

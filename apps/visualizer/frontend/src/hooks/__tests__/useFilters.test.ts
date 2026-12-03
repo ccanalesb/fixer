@@ -73,7 +73,7 @@ describe('useFilters', () => {
   beforeEach(() => {
     usePageUiStore.setState({
       photosPage: 1,
-      processingTab: 'analyze',
+      processingTab: 'perspectives',
       filterStates: {},
     })
   })

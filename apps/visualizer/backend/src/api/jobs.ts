@@ -161,19 +161,24 @@ jobsRoutes.openapi(createRouteDef, (c) => {
   }
 
   try {
-    const payload = withJobsDb((db) => {
-      const jobId = createJob(db, jobType, metadata);
-      const job = getJob(db, jobId);
-      if (!job) throw new Error('job vanished after insert');
-      return buildJobPayload(db, job);
-    });
-    emitJobEvent('job_created', payload);
-    return c.json(payload, 201);
+    return c.json(enqueueJob(jobType, metadata), 201);
   } catch (e) {
     if (isDbBusy(e)) return c.json({ error: DB_BUSY_MESSAGE, code: 'db_busy' as const }, 503);
     throw e;
   }
 });
+
+/** Insert a job and announce it to connected clients. Throws when `visualizer.db` is busy. */
+export function enqueueJob(jobType: string, metadata: Record<string, unknown>): Job {
+  const payload = withJobsDb((db) => {
+    const jobId = createJob(db, jobType, metadata);
+    const job = getJob(db, jobId);
+    if (!job) throw new Error('job vanished after insert');
+    return buildJobPayload(db, job);
+  });
+  emitJobEvent('job_created', payload);
+  return payload;
+}
 
 // --- active and health ------------------------------------------------------
 

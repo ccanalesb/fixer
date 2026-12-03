@@ -15,6 +15,7 @@ function visit(path: string) {
         <Route path="/images" element={<ImagesRedirect />} />
         <Route path="/processing" element={<ProcessingRoute />} />
         <Route path="/photos" element={<PhotosProbe />} />
+        <Route path="/review-and-start" element={<PhotosProbe />} />
       </Routes>
     </MemoryRouter>,
   )
@@ -26,6 +27,10 @@ describe('old links into Photos', () => {
 
   it('Processing → Culling opens Photos with the Set aside filter', () => {
     expect(visit('/processing?tab=cull')).toBe('/photos?decision=set_aside')
+  })
+
+  it('Processing → Analyze opens Review and start', () => {
+    expect(visit('/processing?tab=analyze')).toBe('/review-and-start')
   })
 
   it('the Culling catalog opens Photos with the Kept filter', () => {

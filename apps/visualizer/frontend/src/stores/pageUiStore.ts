@@ -1,7 +1,6 @@
 import { create } from 'zustand'
 
 export const PROCESSING_TAB_IDS = [
-  'analyze',
   'perspectives',
   'cache',
   'jobs',
@@ -33,7 +32,7 @@ type PageUiState = {
 
 export const usePageUiStore = create<PageUiState>((set, get) => ({
   photosPage: 1,
-  processingTab: 'analyze',
+  processingTab: 'perspectives',
   filterStates: {},
   setPhotosPage: (page) => set({ photosPage: page }),
   setProcessingTab: (tab) => set({ processingTab: tab }),

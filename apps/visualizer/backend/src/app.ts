@@ -24,6 +24,7 @@ import { cullingProfilesRoutes } from './api/culling-profiles.js';
 import { scoreForecastQuestionsRoutes } from './api/score-forecast-questions.js';
 import { lrWritebackRoutes } from './api/lr-writeback.js';
 import { providersRoutes } from './api/providers.js';
+import { reviewAndStartRoutes } from './api/review-and-start.js';
 import { scoresRoutes } from './api/scores.js';
 import { systemRoutes } from './api/system.js';
 import { systemOneRoutes } from './api/systemone.js';
@@ -61,6 +62,7 @@ export function createApp() {
   app.route('/api', cullingModelsRoutes);
   app.route('/api', scoreForecastQuestionsRoutes);
   app.route('/api', providersRoutes);
+  app.route('/api', reviewAndStartRoutes);
   app.route('/api', identityRoutes);
   app.route('/api/scores', scoresRoutes);
   app.route('/', systemOneRoutes);
