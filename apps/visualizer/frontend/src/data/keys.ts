@@ -120,9 +120,13 @@ const PROVIDERS_CHANGED_PREFIXES: readonly (readonly unknown[])[] = [
   keys.providers.listAll(),
   keys.providers.modelsAll(),
   keys.providers.defaults(),
+  keys.cullingModels(),
 ]
 
-/** Invalidate every provider query: the tab and hook bundles, each provider's models, and the defaults. */
+/**
+ * Invalidate every provider query: the tab and hook bundles, each provider's models, the defaults, and the
+ * culling stages' endpoints, which are System One providers.
+ */
 export function providersChanged(): void {
   for (const prefix of PROVIDERS_CHANGED_PREFIXES) {
     invalidateAll(prefix)

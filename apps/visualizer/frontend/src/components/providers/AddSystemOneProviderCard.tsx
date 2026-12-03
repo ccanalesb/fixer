@@ -13,7 +13,7 @@ const inputClassName =
 export interface CreateSystemOneProviderPayload {
   name: string;
   base_url: string;
-  auth: { mode: 'bearer'; key?: string };
+  auth: { mode: 'bearer'; key: string } | { mode: 'none' };
   protocol: 'system_one';
   models: string[];
 }
@@ -50,7 +50,7 @@ export function AddSystemOneProviderCard({ compact = false, onCreate }: AddSyste
         base_url: trimmedBase,
         protocol: 'system_one',
         models: modelIds,
-        auth: { mode: 'bearer', key: key.trim() || undefined },
+        auth: key.trim() ? { mode: 'bearer', key: key.trim() } : { mode: 'none' },
       });
       setName('');
       setBaseUrl('');
