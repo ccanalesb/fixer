@@ -2,6 +2,8 @@ import type { CriteriaMadeUnder } from '../../services/api'
 import { useApplyToChecked } from '../../hooks/useApplyToChecked'
 import { Button } from '../ui/Button'
 import {
+  CRITERIA_DECIDED_CULLING_OFF,
+  CRITERIA_DECIDED_CULLING_STILL_OFF,
   CRITERIA_MADE_UNDER,
   CRITERIA_MADE_UNDER_CURRENT,
   CRITERIA_MADE_UNDER_LATEST,
@@ -18,9 +20,13 @@ export function MadeUnder({ madeUnder, runId }: { madeUnder: CriteriaMadeUnder; 
   return (
     <div className="space-y-2 text-sm" data-testid="made-under">
       <p className="text-text-secondary">
-        {madeUnder.outdated
-          ? CRITERIA_MADE_UNDER(under, current)
-          : madeUnder.chosen_for_run
+        {madeUnder.made_under.length === 0
+          ? madeUnder.outdated
+            ? CRITERIA_DECIDED_CULLING_OFF(current)
+            : CRITERIA_DECIDED_CULLING_STILL_OFF
+          : madeUnder.outdated
+            ? CRITERIA_MADE_UNDER(under, current)
+            : madeUnder.chosen_for_run
             ? CRITERIA_MADE_UNDER_LATEST(under)
             : CRITERIA_MADE_UNDER_CURRENT(under)}
       </p>

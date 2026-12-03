@@ -1820,6 +1820,8 @@ export const CRITERIA_REFS = (refs: readonly { name: string; version: number }[]
 export const CRITERIA_MADE_UNDER = (madeUnder: string, current: string) => `Made under ${madeUnder}; current is ${current}.`
 export const CRITERIA_MADE_UNDER_CURRENT = (madeUnder: string) => `Made under ${madeUnder}, the current criteria.`
 export const CRITERIA_MADE_UNDER_LATEST = (madeUnder: string) => `Made under ${madeUnder}, each at its latest version.`
+export const CRITERIA_DECIDED_CULLING_OFF = (current: string) => `Decided while Set aside frames was off; current is ${current}.`
+export const CRITERIA_DECIDED_CULLING_STILL_OFF = 'Decided while Set aside frames was off, so nothing was set aside.'
 /** `Culling profiles: Street, Weddings · set aside if any says so · chosen for this run`. */
 export const RUN_CULLING_PROFILES = (p: { names: readonly string[]; combine: 'any' | 'all'; chosen_for_run: boolean }) =>
   `Culling profiles: ${p.names.join(', ')}` +
