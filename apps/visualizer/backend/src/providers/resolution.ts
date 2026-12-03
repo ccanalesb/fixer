@@ -64,7 +64,7 @@ async function resolveModelName(
       provider: providerId,
     });
   }
-  return models[0]!.id;
+  return (models.find((m) => m.vision !== false) ?? models[0]!).id;
 }
 
 /** Resolve provider and model using the documented precedence ladder. */

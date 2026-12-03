@@ -171,6 +171,32 @@ describe('Test again on an online describe model', () => {
   });
 });
 
+describe('the describe model when none was chosen', () => {
+  it('is the first model the provider has that reads photos', async () => {
+    writeFileSync(
+      join(dir, 'providers.json'),
+      JSON.stringify({
+        fallback_order: ['local'],
+        providers: {
+          local: {
+            name: 'Ollama',
+            base_url: LOCAL,
+            api_key: '',
+            tool_calling: false,
+            auto_discover: false,
+            models: [
+              { id: 'embed-text', name: 'embed-text', vision: false },
+              { id: 'clef-flash:latest', name: 'clef-flash:latest', vision: true },
+            ],
+          },
+        },
+      }),
+    );
+
+    expect((await status()).describe).toMatchObject({ provider_id: 'local', model: 'clef-flash:latest' });
+  });
+});
+
 describe('choosing another model', () => {
   it('saves it only when it answers', async () => {
     reply = () => Promise.reject(new TypeError('fetch failed: connect ECONNREFUSED'));
