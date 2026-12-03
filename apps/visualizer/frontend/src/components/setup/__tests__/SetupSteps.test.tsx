@@ -79,17 +79,21 @@ const plan = {
   estimate: { seconds: 600, basis: 'typical' },
 } as unknown as WorkPlan
 
-function renderSetup(v: OnboardingView) {
-  return render(
+function setupTree(v: OnboardingView, setup: ReturnType<typeof useFirstRunSetup> = firstRun) {
+  return (
     <MemoryRouter initialEntries={['/']}>
       <Suspense fallback="loading">
         <Routes>
-          <Route path="/" element={<SetupSteps view={v} firstRun={firstRun} />} />
+          <Route path="/" element={<SetupSteps view={v} firstRun={setup} />} />
           <Route path="/activity/:id" element={<p>results page</p>} />
         </Routes>
       </Suspense>
-    </MemoryRouter>,
+    </MemoryRouter>
   )
+}
+
+function renderSetup(v: OnboardingView, setup?: ReturnType<typeof useFirstRunSetup>) {
+  return render(setupTree(v, setup))
 }
 
 beforeEach(() => {
@@ -196,6 +200,23 @@ describe('setup on Home', () => {
     expect(screen.getByText(SETUP_STARTING_CRITERIA)).toBeInTheDocument()
     expect(screen.getByText('criteria editor')).toBeInTheDocument()
     expect(screen.getByText('Set aside frames not worth your time · Describe')).toBeInTheDocument()
+  })
+
+  it('right after Import, on the first step after the archive, says nothing about coming back', () => {
+    renderSetup(view())
+
+    expect(screen.queryByText(/Welcome back/)).toBeNull()
+  })
+
+  it('on the first step after the archive, says preparation continues once it is known to have resumed', () => {
+    const { rerender } = renderSetup(view())
+    expect(screen.queryByText(/Welcome back/)).toBeNull()
+
+    rerender(setupTree(view(), { ...firstRun, importResumed: true }))
+
+    expect(screen.getByText(/Welcome back\. Your choices are kept and you are on step 2\./)).toHaveTextContent(
+      'Preparation is continuing from where it stopped (40%).',
+    )
   })
 
   it('starts the run from Review and start and opens its results page', async () => {

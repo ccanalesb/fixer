@@ -76,9 +76,15 @@ export function SetupSteps({ view, firstRun }: { view: OnboardingView; firstRun:
   }
 
   const archivePercent = firstRun.importRunning ? catalogCacheBuildOverallPercent(firstRun.importJob) : null
-  const [welcome, setWelcome] = useState<number | null>(() =>
-    welcomeBackPending() && !reopened && current > 0 ? current + offset : null,
-  )
+  // Taken when setup opens, so moving on a step greets no one; a resumed preparation is known only once its job loads.
+  const [opened] = useState(() => ({
+    pending: welcomeBackPending() && !reopened,
+    laterStep: current > 0,
+    step: current + offset,
+  }))
+  const [welcomeDismissed, setWelcomeDismissed] = useState(false)
+  const welcome =
+    opened.pending && !welcomeDismissed && (opened.laterStep || firstRun.importResumed) ? opened.step : null
   useEffect(() => markWelcomeBackSaid(), [])
 
   useEffect(() => {
@@ -128,7 +134,7 @@ export function SetupSteps({ view, firstRun }: { view: OnboardingView; firstRun:
             {SETUP_WELCOME_BACK(welcome)}
             {archivePercent !== null ? ` ${SETUP_WELCOME_BACK_PREPARING(archivePercent)}` : ''}
           </span>
-          <Button size="sm" onClick={() => setWelcome(null)}>
+          <Button size="sm" onClick={() => setWelcomeDismissed(true)}>
             {SETUP_OK}
           </Button>
         </InlineNotice>
