@@ -7525,6 +7525,14 @@ export interface components {
             photo_run: boolean;
             summary: components["schemas"]["RunSummary"];
             criteria: components["schemas"]["CriteriaMadeUnder"];
+            /** @description On a run's own page: the culling profiles the run uses; null when it runs none */
+            culling_profiles: {
+                names: string[];
+                /** @enum {string} */
+                combine: "any" | "all";
+                /** @description Chosen in Review and start for this run only */
+                chosen_for_run: boolean;
+            } | null;
             follow_ups: components["schemas"]["RunFollowUp"][];
             pause: components["schemas"]["RunPause"];
             wait: components["schemas"]["RunWait"];
@@ -7543,6 +7551,8 @@ export interface components {
             current: components["schemas"]["CriterionRef"][];
             outdated: boolean;
             decided_at: string | null;
+            /** @description The culling profiles were chosen for one run; current holds the same criteria at their current versions */
+            chosen_for_run: boolean;
         } | null;
         CriterionRef: {
             kind: components["schemas"]["CriterionKind"];
@@ -8413,7 +8423,14 @@ export interface components {
             active_profiles: string[];
             culling_profiles_enabled: boolean;
             culling_profiles_filter_enabled: boolean;
+            profiles_combine?: components["schemas"]["ProfilesCombine"];
         };
+        /**
+         * @description With several active profiles: set a photo aside when any says so, or only when all do
+         * @default any
+         * @enum {string}
+         */
+        ProfilesCombine: "any" | "all";
         CriteriaForecast: {
             version: number;
             saved_at: string;
@@ -8442,6 +8459,8 @@ export interface components {
             optional: boolean;
             /** @description The "applies?" question; null unless optional */
             applies: string | null;
+            /** @description Follows its perspective's rubric, so a rubric edit offers to update it; false once written by hand. Absent: it follows when it names a perspective */
+            linked?: boolean;
         };
         CriteriaPerspective: {
             slug: string;
@@ -8493,6 +8512,16 @@ export interface components {
                 /** @enum {string} */
                 basis: "measured" | "typical";
             };
+            /** @description A rubric draft: the Forecast questions that follow the perspective, before and after */
+            forecast_questions: components["schemas"]["ForecastQuestionFollow"][];
+        };
+        ForecastQuestionFollow: {
+            id: string;
+            name: string;
+            /** @description False when written by hand: Fixer leaves it as it is */
+            linked: boolean;
+            before: components["schemas"]["ScoreForecastQuestion"];
+            after: components["schemas"]["ScoreForecastQuestion"] & (Record<string, never> | null);
         };
         CriteriaValidationError: {
             error: string;
@@ -8525,15 +8554,20 @@ export interface components {
             active_profiles: string[];
             culling_profiles_enabled: boolean;
             culling_profiles_filter_enabled: boolean;
+            profiles_combine?: components["schemas"]["ProfilesCombine"];
         };
         SaveCriteriaResponse: {
             /** @description The new version; null for which profiles run */
             version: number | null;
+            /** @description The Forecast version the save made by updating its questions; null when it did not */
+            forecast_version: number | null;
         };
         SaveCriteriaRequest: {
             draft: components["schemas"]["CriteriaDraft"];
             /** @description What changed, when the photographer went back to a version or restored Fixer’s */
             note?: string;
+            /** @description A rubric save also updates the Forecast questions that follow it */
+            update_forecast?: boolean;
         };
         LrWritebackSettingsResponse: {
             write_stars: boolean;
@@ -8948,6 +8982,9 @@ export interface components {
             max_workers: number;
             backfill_visual_tags: boolean;
             redecide_only?: boolean;
+            culling_profiles?: string[] | null;
+            /** @enum {string|null} */
+            profiles_combine?: "any" | "all" | null;
         };
         WorkScope: {
             /** @enum {string} */
@@ -8968,6 +9005,15 @@ export interface components {
                     name: string;
                     version: number;
                 }[];
+                choosable: {
+                    slug: string;
+                    name: string;
+                    version: number;
+                    active: boolean;
+                }[];
+                /** @enum {string} */
+                combine: "any" | "all";
+                for_this_run: boolean;
                 forecast: boolean;
                 model: string | null;
                 readiness: components["schemas"]["PlanReadiness"];
