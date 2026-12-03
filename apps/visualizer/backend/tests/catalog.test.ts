@@ -545,6 +545,26 @@ describe('GET /api/images/catalog with a Rediscover list', () => {
     expect(await listKeys('strongest_for=street')).toEqual(['a', 'c']);
   });
 
+  it('keeps Rediscover’s ranking unless a sort is asked for', async () => {
+    fx.addImage({ key: 'old-strong', date_taken: '2019-01-01T10:00:00' });
+    fx.addImage({ key: 'new-weak', date_taken: '2025-01-01T10:00:00' });
+    fx.addImage({ key: 'mid', date_taken: '2022-01-01T10:00:00' });
+    fx.addPerspectives({ slug: 'street', display_name: 'Street' });
+    fx.addScores(
+      { image_key: 'old-strong', perspective_slug: 'street', score: 9 },
+      { image_key: 'mid', perspective_slug: 'street', score: 7 },
+      { image_key: 'new-weak', perspective_slug: 'street', score: 5 },
+    );
+    const inOrder = async (qs: string) =>
+      ((await (await app.request(`/api/images/catalog?${qs}`)).json()) as { images: { key: string }[] }).images.map(
+        (i) => i.key,
+      );
+
+    expect(await inOrder('worth_showing=true')).toEqual(['old-strong', 'mid', 'new-weak']);
+    expect(await inOrder('strongest_for=street')).toEqual(['old-strong', 'mid', 'new-weak']);
+    expect(await inOrder('worth_showing=true&sort_by_date=newest')).toEqual(['new-weak', 'mid', 'old-strong']);
+  });
+
   it('400s on an unknown perspective', async () => {
     const res = await app.request('/api/images/catalog?strongest_for=nope');
     expect(res.status).toBe(400);

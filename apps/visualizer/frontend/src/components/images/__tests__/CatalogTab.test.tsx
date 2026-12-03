@@ -465,6 +465,18 @@ describe('CatalogTab', () => {
     await waitFor(() => expect(pageCalls().every((p) => p.worth_showing === true)).toBe(true))
   })
 
+  it('opens a Rediscover list in its own ranking, with the date sorts still offered', async () => {
+    renderPhotos('/photos?worth_showing=true')
+    expect(await screen.findByRole('heading', { name: 'Worth showing' })).toBeInTheDocument()
+    await waitFor(() => {
+      const last = pageCalls().at(-1)!
+      expect(last.worth_showing).toBe(true)
+      expect(last.sort_by_date).toBeUndefined()
+    })
+    expect(screen.getByRole('option', { name: 'Ranked, as in Rediscover' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Newest first' })).toBeInTheDocument()
+  })
+
   it('shows the photos a perspective carries in Your style, by its name', async () => {
     apiMocks.perspectivesListMock.mockResolvedValue([{ slug: 'street', display_name: 'Street' }])
     renderPhotos('/photos?strongest_for=street')
