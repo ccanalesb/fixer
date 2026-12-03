@@ -3992,6 +3992,220 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/criteria": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Every criterion at its current version, and the photos already checked */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CriteriaOverview"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/criteria/history/{kind}/{subject}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    kind: "culling_profile" | "forecast" | "perspective";
+                    subject: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Every version, newest first */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CriterionHistory"];
+                    };
+                };
+                /** @description No such criterion */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/criteria/effect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CriteriaEffectRequest"];
+                };
+            };
+            responses: {
+                /** @description What the draft would do to photos already checked; nothing is saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CriteriaEffect"];
+                    };
+                };
+                /** @description The draft cannot be saved */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CriteriaValidationError"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/criteria/save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["SaveCriteriaRequest"];
+                };
+            };
+            responses: {
+                /** @description Saved; it applies from the next run */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SaveCriteriaResponse"];
+                    };
+                };
+                /** @description The draft cannot be saved */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CriteriaValidationError"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/cull/lightroom-writeback/settings": {
         parameters: {
             query?: never;
@@ -6358,6 +6572,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/review-and-start/draft/criteria": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CriteriaDraftRequest"];
+                };
+            };
+            responses: {
+                /** @description Draft kept: photos already checked, to decide again or run again under the current criteria */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkRequestResponse"];
+                    };
+                };
+                /** @description No photos have been checked */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NoCheckedPhotosError"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/identity/best-photos": {
         parameters: {
             query?: never;
@@ -6957,6 +7228,7 @@ export interface components {
             provider_model: string | null;
             photo_run: boolean;
             summary: components["schemas"]["RunSummary"];
+            criteria: components["schemas"]["CriteriaMadeUnder"];
             follow_ups: components["schemas"]["RunFollowUp"][];
         };
         /** @enum {string} */
@@ -6967,6 +7239,21 @@ export interface components {
             set_aside: number;
             to_do: number | null;
         } | null;
+        /** @description On a run's own page, for a run that decides photos: the criteria they were decided under */
+        CriteriaMadeUnder: {
+            made_under: components["schemas"]["CriterionRef"][];
+            current: components["schemas"]["CriterionRef"][];
+            outdated: boolean;
+            decided_at: string | null;
+        } | null;
+        CriterionRef: {
+            kind: components["schemas"]["CriterionKind"];
+            subject: string;
+            name: string;
+            version: number;
+        };
+        /** @enum {string} */
+        CriterionKind: "culling_profile" | "forecast" | "perspective";
         RunFollowUp: {
             id: string;
             type: string;
@@ -7629,6 +7916,8 @@ export interface components {
         DecidingCriterion: {
             /** @enum {string} */
             kind: "culling_profile" | "score_forecast";
+            /** @description The culling profile's slug, or `forecast`: where Criteria edits it */
+            subject: string;
             /** @description The culling profile's name; null for the Forecast */
             name: string | null;
             version: number | null;
@@ -7735,6 +8024,194 @@ export interface components {
                 /** @enum {string} */
                 stars_strong_from?: "7" | "10" | "every" | "any";
             };
+        };
+        CriteriaOverview: {
+            profiles: components["schemas"]["CriteriaProfile"][];
+            setup: components["schemas"]["CullingSetup"];
+            forecast: components["schemas"]["CriteriaForecast"];
+            perspectives: components["schemas"]["CriteriaPerspective"][];
+            checked: components["schemas"]["CheckedScope"] & {
+                made_under: components["schemas"]["CriteriaMadeUnder"];
+            };
+        };
+        CriteriaProfile: {
+            slug: string;
+            active: boolean;
+            measured: boolean;
+            version: number;
+            saved_at: string;
+            /** @description The current version is Fixer's own */
+            by_fixer: boolean;
+            /** @description Fixer ships a version it can be restored to */
+            has_fixer_version: boolean;
+            content: components["schemas"]["ProfileContent"];
+        };
+        ProfileContent: {
+            name: string;
+            definition: {
+                dimensions: {
+                    slug: string;
+                    name: string;
+                    question: string;
+                }[];
+                level_sets: {
+                    id: string;
+                    levels: {
+                        [key: string]: string[];
+                    };
+                }[];
+            };
+            rule: {
+                level_sets: {
+                    [key: string]: {
+                        fails_at_most: number;
+                        strong_at_least: number;
+                    };
+                };
+                /** @enum {string} */
+                combine: "every" | "any";
+                filter_rule: {
+                    /** @enum {string} */
+                    type: "all_fail";
+                    dimensions: string[];
+                } | {
+                    /** @enum {string} */
+                    type: "n_fail_unless_strong";
+                    n: number;
+                } | {
+                    /** @enum {string} */
+                    type: "mean_fail";
+                };
+                /** @enum {string} */
+                stars_strong_from?: "7" | "10" | "every" | "any";
+            };
+        };
+        CullingSetup: {
+            /** @description In the order they run */
+            active_profiles: string[];
+            culling_profiles_enabled: boolean;
+            culling_profiles_filter_enabled: boolean;
+        };
+        CriteriaForecast: {
+            version: number;
+            saved_at: string;
+            /** @description The current version is Fixer's own */
+            by_fixer: boolean;
+            /** @description Fixer ships a version it can be restored to */
+            has_fixer_version: boolean;
+            content: components["schemas"]["ForecastContent"];
+        };
+        ForecastContent: {
+            questions: components["schemas"]["ScoreForecastQuestion"][];
+            enabled: boolean;
+            /** @description Keep a photo whose highest chance of reaching high_from_level is at least this */
+            threshold: number;
+            high_from_level: number;
+        };
+        ScoreForecastQuestion: {
+            /** @description Fixed when the question is made; its answers are stored under it */
+            id: string;
+            name: string;
+            perspective_slug: string | null;
+            instructions: string;
+            /** @description Lowest first; 10 of them */
+            levels: string[];
+            /** @description Asked "applies?" first; left out when it does not apply */
+            optional: boolean;
+            /** @description The "applies?" question; null unless optional */
+            applies: string | null;
+        };
+        CriteriaPerspective: {
+            slug: string;
+            active: boolean;
+            version: number;
+            saved_at: string;
+            /** @description The current version is Fixer's own */
+            by_fixer: boolean;
+            /** @description Fixer ships a version it can be restored to */
+            has_fixer_version: boolean;
+            content: components["schemas"]["PerspectiveContent"];
+        };
+        PerspectiveContent: {
+            display_name: string;
+            description: string;
+            prompt_markdown: string;
+        };
+        CheckedScope: {
+            /** @description The culling run these photos come from; null for every photo checked */
+            job_id: string | null;
+            name: string | null;
+            photos: number;
+        };
+        CriterionHistory: {
+            /** @description Newest first */
+            versions: components["schemas"]["CriterionVersion"][];
+            /** @description Fixer's own version, to restore; null when Fixer ships none */
+            fixer: components["schemas"]["ProfileContent"] | components["schemas"]["ForecastContent"] | components["schemas"]["PerspectiveContent"] | null;
+        };
+        CriterionVersion: {
+            version: number;
+            change: string;
+            by_fixer: boolean;
+            created_at: string;
+            current: boolean;
+            content: components["schemas"]["ProfileContent"] | components["schemas"]["ForecastContent"] | components["schemas"]["PerspectiveContent"];
+        };
+        CriteriaEffect: {
+            scope: components["schemas"]["CheckedScope"];
+            /** @description Known at once from stored answers; null while some photos need new answers */
+            instant: {
+                to_kept: number;
+                to_set_aside: number;
+            } | null;
+            answers_needed: number;
+            scores_needed: number;
+            estimate: {
+                seconds: number;
+                /** @enum {string} */
+                basis: "measured" | "typical";
+            };
+        };
+        CriteriaValidationError: {
+            error: string;
+            validation_errors: {
+                field: string;
+                message: string;
+            }[];
+        };
+        CriteriaEffectRequest: {
+            draft: components["schemas"]["CriteriaDraft"];
+        };
+        CriteriaDraft: {
+            /** @enum {string} */
+            kind: "culling_profile";
+            subject: string;
+            content: components["schemas"]["ProfileContent"];
+        } | {
+            /** @enum {string} */
+            kind: "forecast";
+            content: components["schemas"]["ForecastContent"];
+        } | {
+            /** @enum {string} */
+            kind: "perspective";
+            subject: string;
+            content: components["schemas"]["PerspectiveContent"];
+        } | {
+            /** @enum {string} */
+            kind: "setup";
+            /** @description In the order they run */
+            active_profiles: string[];
+            culling_profiles_enabled: boolean;
+            culling_profiles_filter_enabled: boolean;
+        };
+        SaveCriteriaResponse: {
+            /** @description The new version; null for which profiles run */
+            version: number | null;
+        };
+        SaveCriteriaRequest: {
+            draft: components["schemas"]["CriteriaDraft"];
+            /** @description What changed, when the photographer went back to a version or restored Fixer’s */
+            note?: string;
         };
         LrWritebackSettingsResponse: {
             write_stars: boolean;
@@ -7944,19 +8421,6 @@ export interface components {
                 active: boolean;
             }[];
         };
-        ScoreForecastQuestion: {
-            /** @description Fixed when the question is made; its answers are stored under it */
-            id: string;
-            name: string;
-            perspective_slug: string | null;
-            instructions: string;
-            /** @description Lowest first; 10 of them */
-            levels: string[];
-            /** @description Asked "applies?" first; left out when it does not apply */
-            optional: boolean;
-            /** @description The "applies?" question; null unless optional */
-            applies: string | null;
-        };
         SaveScoreForecastQuestionsResponse: components["schemas"]["ScoreForecastQuestionsResponse"] & {
             created: boolean;
             impact: {
@@ -8109,6 +8573,7 @@ export interface components {
             };
             max_workers: number;
             backfill_visual_tags: boolean;
+            redecide_only?: boolean;
         };
         WorkScope: {
             /** @enum {string} */
@@ -8132,6 +8597,9 @@ export interface components {
                 forecast: boolean;
                 model: string | null;
                 readiness: components["schemas"]["PlanReadiness"];
+                redecide_only: boolean;
+                redecided: number;
+                answers_needed: number;
             };
             describe: {
                 reused: number;
@@ -8212,6 +8680,16 @@ export interface components {
             error: string;
             /** @enum {string} */
             code: "no_new_shoot";
+        };
+        NoCheckedPhotosError: {
+            error: string;
+            /** @enum {string} */
+            code: "no_checked_photos";
+        };
+        CriteriaDraftRequest: {
+            run_id: string | null;
+            redecide_only: boolean;
+            perspective_slug?: string | null;
         };
         IdentityBestPhotosResponse: {
             items: components["schemas"]["IdentityBestPhotoItem"][];
