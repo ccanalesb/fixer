@@ -29,6 +29,8 @@ export async function redecideAllPhotos(
     isCancelled: () => boolean;
     onProgress?: (pct: number, message: string) => void;
     yieldState?: EventLoopYieldState;
+    /** Only these photos, of those already decided; every decided photo when absent. */
+    imageKeys?: readonly string[];
   },
 ): Promise<RedecideAllPhotosResult> {
   const t0 = performance.now();
@@ -48,7 +50,8 @@ export async function redecideAllPhotos(
   const scoreForecastAvailable = ids.score_forecast !== null;
   const ctx: CullContext = { stages, pipeline, scoreForecastAvailable };
   const stageVersions = Object.fromEntries(stages.map((s) => [s.stageKey, s.versionId]));
-  const keys = listCulledImageKeys(db);
+  const only = opts.imageKeys ? new Set(opts.imageKeys) : null;
+  const keys = listCulledImageKeys(db).filter((k) => only === null || only.has(k));
   const sentByHand = listSentByHandKeys(db);
   const setAsideByHand = listSetAsideByHandKeys(db);
   const runId = libraryWrite(db, () =>

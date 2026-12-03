@@ -5,6 +5,7 @@
  * The words are the frontend's; this module returns the facts they are built
  * from — a status, the name, the photo counts and the follow-up jobs.
  */
+import { criteriaMadeUnder, type CriteriaMadeUnder } from '../criteria/made-under.js';
 import type { Db } from '../db/connection.js';
 import type { JobRow } from '../db/jobs/jobs.js';
 import { listRunPhotoKeys, runPhotosByDecision } from '../db/library/run-photos.js';
@@ -117,6 +118,8 @@ export interface RunView {
   provider_model: string | null;
   photo_run: boolean;
   summary: RunSummary | null;
+  /** On a run's own page, for a run that decides photos: the criteria its photos were decided under. */
+  criteria: CriteriaMadeUnder | null;
   follow_ups: RunFollowUp[];
 }
 
@@ -170,6 +173,10 @@ export function buildRunView(
     provider_model: str(meta['provider_model']),
     photo_run: photoRun,
     summary,
+    criteria:
+      opts.detail && summary && opts.libraryDb && CULLS.has(job.type)
+        ? criteriaMadeUnder(opts.libraryDb, listRunPhotoKeys(opts.libraryDb, job.id))
+        : null,
     follow_ups: (opts.followUps ?? []).map((f) => ({ id: f.id, type: f.type, status: runStatusOf(f) })),
   };
 }
