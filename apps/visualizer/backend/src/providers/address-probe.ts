@@ -19,22 +19,53 @@ export async function runAddressProbe(
   endpoint: Omit<HttpEndpoint, 'baseUrl'>,
   storedBase: string,
 ): Promise<AddressProbeResult> {
+  const { answered, url, error } = await askModelList(endpoint, storedBase);
+  return { answered, url, error };
+}
+
+export interface OfferedModels {
+  /** The server answered its models listing. */
+  answers: boolean;
+  /** Model ids it lists, in its order. */
+  models: string[];
+  error: string | null;
+}
+
+/** The models a server lists at the address the probe uses: OpenAI's `data[].id`, or Ollama's `models[].name`. */
+export async function listOfferedModels(endpoint: Omit<HttpEndpoint, 'baseUrl'>, storedBase: string): Promise<OfferedModels> {
+  const { answered, error, body } = await askModelList(endpoint, storedBase);
+  if (!answered) return { answers: false, models: [], error };
+  const record = (body ?? {}) as { data?: unknown; models?: unknown };
+  const rows = Array.isArray(record.data) ? record.data : Array.isArray(record.models) ? record.models : [];
+  const ids = rows
+    .map((row) => {
+      const r = (row ?? {}) as { id?: unknown; name?: unknown };
+      return typeof r.id === 'string' ? r.id : typeof r.name === 'string' ? r.name : null;
+    })
+    .filter((id): id is string => id !== null && id.trim() !== '');
+  return { answers: true, models: [...new Set(ids)], error: null };
+}
+
+async function askModelList(
+  endpoint: Omit<HttpEndpoint, 'baseUrl'>,
+  storedBase: string,
+): Promise<AddressProbeResult & { body: unknown }> {
   const root = normalizeBaseUrlInput(storedBase).replace(/\/+$/, '');
   const probeEndpoint: HttpEndpoint = { ...endpoint, baseUrl: root };
   const paths = root.endsWith('/v1') ? ['/models'] : ['/v1/models', '/models'];
   let lastError: string | null = null;
   for (const path of paths) {
     try {
-      await requestJson(probeEndpoint, path, {
+      const body = await requestJson(probeEndpoint, path, {
         onHttpError: (res) => new Error(`${res.status} ${res.statusText}`),
         onTransportError: (e) => new Error(transportFailureInWords(e)),
       });
-      return { answered: true, url: `${root}${path}`, error: null };
+      return { answered: true, url: `${root}${path}`, error: null, body };
     } catch (e) {
       lastError = e instanceof Error ? e.message : String(e);
     }
   }
-  return { answered: false, url: null, error: lastError };
+  return { answered: false, url: null, error: lastError, body: null };
 }
 
 /**

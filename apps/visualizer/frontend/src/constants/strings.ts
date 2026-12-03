@@ -677,7 +677,7 @@ export const CATALOG_CACHE_STAT_SIZE_HELPER = 'Disk space used'
 export const CATALOG_CACHE_PROGRESS_LABEL = 'Cache Progress'
 export const CATALOG_CACHE_LOCATION_PREFIX = 'Cache Location:'
 export const CATALOG_CACHE_NAS_TROUBLESHOOTING =
-  'Network share (NAS) paths must be mounted and readable on this Mac. If the embed job skips most images, check that the photos in your catalog open from this Mac.'
+  'Network share (NAS) paths must be mounted and readable on this Mac. If preparing your photos skips most of them, check that the photos in your catalog open from this Mac.'
 export const CATALOG_CACHE_NAS_TROUBLESHOOTING_LINK_LABEL = 'Storage & mount troubleshooting'
 export const CATALOG_CACHE_NAS_TROUBLESHOOTING_DOC_URL =
   'https://github.com/ccanalesb/fixer/blob/master/docs/STORAGE_MOUNT_REQUIREMENTS.md'
@@ -762,12 +762,15 @@ export const NAV_PROVIDERS = 'Providers'
 export const PROVIDER_TITLE = 'Provider Configuration'
 export const PROVIDER_STATUS_AVAILABLE = 'Available'
 export const PROVIDER_STATUS_NEEDS_KEY = 'Needs a key'
+export const PROVIDER_STATUS_CHECKING = 'Checking…'
 export const PROVIDER_MODELS_HEADING = 'Models'
 export const PROVIDER_FALLBACK_HEADING = 'Fallback Order'
 export const PROVIDER_FALLBACK_DESCRIPTION = 'When a provider fails, requests cascade in this order.'
 export const PROVIDER_SOURCE_CONFIG = 'built-in'
 export const PROVIDER_SOURCE_USER = 'user-added'
 export const PROVIDER_NO_MODELS = 'No models available'
+export const PROVIDER_NO_MODELS_OFFERED = (count: number) =>
+  `None added yet. Its server offers ${count === 1 ? 'one' : count.toLocaleString('en-US')}; pick ${count === 1 ? 'it' : 'one'} below.`
 export const PROVIDER_COL_MODEL = 'Model'
 export const PROVIDER_COL_VISION = 'Vision'
 export const PROVIDER_COL_SOURCE = 'Source'
@@ -779,6 +782,7 @@ export const PROVIDER_MODEL_AUTO_FIRST = 'Auto (first available)'
 export const PROVIDER_MOVE_UP = 'Move provider up in fallback order'
 export const PROVIDER_MOVE_DOWN = 'Move provider down in fallback order'
 export const PROVIDER_REMOVE_MODEL = 'Remove user-added model'
+export const PROVIDER_ADD_MODEL_OFFERED = 'Its server offers'
 export const PROVIDER_ADD_MODEL_ID_LABEL = 'Model ID'
 export const PROVIDER_ADD_MODEL_NAME_LABEL = 'Display name'
 export const PROVIDER_ADD_MODEL_VISION_LABEL = 'Supports vision'
@@ -1100,7 +1104,7 @@ export const TASK_TURN_ON_IN_SETTINGS = 'Turn on'
 export const THIS_APP_CARD_TITLE = 'This app'
 export const THIS_APP_CARD_LEAD =
   'What this app serves on its own System One endpoint. Add one as a folder in Hugging Face format ' +
-  '(model.safetensors, processor/, config) or a Hugging Face id; it is converted once in a job, which needs uv. ' +
+  '(model.safetensors, processor/, config) or a Hugging Face id. Fixer converts it once, in the background; that needs the uv tool installed on this Mac. ' +
   'Today only SmolVLM (Idefics3) models with a decision head convert.'
 export const THIS_APP_BUILT_IN = 'Built in'
 export const THIS_APP_USED_BY = (names: string) => `Used by ${names}`
@@ -1374,6 +1378,7 @@ export const REVIEW_AND_START_LEAD =
   'What Fixer will do, on which photos, with which models and criteria, and how long it takes. Your choices are kept if you leave.'
 export const REVIEW_AND_START_LEAD_LAST = 'Your choices from last time. Change anything before you start.'
 export const REVIEW_AND_START_LEAD_DRAFT = 'As you left it. Change anything before you start.'
+export const REVIEW_AND_START_LEAD_SAME = 'Same choices as last time. Change anything before you start.'
 export const REVIEW_AND_START_DISCARD = 'Discard changes'
 export const REVIEW_AND_START_LOADING = 'Loading your request…'
 

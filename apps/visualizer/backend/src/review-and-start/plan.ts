@@ -31,6 +31,7 @@ import {
   selectCatalogKeysMissingVisualTags,
 } from '../jobs/handlers/common.js';
 import { selectKeysWithDescribeWork, selectKeysWithScoreWork } from '../jobs/handlers/work-keys.js';
+import { dropFilteredPhotosFromDescribeAndScoringSelection } from '../jobs/handlers/common.js';
 import { resolveModel } from '../providers/resolution.js';
 import { ProviderRegistry } from '../providers/registry.js';
 import { listSystemOneModels, SystemOneError, THIS_APP_ENDPOINT } from '../systemone/client.js';
@@ -284,11 +285,14 @@ export async function planWorkRequest(db: Db, request: WorkRequest): Promise<Wor
   const on = stagesOn(config);
   const cullOn = on.culling_profile || on.score_forecast;
   const nonVoid = scopePairs(db, request, { excludeVoidSubstance: true }).map(([k]) => k);
+  const nonVoidKeys = new Set(nonVoid);
   let cullNew = 0;
   let cullReused = 0;
   let redecided = 0;
   let answersNeeded = 0;
   let cullLeft = 0;
+  let describeWork = describeNew;
+  let scoreWork = scoreNew;
   if (cullOn && request.redecide_only) {
     const culled = new Set(listCulledImageKeys(db));
     const { needsAnswers } = cullWork(db, choice, nonVoid);
@@ -307,6 +311,12 @@ export async function planWorkRequest(db: Db, request: WorkRequest): Promise<Wor
     const decisions = loadPhotoDecisions(db, nonVoid);
     cullReused = nonVoid.filter((k) => !toCheck.has(k) && decisions.get(k)?.decision !== 'not_checked').length;
     cullLeft = photos - cullNew - cullReused;
+    // Describing and scoring run on the photos culling keeps: those it checks now and those already kept.
+    const notChecked = pairs.filter(([k]) => !toCheck.has(k) && nonVoidKeys.has(k));
+    const keptBefore = new Set(dropFilteredPhotosFromDescribeAndScoringSelection(db, notChecked).kept.map(([k]) => k));
+    const runsOn = (k: string) => toCheck.has(k) || keptBefore.has(k);
+    describeWork = describeNew.filter(runsOn);
+    scoreWork = scoreNew.filter(runsOn);
   }
   const all = listCullProfiles(db).map((p) => ({
     slug: p.slug,
@@ -385,7 +395,7 @@ export async function planWorkRequest(db: Db, request: WorkRequest): Promise<Wor
       model: vision.model,
       readiness: describeReadiness,
       reused: request.describe ? photos - describeNew.length : 0,
-      new: describeNew.length,
+      new: describeWork.length,
     },
     score: {
       chosen: request.score,
@@ -393,13 +403,13 @@ export async function planWorkRequest(db: Db, request: WorkRequest): Promise<Wor
       perspectives,
       readiness: scoreLineReadiness,
       reused: request.score ? photos - scoreNew.length : 0,
-      new: scoreNew.length,
+      new: scoreWork.length,
     },
     ready,
     estimate: estimateRun({
       cull: cullNew,
-      describe: describeNew.length,
-      score: scoreNew.length * Math.max(perspectives.length, 1),
+      describe: describeWork.length,
+      score: scoreWork.length * Math.max(perspectives.length, 1),
     }),
   };
 }

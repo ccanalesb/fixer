@@ -153,6 +153,20 @@ describe('several active culling profiles on Criteria', () => {
   });
 });
 
+describe('planning a run after photos are set aside', () => {
+  it('leaves the photos culling set aside out of what it describes', async () => {
+    await addPhoto('a');
+    await addPhoto('b');
+    await runJob('batch_cull_photos_before_scoring');
+    expect(verdicts().map((v) => v.verdict)).toEqual(['filtered', 'filtered']);
+    await addPhoto('c');
+
+    const plan = await withLib((db) => planWorkRequest(db, DEFAULT_WORK_REQUEST));
+    expect(plan.cull).toMatchObject({ on: true, new: 1, reused: 2 });
+    expect(plan.describe).toMatchObject({ new: 1, reused: 0 });
+  });
+});
+
 describe('a run that chooses its culling profiles', () => {
   const weddingsOnly: WorkRequest = { ...DEFAULT_WORK_REQUEST, describe: false, score: false, culling_profiles: ['weddings'] };
 

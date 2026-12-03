@@ -38,8 +38,11 @@ export const WorkRequest = z
 export const WorkRequestResponse = z
   .object({
     request: WorkRequest,
-    /** Where the request came from: the draft being edited, the last run's choices, or Fixer's defaults. */
-    source: z.enum(['draft', 'last', 'default']),
+    /**
+     * Where the request came from: the draft being edited, a draft Fixer made with the last run's
+     * choices for photos it offered and not changed since, the last run's choices, or Fixer's defaults.
+     */
+    source: z.enum(['draft', 'same_as_last', 'last', 'default']),
   })
   .openapi('WorkRequestResponse');
 
@@ -148,6 +151,14 @@ export const NewShootResponse = z
 export const NoNewShootError = z
   .object({ error: z.string(), code: z.literal('no_new_shoot') })
   .openapi('NoNewShootError');
+
+export const ArchiveRestResponse = z
+  .object({
+    /** The last run's choices on the whole archive. */
+    request: WorkRequest,
+    plan: WorkPlan,
+  })
+  .openapi('ArchiveRestResponse');
 
 export const CriteriaDraftRequest = z
   .object({

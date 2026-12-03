@@ -9,12 +9,15 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import Database from 'better-sqlite3';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from '../src/app.js';
 import { initJobsDb } from '../src/db/jobs/jobs.js';
 import { insertProviderModel } from '../src/db/jobs/provider-models.js';
+import { upsertProviderAddressProbe } from '../src/db/jobs/provider-probes.js';
 import { applyModelOrder } from '../src/providers/registry.js';
 import {
   CLOUD_PROVIDER,
@@ -480,10 +483,67 @@ describe('GET /api/providers/{id}/health', () => {
     expect(body.error).toBeTruthy();
   });
 
+  it('asks the server now, rather than repeating that it answered when it was added', async () => {
+    const db = initJobsDb(jobsDbPath);
+    upsertProviderAddressProbe(db, {
+      provider_id: 'local',
+      answered: true,
+      answered_url: 'http://127.0.0.1:1/v1/models',
+      probed_at: '2026-01-01T00:00:00.000Z',
+      error: null,
+    });
+    db.close();
+
+    const body = await json<{ reachable: boolean; error: string }>(await send('GET', '/api/providers/local/health'));
+    expect(body.reachable).toBe(false);
+    expect(body.error).toBeTruthy();
+    const provider = (await json<{ id: string; address_probe: { answered: boolean } }[]>(await send('GET', '/api/providers/'))).find(
+      (p) => p.id === 'local',
+    );
+    expect(provider?.address_probe.answered).toBe(false);
+  });
+
   it('404s for an unknown provider', async () => {
     const res = await send('GET', '/api/providers/nope/health');
     expect(res.status).toBe(404);
     expect(await json(res)).toEqual({ error: 'Unknown provider' });
+  });
+});
+
+describe('GET /api/providers/{id}/models/offered', () => {
+  it('lists the models the server offers at a host-only Ollama address', async () => {
+    const server = createServer((req, res) => {
+      if (req.url !== '/v1/models') {
+        res.writeHead(404).end();
+        return;
+      }
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ object: 'list', data: [{ id: 'llava:7b' }, { id: 'qwen2.5vl:7b' }] }));
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    try {
+      const port = (server.address() as AddressInfo).port;
+      writeProviders({
+        providers: { local: { ...LOCAL_PROVIDER, base_url: { from: 'literal', value: `http://127.0.0.1:${port}` } } },
+      });
+      const res = await send('GET', '/api/providers/local/models/offered');
+      expect(res.status).toBe(200);
+      expect(await json(res)).toEqual({ answers: true, models: ['llava:7b', 'qwen2.5vl:7b'], error: null });
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  it('says the server is not answering, with no models', async () => {
+    const body = await json<{ answers: boolean; models: string[]; error: string | null }>(
+      await send('GET', '/api/providers/local/models/offered'),
+    );
+    expect(body).toMatchObject({ answers: false, models: [] });
+    expect(body.error).toBeTruthy();
+  });
+
+  it('404s for an unknown provider', async () => {
+    expect((await send('GET', '/api/providers/nope/models/offered')).status).toBe(404);
   });
 });
 
