@@ -5,6 +5,7 @@ import {
   catalogHasAppStars,
   liveMatchesWritten,
   notFoundState,
+  ownMarks,
   stayPendingOnFileWriteFailure,
   syncWrittenFromLiveCatalog,
   userChangedAfterWrite,
@@ -110,23 +111,22 @@ export async function planStarsPhoto(
     }
   }
 
-  if (live.rating !== null) {
-    if (catalog && rating !== null && catalogHasAppStars(catalog, imageKey, rating)) {
-      return adoptWrittenStarsState(imageKey, rating, starsVersionId, row);
-    }
-    if (rating !== null && live.rating !== rating) {
-      return {
-        image_key: imageKey,
-        kind: 'stars',
-        status: 'skipped',
-        before_pick: null,
-        before_rating: row?.written_at ? row.before_rating : live.rating,
-        written_pick: null,
-        written_rating: row?.written_rating ?? null,
-        stars_profile_version_id: row?.stars_profile_version_id ?? starsVersionId,
-        written_at: row?.written_at ?? null,
-      };
-    }
+  if (live.rating !== null && catalog && catalogHasAppStars(catalog, imageKey, rating)) {
+    return adoptWrittenStarsState(imageKey, rating, starsVersionId, row);
+  }
+  // Stars or a flag the photographer set by hand keep Fixer's stars off, even the same stars.
+  if (live.rating !== null || (catalog && ownMarks(catalog, imageKey).reject)) {
+    return {
+      image_key: imageKey,
+      kind: 'stars',
+      status: 'skipped',
+      before_pick: null,
+      before_rating: row?.written_at ? row.before_rating : live.rating,
+      written_pick: null,
+      written_rating: row?.written_rating ?? null,
+      stars_profile_version_id: row?.stars_profile_version_id ?? starsVersionId,
+      written_at: row?.written_at ?? null,
+    };
   }
 
   if (!writeNow || !catalog) {

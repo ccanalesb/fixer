@@ -113,8 +113,10 @@ export async function previewLrWriteback(
       o.reject === 'protected' ? 'reject' : o.stars === 'protected' ? 'stars' : null;
     if (guarded) {
       out.protected_count += 1;
+      const other: WritebackKind = guarded === 'stars' ? 'reject' : 'stars';
+      const kind = !o.ownMarks[guarded] && o.ownMarks[other] ? other : guarded;
       if (out.protected.length < PROTECTED_LIST_SIZE) {
-        out.protected.push({ image_key: o.imageKey, filename: filenameOf(db, o.imageKey), kind: guarded });
+        out.protected.push({ image_key: o.imageKey, filename: filenameOf(db, o.imageKey), kind });
       }
     }
   };
