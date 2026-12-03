@@ -507,6 +507,26 @@ describe('GET /api/providers/models/description', () => {
     expect(body.models.some((m) => m.provider_id === 'empty')).toBe(false);
   });
 
+  it('leaves out culling endpoints, which cannot describe', async () => {
+    writeProviders({
+      providers: {
+        local: LOCAL_PROVIDER,
+        cull: {
+          name: 'Cull host',
+          protocol: 'system_one',
+          enabled: true,
+          base_url: { from: 'literal', value: 'http://127.0.0.1:1' },
+          auth: { mode: 'none' },
+        },
+      },
+      fallback_order: ['local'],
+    });
+    seedJobsDb([...DEFAULT_LOCAL_MODELS, { provider_id: 'cull', model_id: 'cull-model', model_name: 'cull-model' }]);
+    const body = await json<{ models: { provider_id: string }[] }>(await send('GET', '/api/providers/models/description'));
+    expect(body.models.map((m) => m.provider_id)).not.toContain('cull');
+    expect(body.models.map((m) => m.provider_id)).toContain('local');
+  });
+
   it('flattens every provider model with its tool-calling capability', async () => {
     const res = await send('GET', '/api/providers/models/description');
     expect(res.status).toBe(200);

@@ -287,6 +287,23 @@ describe('Stop and Resume', () => {
   });
 });
 
+describe('a culling run whose model fails at the start', () => {
+  it('stops naming the stage and the layer that failed, and Retry clears it', async () => {
+    rmSync(join(dir, 'models'), { recursive: true, force: true });
+    await addPhoto('a', PASS);
+    const id = await withJobsDb((db) => createJob(db, 'batch_cull_photos_before_scoring', {}));
+    await withJobsDb((db) => tick(db, new JobRunner(db)));
+
+    const run = (await getRun(id)) as RunBody & { problem: { layer: string; stage: string; message: string } | null };
+    expect(run.status).toBe('failed');
+    expect(run.problem).toMatchObject({ layer: 'model', stage: 'culling_profile' });
+    expect(run.problem!.message).toBe("Culling profile: Fixer doesn't offer culling-model.");
+
+    expect((await app.request(`/api/jobs/${id}/retry`, { method: 'POST' })).status).toBe(200);
+    expect(((await getRun(id)) as RunBody & { problem: unknown }).problem).toBeNull();
+  });
+});
+
 describe('the runs list', () => {
   it('lists a follow-up under the run that queued it, not as a run of its own', async () => {
     const { parent, child, sync } = await withJobsDb((db) => ({

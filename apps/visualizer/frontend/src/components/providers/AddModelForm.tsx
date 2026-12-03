@@ -23,8 +23,8 @@ export function AddModelForm({ onAdd }: AddModelFormProps) {
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     const trimmedId = modelId.trim();
-    const trimmedName = displayName.trim();
-    if (!trimmedId || !trimmedName || submitting) return;
+    const trimmedName = displayName.trim() || trimmedId;
+    if (!trimmedId || submitting) return;
     setSubmitting(true);
     setSubmitError(null);
     try {

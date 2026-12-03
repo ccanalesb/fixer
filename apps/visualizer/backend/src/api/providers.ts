@@ -221,13 +221,14 @@ const descriptionModelsRoute = createRoute({
   }),
 });
 
-/** Every user-configured model across every provider, for the description selector. */
+/** Every user-configured model across every describing provider, for the description selector. */
 providersRoutes.openapi(descriptionModelsRoute, async (c) => {
   const registry = new ProviderRegistry();
   const result: z.infer<typeof DescriptionModelsResponse>['models'] = [];
 
   for (const provider of await registry.listProviders()) {
     const pid = provider.id;
+    if (registry.providerConfig(pid)?.protocol === 'system_one') continue;
     const modelsList = await registry.listModels(pid);
 
     const seen = new Set<string>();

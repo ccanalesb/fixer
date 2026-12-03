@@ -26,6 +26,7 @@ export function makeRun(overrides: Partial<Run> = {}): Run {
     follow_ups: [],
     pause: null,
     wait: null,
+    problem: null,
     preparation: null,
     ...overrides,
   }

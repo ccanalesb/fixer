@@ -155,8 +155,8 @@ export interface LibraryConfig {
   dbPath: string | null;
   mountPoint: string | null;
   workers: number;
-  /** Falls back to the dataclass default, not null — see `getVisionModel`. */
-  visionModel: string;
+  /** `vision_model`, or null when config.yaml names none. */
+  visionModel: string | null;
   visionCacheDir: string;
   visionCacheEnabled: boolean;
   ollamaHost: string;
@@ -217,8 +217,6 @@ export function updateConfigYamlCullingModel(
 
 const CONFIG_DEFAULTS = {
   workers: 4,
-  // Default when neither env nor config.yaml names a model.
-  visionModel: 'gemma3:27b',
   stackBurstDeltaMs: 2000,
   visionCacheEnabled: true,
   ollamaHost: 'http://localhost:11434',
@@ -247,10 +245,7 @@ export function loadLibraryConfig(configPath = defaultConfigYamlPath()): Library
     // A mount point is an absolute filesystem location; never repo-relative.
     mountPoint: typeof raw.mount_point === 'string' ? expandUser(raw.mount_point) : null,
     workers: typeof raw.workers === 'number' ? raw.workers : CONFIG_DEFAULTS.workers,
-    visionModel:
-      typeof raw.vision_model === 'string' && raw.vision_model
-        ? raw.vision_model
-        : CONFIG_DEFAULTS.visionModel,
+    visionModel: typeof raw.vision_model === 'string' && raw.vision_model ? raw.vision_model : null,
     visionCacheDir:
       typeof raw.vision_cache_dir === 'string'
         ? expandUser(raw.vision_cache_dir)
@@ -321,11 +316,11 @@ export function expandUserPath(p: string): string {
  * both for the describe path specifically, which is how the
  * `/api/descriptions/{key}/generate` route honours a per-request `model`.
  */
-export function getVisionModel(): string {
+export function getVisionModel(): string | null {
   return process.env.VISION_MODEL ?? loadLibraryConfig(config.LT_CONFIG_YAML).visionModel;
 }
 
-export function getDescriptionModel(): string {
+export function getDescriptionModel(): string | null {
   return process.env.DESCRIPTION_VISION_MODEL ?? getVisionModel();
 }
 

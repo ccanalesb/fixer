@@ -9,7 +9,8 @@ export interface AddressProbeResult {
 }
 
 /**
- * Try `{base}/v1/models`, then `{base}/models`, using the provider's auth headers.
+ * Try `{base}/v1/models`, then `{base}/models` (only the latter when the base already ends in `/v1`),
+ * using the provider's auth headers.
  *
  * `storedBase` is the literal value from `providers.json`; probe paths are built
  * from it, not from `resolveBaseUrl`, so a host-only Ollama address still hits `/v1`.
@@ -20,7 +21,7 @@ export async function runAddressProbe(
 ): Promise<AddressProbeResult> {
   const root = normalizeBaseUrlInput(storedBase).replace(/\/+$/, '');
   const probeEndpoint: HttpEndpoint = { ...endpoint, baseUrl: root };
-  const paths = ['/v1/models', '/models'] as const;
+  const paths = root.endsWith('/v1') ? ['/models'] : ['/v1/models', '/models'];
   let lastError: string | null = null;
   for (const path of paths) {
     try {

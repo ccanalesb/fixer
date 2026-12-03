@@ -33,7 +33,7 @@ import {
 } from '../checkpoint.js';
 import type { JobRunner } from '../runner.js';
 import { RunInterruptedError } from '../interruption.js';
-import { aiFailureOf, type AiFailure } from '../../providers/ai-failure.js';
+import { aiFailureOf, unusableAnswersFailure, type AiFailure } from '../../providers/ai-failure.js';
 import {
   asMetadata,
   cullStep,
@@ -216,7 +216,7 @@ export async function handleSingleDescribe(
 export const BATCH_DESCRIBE_CHECKPOINT_MISMATCH =
   'checkpoint mismatch: batch_describe fingerprint changed, starting fresh';
 
-/** Give up once this many describes fail back to back; the provider is down. */
+/** Pause once this many describes fail back to back: the AI's answers are not usable. */
 const CONSECUTIVE_FAILURE_LIMIT = 10;
 
 const BACKFILL_FORCE_CONFLICT_MSG =
@@ -455,6 +455,7 @@ export async function runDescribePass(
   let skipped = 0;
   let failed = 0;
   let consecutiveFailures = 0;
+  let lastFailure = '';
   let completed = 0;
   let stop = false;
   let interruption: AiFailure | null = null;
@@ -556,6 +557,7 @@ export async function runDescribePass(
       } else {
         failed += 1;
         consecutiveFailures += 1;
+        lastFailure = attempt.error ?? '';
         log('warning', `${key}: ${attempt.error}`);
       }
 
@@ -581,13 +583,10 @@ export async function runDescribePass(
     log('info', `${telemetry.silentCompressionSkips} images already compressed, skipped.`);
   }
 
-  if (described === 0 && consecutiveFailures >= CONSECUTIVE_FAILURE_LIMIT) {
-    runner.failJob(
-      jobId,
-      `Aborted after ${consecutiveFailures} consecutive failures with 0 successful ` +
-        'descriptions — check file paths and provider connectivity',
+  if (consecutiveFailures >= CONSECUTIVE_FAILURE_LIMIT) {
+    throw new RunInterruptedError(
+      await unusableAnswersFailure({ detail: lastFailure, providerId, model: providerModel }),
     );
-    return null;
   }
 
   const summary: BatchDescribeResult = {
