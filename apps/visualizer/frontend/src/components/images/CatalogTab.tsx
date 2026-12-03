@@ -7,7 +7,7 @@ import {
 } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ImagesAPI, PerspectivesAPI } from '../../services/api';
-import { ImageDetailModal, ImageTile, fromCatalogListRow, modalPropsFor, useListNav } from '../image-view';
+import { ImageDetailModal, ImageTile, fromCatalogListRow, modalPropsFor, useHistoryListNav } from '../image-view';
 import { Pagination } from '../ui/Pagination';
 import { TileGrid } from '../ui/TileGrid';
 import { useQuery } from '../../data';
@@ -439,18 +439,19 @@ export function CatalogTab({ onPostedFilterChange }: CatalogTabProps = {}) {
   const catalogPage = useQuery(listQueryKey, () => ImagesAPI.listCatalog(listParams));
   const images = catalogPage.images;
   const total = catalogPage.total;
-  const listNav = useListNav(images.map((im) => im.key));
+  const listNav = useHistoryListNav(images.map((im) => im.key));
   const { open: openPhoto } = listNav;
 
   useEffect(() => {
     const sp = new URLSearchParams(location.search);
     const raw = sp.get('image_key');
     if (!raw) return;
-    openPhoto(raw);
     sp.delete('image_key');
     const next = sp.toString();
-    navigate({ pathname: location.pathname, search: next ? `?${next}` : '' }, { replace: true });
-  }, [location.search, location.pathname, navigate, openPhoto]);
+    const photos = { pathname: location.pathname, search: next ? `?${next}` : '' };
+    navigate(photos, { replace: true });
+    navigate(photos, { state: { openPhoto: raw, photoPushed: true } });
+  }, [location.search, location.pathname, navigate]);
 
   const postedCommitted = filterValues.posted as boolean | undefined;
   useEffect(() => {
