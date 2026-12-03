@@ -181,7 +181,7 @@ async function visionModel(
   }
   const probe = await registry.probeConnection(providerId);
   if (!probe.ok) {
-    const detail = probe.detail ? `: ${probe.detail}` : '.';
+    const detail = probe.detail ? `: ${probe.detail}.` : '.';
     return { model: planModel, readiness: notReady(`${name} is not answering${detail}`, 'ai_helpers') };
   }
   return { model: planModel, readiness: READY };
