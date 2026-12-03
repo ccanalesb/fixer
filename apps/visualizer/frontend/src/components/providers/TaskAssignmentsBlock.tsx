@@ -12,6 +12,7 @@ import {
 } from '../../services/api'
 import { keys, useQuery } from '../../data'
 import { useJobSocket } from '../../hooks/useJobSocket'
+import { useScrollToId } from '../../hooks/useScrollToId'
 import type { Job } from '../../types/job'
 import {
   REVIEW_AND_START_ROUTE,
@@ -138,11 +139,7 @@ function TaskAssignmentsBlockInner({
     void refreshAppModels()
   }, [refreshAppModels])
 
-  useEffect(() => {
-    if (hash.startsWith('#task-')) {
-      document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-    }
-  }, [hash, stageModels])
+  useScrollToId(hash.startsWith('#task-') ? hash.slice(1) : null, 'center')
 
   const onJobUpdated = useCallback(
     (job: Job) => {
