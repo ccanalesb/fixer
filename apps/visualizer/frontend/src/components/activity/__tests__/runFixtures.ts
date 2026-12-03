@@ -21,6 +21,7 @@ export function makeRun(overrides: Partial<Run> = {}): Run {
     photo_run: true,
     summary: { photos: 412, kept: 40, set_aside: 187, to_do: 185 },
     criteria: null,
+    culling_profiles: null,
     follow_ups: [],
     pause: null,
     wait: null,

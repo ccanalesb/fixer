@@ -9,7 +9,7 @@ import { jobForRequest, normalizeWorkRequest, type RunStage, type WorkRequest } 
 import { listPhotoFolders } from '../review-and-start/folders.js';
 import { draftForCriteria } from '../review-and-start/criteria-draft.js';
 import { draftForNewShoot, findNewShoot } from '../review-and-start/new-shoot.js';
-import { runName } from './criteria.js';
+import { runName, runProfiles } from './criteria.js';
 import { planWorkRequest } from '../review-and-start/plan.js';
 import { currentWorkRequest, discardDraft, recordStarted, saveDraft } from '../review-and-start/store.js';
 import { enqueueJob } from './jobs.js';
@@ -188,7 +188,7 @@ reviewAndStartRoutes.openapi(draftCriteriaRoute, (c) => {
   const db = c.get('libraryDb');
   const body = c.req.valid('json');
   const choice = { run_id: body.run_id, redecide_only: body.redecide_only, perspective_slug: body.perspective_slug ?? null };
-  if (!draftForCriteria(db, choice, runName)) {
+  if (!draftForCriteria(db, choice, runName, runProfiles)) {
     return c.json({ error: 'No photos have been checked yet.', code: 'no_checked_photos' as const }, 404);
   }
   return c.json(currentWorkRequest(db), 200);

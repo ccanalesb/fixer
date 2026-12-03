@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Button } from '../ui/Button'
+import { Badge } from '../ui/badges'
 import {
+  CRITERIA_FOLLOWS_RUBRIC,
   CRITERIA_FORECAST_LEVEL,
   CRITERIA_FORECAST_ON,
   CRITERIA_FORECAST_THRESHOLD,
@@ -19,9 +21,11 @@ import {
   SFQ_REMOVE_TITLE,
   SFQ_TAB_LEVELS,
   SFQ_TAB_QUESTIONS,
+  CRITERIA_UNLINK_NOTE,
+  CRITERIA_WRITTEN_BY_YOU,
 } from '../../constants/strings'
 import { EmptyDot, Segmented } from '../cull/Segmented'
-import { emptyLevels, newDraftQuestion, type DraftQuestion } from '../cull/forecastQuestionsDraft'
+import { emptyLevels, followsRubric, newDraftQuestion, type DraftQuestion } from '../cull/forecastQuestionsDraft'
 import type { ForecastEdit } from './forecastEdit'
 
 type Tab = 'questions' | 'levels'
@@ -45,6 +49,9 @@ export function ForecastFields({
   const setDraft = (fn: (d: DraftQuestion[]) => DraftQuestion[]) => onChange((e) => ({ ...e, questions: fn(e.questions) }))
   const update = (key: string, change: Partial<DraftQuestion>) =>
     setDraft((d) => d.map((q) => (q.key === key ? { ...q, ...change } : q)))
+  /** A change to what the model is asked: written by hand, so the question no longer follows its rubric. */
+  const write = (key: string, change: Partial<DraftQuestion>) => update(key, { ...change, linked: false })
+  const perspectiveName = (slug: string) => perspectives.find((p) => p.slug === slug)?.name ?? slug
   const errorsFor = (q: DraftQuestion, suffix?: string) =>
     q.id ? fieldErrors.filter((e) => (suffix ? e.field === `${q.id}.${suffix}` : e.field.split('.')[0] === q.id)) : []
   const levelsQuestion = draft.find((q) => q.key === levelsKey) ?? draft[0]
@@ -153,15 +160,22 @@ export function ForecastFields({
                     ))}
                   </select>
                   <span className="text-xs text-text-tertiary">{SFQ_PERSPECTIVE_HINT}</span>
+                  {q.perspective_slug !== null ? (
+                    followsRubric(q) ? (
+                      <Badge>{CRITERIA_FOLLOWS_RUBRIC(perspectiveName(q.perspective_slug))}</Badge>
+                    ) : (
+                      <Badge variant="accent">{CRITERIA_WRITTEN_BY_YOU}</Badge>
+                    )
+                  ) : null}
                 </div>
                 <textarea
                   className={`${INPUT} min-h-[52px]`}
                   aria-label={`${SFQ_QUESTION} · ${q.name}`}
                   value={q.instructions}
-                  onChange={(e) => update(q.key, { instructions: e.target.value })}
+                  onChange={(e) => write(q.key, { instructions: e.target.value })}
                 />
                 <label className="flex items-center gap-2 text-text-secondary">
-                  <input type="checkbox" checked={q.optional} onChange={(e) => update(q.key, { optional: e.target.checked })} />
+                  <input type="checkbox" checked={q.optional} onChange={(e) => write(q.key, { optional: e.target.checked })} />
                   {SFQ_OPTIONAL}
                 </label>
                 {q.optional ? (
@@ -171,7 +185,7 @@ export function ForecastFields({
                       className={`${INPUT} min-h-[52px]`}
                       aria-label={`${SFQ_APPLIES} · ${q.name}`}
                       value={q.applies ?? ''}
-                      onChange={(e) => update(q.key, { applies: e.target.value })}
+                      onChange={(e) => write(q.key, { applies: e.target.value })}
                     />
                   </div>
                 ) : null}
@@ -185,6 +199,7 @@ export function ForecastFields({
             <Button type="button" size="sm" variant="secondary" onClick={add}>
               {SFQ_ADD}
             </Button>
+            <p className="text-xs text-text-tertiary">{CRITERIA_UNLINK_NOTE}</p>
           </div>
         ) : null}
 
@@ -209,7 +224,7 @@ export function ForecastFields({
                     aria-invalid={!text.trim()}
                     value={text}
                     onChange={(e) =>
-                      update(levelsQuestion.key, {
+                      write(levelsQuestion.key, {
                         levels: levelsQuestion.levels.map((l, k) => (k === i ? e.target.value : l)),
                       })
                     }

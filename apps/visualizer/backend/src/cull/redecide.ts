@@ -11,7 +11,8 @@ import { libraryWrite } from '../db/library/write.js';
 import { createEventLoopYieldState, pollCancelAndYield, type EventLoopYieldState } from '../utils/yield.js';
 import { decideAndStorePhoto, type CullContext } from './persist.js';
 import { addDecision, emptyVerdictTally, type VerdictTally } from './verdict-tally.js';
-import { readCurrentStages } from './stages.js';
+import { NO_RUN_CHOICE, pipelineSettingForRun, type RunProfileChoice } from './run-pipeline.js';
+import { readStages } from './stages.js';
 
 const CHUNK = 500;
 
@@ -31,11 +32,13 @@ export async function redecideAllPhotos(
     yieldState?: EventLoopYieldState;
     /** Only these photos, of those already decided; every decided photo when absent. */
     imageKeys?: readonly string[];
+    /** The culling profiles Review and start chose for this run; Criteria's when absent. */
+    choice?: RunProfileChoice;
   },
 ): Promise<RedecideAllPhotosResult> {
   const t0 = performance.now();
   seedCullingDefaults(db);
-  const { pipeline, modelIds: ids, stages } = readCurrentStages(db);
+  const { pipeline, modelIds: ids, stages } = readStages(db, pipelineSettingForRun(db, opts.choice ?? NO_RUN_CHOICE));
   if (ids.culling_profile === null && ids.score_forecast === null) {
     return {
       total: 0,

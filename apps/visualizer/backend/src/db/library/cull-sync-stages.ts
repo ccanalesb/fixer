@@ -73,7 +73,10 @@ function syncCurrentStagesInTransaction(db: Db, models: StageModelIds): Resolved
     .prepare('SELECT config_json FROM cull_pipeline_settings WHERE is_current = 1')
     .get() as { config_json: string } | undefined;
   if (!row) throw new Error('library.db has no cull pipeline setting; culling defaults were never seeded');
-  const pipeline = parsePipelineSetting(JSON.parse(row.config_json));
+  return syncStagesInTransaction(db, parsePipelineSetting(JSON.parse(row.config_json)), models);
+}
+
+function syncStagesInTransaction(db: Db, pipeline: PipelineSettingConfig, models: StageModelIds): ResolvedStage[] {
   return stageSpecsForPipeline(db, pipeline, models).map((spec) => ({
     ...spec,
     versionId: getOrCreateStageVersion(db, spec),
@@ -83,6 +86,11 @@ function syncCurrentStagesInTransaction(db: Db, models: StageModelIds): Resolved
 /** Every stage of the current pipeline at the version its questions and model make; created and marked current as needed. */
 export function syncCurrentStages(db: Db, modelIds: StageModelIds): ResolvedStage[] {
   return libraryWrite(db, () => syncCurrentStagesInTransaction(db, modelIds));
+}
+
+/** The same for a pipeline setting a run chose, which need not be the current one. */
+export function syncStagesForPipeline(db: Db, pipeline: PipelineSettingConfig, modelIds: StageModelIds): ResolvedStage[] {
+  return libraryWrite(db, () => syncStagesInTransaction(db, pipeline, modelIds));
 }
 
 /**

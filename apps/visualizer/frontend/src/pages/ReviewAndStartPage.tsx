@@ -55,6 +55,11 @@ import {
   RS_CULL_CRITERIA,
   RS_CULL_FROM_CRITERIA,
   RS_CULL_OFF,
+  RS_PROFILE_ACTIVE,
+  RS_PROFILES_FOR_RUN,
+  RS_PROFILES_FOR_RUN_NOTE,
+  CRITERIA_COMBINE_ALL,
+  CRITERIA_COMBINE_ANY,
   RS_DATES_LABEL,
   RS_DESCRIBE_COUNTS,
   RS_ESTIMATE_CULL_NOTE,
@@ -123,6 +128,52 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
       <dt className="text-sm font-medium text-text-secondary">{label}</dt>
       <dd className="min-w-0 space-y-2 text-sm text-text">{children}</dd>
     </div>
+  )
+}
+
+/** Which culling profiles this run uses, and how several combine; Criteria's stay as they are. */
+function ProfilesForRun({ cull, set }: { cull: WorkPlan['cull']; set: (f: (r: WorkRequest) => WorkRequest) => void }) {
+  const chosen = cull.profiles.map((p) => p.slug)
+  const active = cull.choosable.filter((p) => p.active).map((p) => p.slug)
+  const choose = (slug: string, on: boolean) => {
+    const next = cull.choosable.map((p) => p.slug).filter((s) => (s === slug ? on : chosen.includes(s)))
+    if (next.length === 0) return
+    const asCriteria = next.length === active.length && next.every((s) => active.includes(s))
+    set((r) => ({ ...r, culling_profiles: asCriteria ? null : next }))
+  }
+  return (
+    <fieldset className="space-y-1" data-testid="rs-profiles-for-run">
+      <legend className="text-text-secondary">{RS_PROFILES_FOR_RUN}</legend>
+      {cull.choosable.map((p) => (
+        <Check
+          key={p.slug}
+          id={`rs-profile-${p.slug}`}
+          label={`${p.name} v${p.version}${p.active ? ` · ${RS_PROFILE_ACTIVE}` : ''}`}
+          checked={chosen.includes(p.slug)}
+          disabled={chosen.length === 1 && chosen.includes(p.slug)}
+          onChange={(v) => choose(p.slug, v)}
+        />
+      ))}
+      {chosen.length > 1
+        ? (
+            [
+              ['any', CRITERIA_COMBINE_ANY],
+              ['all', CRITERIA_COMBINE_ALL],
+            ] as const
+          ).map(([value, label]) => (
+            <label key={value} className="flex items-center gap-2 text-sm">
+              <input
+                type="radio"
+                name="rs-profiles-combine"
+                checked={cull.combine === value}
+                onChange={() => set((r) => ({ ...r, profiles_combine: value }))}
+              />
+              {label}
+            </label>
+          ))
+        : null}
+      <p className="text-xs text-text-tertiary">{RS_PROFILES_FOR_RUN_NOTE}</p>
+    </fieldset>
   )
 }
 
@@ -303,6 +354,9 @@ export function ReviewAndStartPage() {
                   <span className="text-text-secondary">{RS_CRITERIA}: </span>
                   {RS_CULL_CRITERIA(plan.cull.profiles, plan.cull.forecast)}
                 </p>
+                {plan.cull.choosable.length > 1 ? (
+                  <ProfilesForRun cull={plan.cull} set={set} />
+                ) : null}
                 <p>
                   <span className="text-text-secondary">{RS_MODEL}: </span>
                   {plan.cull.model}

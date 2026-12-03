@@ -6,10 +6,17 @@
  */
 import type { Db } from '../db/connection.js';
 import { stagesOn } from '../cull/stage-models.js';
-import { readCurrentStages } from '../cull/stages.js';
+import { profilesCombine } from '../cull/default-pipeline.js';
+import { configForRun, isRunChoice, pipelineSettingForRun, type RunProfileChoice } from '../cull/run-pipeline.js';
+import { readStages } from '../cull/stages.js';
 import { resolveLibraryStages, type ResolveStageResult } from '../cull/stage-resolver.js';
 import { selectPhotosToCull } from '../cull/select.js';
-import type { StageKind } from '../cull/types.js';
+import type { ProfilesCombine, StageKind } from '../cull/types.js';
+import { getCurrentPipelineSetting } from '../db/library/cull-pipeline.js';
+import { syncStagesForPipeline } from '../db/library/cull-sync-stages.js';
+import { readStoredStageModelIds } from '../db/library/cull-stages.js';
+import { rolledBack } from '../db/library/write.js';
+import { canonicalJson } from '../utils/canonical-json.js';
 import { listCullProfiles } from '../db/library/cull-profiles-read.js';
 import { seedCullingDefaults } from '../db/library/cull-profiles.js';
 import { listCulledImageKeys } from '../db/library/cull-verdicts.js';
@@ -58,7 +65,14 @@ export interface WorkPlan {
   photos: number;
   cull: CapabilityCounts & {
     on: boolean;
+    /** The culling profiles this run uses. */
     profiles: { slug: string; name: string; version: number }[];
+    /** Every culling profile the run can choose from; `active` ones run unless the run chooses others. */
+    choosable: { slug: string; name: string; version: number; active: boolean }[];
+    /** How the profiles this run uses combine. */
+    combine: ProfilesCombine;
+    /** The run chose other profiles or another combination than Criteria's, for itself only. */
+    for_this_run: boolean;
     forecast: boolean;
     model: string | null;
     readiness: Readiness;
@@ -203,9 +217,16 @@ function describeWorkKeys(db: Db, request: WorkRequest, pairs: [string, string][
   return selectKeysWithDescribeWork(db, { force: request.redo.describe }, pairs);
 }
 
-function cullWork(db: Db, keys: readonly string[]): { keys: string[]; needsAnswers: Set<string> } {
-  const { pipeline, modelIds, stages } = readCurrentStages(db);
-  return selectPhotosToCull(db, { pipeline, stages, scoreForecastAvailable: modelIds.score_forecast !== null }, keys);
+/** Photos the run still has culling work for, under its own choice of profiles; nothing is kept. */
+function cullWork(db: Db, choice: RunProfileChoice, keys: readonly string[]): { keys: string[]; needsAnswers: Set<string> } {
+  return rolledBack(db, () => {
+    const pipeline = pipelineSettingForRun(db, choice);
+    const modelIds = readStoredStageModelIds(db);
+    const stages = isRunChoice(db, pipeline.version)
+      ? syncStagesForPipeline(db, pipeline.config, modelIds)
+      : readStages(db, pipeline).stages;
+    return selectPhotosToCull(db, { pipeline, stages, scoreForecastAvailable: modelIds.score_forecast !== null }, keys);
+  });
 }
 
 export async function planWorkRequest(db: Db, request: WorkRequest): Promise<WorkPlan> {
@@ -219,8 +240,10 @@ export async function planWorkRequest(db: Db, request: WorkRequest): Promise<Wor
   const scoreNew = request.score ? selectKeysWithScoreWork(db, scoreMeta, pairs) : [];
 
   // Culling runs on the photos the run describes or scores; on its own, or redone, on every photo in scope.
-  const resolved = resolveLibraryStages(db, { registry });
-  const config = readCurrentStages(db).pipeline.config;
+  const choice: RunProfileChoice = { profiles: request.culling_profiles, combine: request.profiles_combine };
+  const current = getCurrentPipelineSetting(db).config;
+  const config = configForRun(db, current, choice);
+  const resolved = resolveLibraryStages(db, { registry, config });
   const on = stagesOn(config);
   const cullOn = on.culling_profile || on.score_forecast;
   const nonVoid = scopePairs(db, request, { excludeVoidSubstance: true }).map(([k]) => k);
@@ -230,13 +253,13 @@ export async function planWorkRequest(db: Db, request: WorkRequest): Promise<Wor
   let answersNeeded = 0;
   if (cullOn && request.redecide_only) {
     const culled = new Set(listCulledImageKeys(db));
-    const { needsAnswers } = cullWork(db, nonVoid);
+    const { needsAnswers } = cullWork(db, choice, nonVoid);
     const decided = nonVoid.filter((k) => culled.has(k));
     answersNeeded = decided.filter((k) => needsAnswers.has(k)).length;
     redecided = decided.length - answersNeeded;
     cullReused = nonVoid.length - decided.length;
   } else if (cullOn) {
-    const work = cullWork(db, nonVoid);
+    const work = cullWork(db, choice, nonVoid);
     const undecided = work.keys;
     answersNeeded = undecided.filter((k) => work.needsAnswers.has(k)).length;
     redecided = undecided.length - answersNeeded;
@@ -249,10 +272,20 @@ export async function planWorkRequest(db: Db, request: WorkRequest): Promise<Wor
         ? undecided.length
         : undecided.filter((k) => withWork.has(k)).length;
   }
+  const all = listCullProfiles(db);
   const profiles = on.culling_profile
-    ? listCullProfiles(db)
-        .filter((p) => config.culling_profiles.some((c) => c.profile_slug === p.slug))
-        .map((p) => ({ slug: p.slug, name: p.name, version: p.version }))
+    ? config.culling_profiles.flatMap((c) => {
+        const p = all.find((x) => x.slug === c.profile_slug);
+        return p ? [{ slug: p.slug, name: p.name, version: p.version }] : [];
+      })
+    : [];
+  const choosable = current.culling_profiles_enabled
+    ? all.map((p) => ({
+        slug: p.slug,
+        name: p.name,
+        version: p.version,
+        active: current.culling_profiles.some((c) => c.profile_slug === p.slug),
+      }))
     : [];
   const cullReadiness = [stageReadiness('culling_profile', resolved.culling_profile), stageReadiness('score_forecast', resolved.score_forecast)].find(
     (r) => !r.ready,
@@ -285,6 +318,9 @@ export async function planWorkRequest(db: Db, request: WorkRequest): Promise<Wor
     cull: {
       on: cullOn,
       profiles,
+      choosable,
+      combine: profilesCombine(config),
+      for_this_run: canonicalJson(config) !== canonicalJson(current),
       forecast: on.score_forecast,
       model: cullModel || null,
       readiness: cullOn && !request.redecide_only ? cullReadiness : READY,

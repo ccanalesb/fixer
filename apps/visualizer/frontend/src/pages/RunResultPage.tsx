@@ -28,6 +28,7 @@ import {
 import {
   ACTIVITY_ROUTE,
   RUN_BACK_TO_ACTIVITY,
+  RUN_CULLING_PROFILES,
   RUN_DISAGREE_HINT,
   RUN_DONE_OF,
   RUN_NO_PHOTOS,
@@ -94,6 +95,11 @@ function Summary({ run, onPick }: { run: Run; onPick: (t: Tab) => void }) {
         </p>
       )}
       {runCulls(run) && <p className="mt-1 text-sm text-text-tertiary">{RUN_DISAGREE_HINT}</p>}
+      {run.culling_profiles && run.culling_profiles.names.length > 0 ? (
+        <p className="mt-1 text-sm text-text-secondary" data-testid="run-culling-profiles">
+          {RUN_CULLING_PROFILES(run.culling_profiles)}
+        </p>
+      ) : null}
       {run.criteria && run.status !== 'running' && run.status !== 'queued' ? (
         <div className="mt-3 border-t border-border pt-3">
           <MadeUnder madeUnder={run.criteria} runId={run.id} />

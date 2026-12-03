@@ -8,7 +8,8 @@ import { CRITERION_KINDS, type CriterionKind } from '../criteria/content.js';
 import { criteriaEffect } from '../criteria/effect.js';
 import { latestCheckedScope } from '../criteria/made-under.js';
 import { criteriaOverview, criterionHistory } from '../criteria/overview.js';
-import { applyCriteriaDraft, validateCriteriaDraft, type CriteriaDraft } from '../criteria/save.js';
+import { saveCriteriaDraft, validateCriteriaDraft, type CriteriaDraft } from '../criteria/save.js';
+import { readRunProfileChoice, type RunProfileChoice } from '../cull/run-pipeline.js';
 import type { Db } from '../db/connection.js';
 import { getJob, initJobsDb } from '../db/jobs/jobs.js';
 import { RUN_NAME_META_KEY } from '../jobs/handlers/run-scope.js';
@@ -31,16 +32,25 @@ export const criteriaRoutes = createOpenApiApp<LibraryEnv>();
 criteriaRoutes.use('/criteria', libraryDb());
 criteriaRoutes.use('/criteria/*', libraryDb({ writeForMethods: ['POST'] }));
 
-/** The run's name as Activity shows it, or null when it has none or no run is given. */
-export function runName(jobId: string | null): string | null {
-  if (jobId === null) return null;
+function runMetadata(jobId: string | null): Record<string, unknown> {
+  if (jobId === null) return {};
   const jobs = initJobsDb(config.VISUALIZER_DB);
   try {
-    const name = getJob(jobs, jobId)?.metadata?.[RUN_NAME_META_KEY];
-    return typeof name === 'string' && name.trim() !== '' ? name : null;
+    return getJob(jobs, jobId)?.metadata ?? {};
   } finally {
     jobs.close();
   }
+}
+
+/** The run's name as Activity shows it, or null when it has none or no run is given. */
+export function runName(jobId: string | null): string | null {
+  const name = runMetadata(jobId)[RUN_NAME_META_KEY];
+  return typeof name === 'string' && name.trim() !== '' ? name : null;
+}
+
+/** The culling profiles the run chose for itself; none chosen when no run is given. */
+export function runProfiles(jobId: string | null): RunProfileChoice {
+  return readRunProfileChoice(runMetadata(jobId));
 }
 
 const overviewRoute = createRoute({
@@ -105,6 +115,7 @@ criteriaRoutes.openapi(effectRoute, (c) => {
       answers_needed: effect.answers_needed,
       scores_needed: effect.scores_needed,
       estimate: effect.estimate,
+      forecast_questions: effect.forecast_questions,
     },
     200,
   );
@@ -123,8 +134,8 @@ const saveRoute = createRoute({
 
 criteriaRoutes.openapi(saveRoute, (c) => {
   const db = c.get('libraryDb');
-  const { draft, note } = c.req.valid('json');
+  const { draft, note, update_forecast } = c.req.valid('json');
   const invalid = problems(db, draft);
   if (invalid) return c.json(invalid, 400);
-  return c.json({ version: applyCriteriaDraft(db, draft, { note }) }, 200);
+  return c.json(saveCriteriaDraft(db, draft, { note, updateForecast: update_forecast }), 200);
 });

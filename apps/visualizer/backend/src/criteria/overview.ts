@@ -2,7 +2,7 @@
  * Everything the Criteria page shows: each criterion at its current version, which culling profiles run,
  * and the photos already checked with the criteria they were decided under.
  */
-import { parsePipelineSetting } from '../cull/default-pipeline.js';
+import { parsePipelineSetting, profilesCombine } from '../cull/default-pipeline.js';
 import type { Db } from '../db/connection.js';
 import {
   currentCriterionVersion,
@@ -48,12 +48,15 @@ function setupOf(db: Db): CullingSetup {
   const row = db.prepare('SELECT config_json FROM cull_pipeline_settings WHERE is_current = 1').get() as
     | { config_json: string }
     | undefined;
-  if (!row) return { active_profiles: [], culling_profiles_enabled: false, culling_profiles_filter_enabled: true };
+  if (!row) {
+    return { active_profiles: [], culling_profiles_enabled: false, culling_profiles_filter_enabled: true, profiles_combine: 'any' };
+  }
   const config = parsePipelineSetting(JSON.parse(row.config_json));
   return {
     active_profiles: config.culling_profiles.map((p) => p.profile_slug),
     culling_profiles_enabled: config.culling_profiles_enabled,
     culling_profiles_filter_enabled: config.culling_profiles_filter_enabled,
+    profiles_combine: profilesCombine(config),
   };
 }
 

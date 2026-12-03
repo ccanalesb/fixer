@@ -3,7 +3,9 @@
  * no work is queued. A culling profile, the Forecast or a rubric saves as a new version; which profiles
  * run, and whether culling sets photos aside, saves as a new pipeline setting.
  */
+import { withProfilesCombine } from '../cull/default-pipeline.js';
 import { validateProfileShape } from '../cull/profile-shape.js';
+import type { ProfilesCombine } from '../cull/types.js';
 import { validateProfileDefinition } from '../cull/profile-validate.js';
 import { validateForecastQuestions } from '../cull/forecast-questions.js';
 import type { Db } from '../db/connection.js';
@@ -11,10 +13,11 @@ import { createPipelineSettingVersion, getCurrentPipelineSetting } from '../db/l
 import { getCullProfile, saveCullProfile } from '../db/library/cull-profiles.js';
 import { saveForecast } from '../db/library/score-forecast-questions.js';
 import { getPerspectiveBySlug, listPerspectives, updatePerspective } from '../db/library/scores.js';
-import { currentCriterionVersion, type RecordOptions } from '../db/library/criterion-versions.js';
+import { currentCriterionVersion, readCriterionContent, type RecordOptions } from '../db/library/criterion-versions.js';
 import { libraryWrite } from '../db/library/write.js';
 import { canonicalJson } from '../utils/canonical-json.js';
-import type { ForecastContent, PerspectiveContent, ProfileContent } from './content.js';
+import { FORECAST_SUBJECT, type ForecastContent, type PerspectiveContent, type ProfileContent } from './content.js';
+import { forecastFollow, withFollowed } from './forecast-follow.js';
 
 /** Which culling profiles run and how culling acts on its answers: not a criterion's text. */
 export interface CullingSetup {
@@ -22,6 +25,8 @@ export interface CullingSetup {
   active_profiles: string[];
   culling_profiles_enabled: boolean;
   culling_profiles_filter_enabled: boolean;
+  /** With several active: set aside when any says so, or only when all do. */
+  profiles_combine: ProfilesCombine;
 }
 
 export type CriteriaDraft =
@@ -85,12 +90,15 @@ function saveSetup(db: Db, setup: CullingSetup): void {
     const added = setup.active_profiles
       .filter((slug) => !kept.some((p) => p.profile_slug === slug))
       .map((slug) => ({ profile_slug: slug, rule: getCullProfile(db, slug)!.rule }));
-    const next = {
-      ...config,
-      culling_profiles_enabled: setup.culling_profiles_enabled,
-      culling_profiles_filter_enabled: setup.culling_profiles_filter_enabled,
-      culling_profiles: [...kept, ...added],
-    };
+    const next = withProfilesCombine(
+      {
+        ...config,
+        culling_profiles_enabled: setup.culling_profiles_enabled,
+        culling_profiles_filter_enabled: setup.culling_profiles_filter_enabled,
+        culling_profiles: [...kept, ...added],
+      },
+      setup.profiles_combine,
+    );
     const active = new Set(setup.active_profiles);
     db.prepare('UPDATE cull_profiles SET active = CASE WHEN slug IN (SELECT value FROM json_each(?)) THEN 1 ELSE 0 END').run(
       JSON.stringify([...active]),
@@ -120,4 +128,30 @@ export function applyCriteriaDraft(db: Db, draft: CriteriaDraft, opts: RecordOpt
   }
   saveSetup(db, draft);
   return null;
+}
+
+/**
+ * Save the draft as the photographer chose on Criteria. With `updateForecast`, a rubric's save also updates
+ * the Forecast questions that follow it, in the same save: a new Forecast version that says why.
+ */
+export function saveCriteriaDraft(
+  db: Db,
+  draft: CriteriaDraft,
+  opts: RecordOptions & { updateForecast?: boolean } = {},
+): { version: number | null; forecast_version: number | null } {
+  return libraryWrite(db, () => {
+    const follow =
+      draft.kind === 'perspective' && opts.updateForecast
+        ? forecastFollow(db, draft.subject, readCriterionContent(db, 'perspective', draft.subject)!, draft.content)
+        : [];
+    const version = applyCriteriaDraft(db, draft, { note: opts.note });
+    if (draft.kind !== 'perspective' || !follow.some((f) => f.after !== null)) return { version, forecast_version: null };
+    const forecast = readCriterionContent(db, 'forecast', FORECAST_SUBJECT)!;
+    const forecastVersion = saveForecast(
+      db,
+      { ...forecast, questions: withFollowed(forecast.questions, follow) },
+      { note: `Follows the edited ${draft.content.display_name} rubric` },
+    );
+    return { version, forecast_version: forecastVersion };
+  });
 }

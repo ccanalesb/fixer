@@ -62,7 +62,7 @@ describe('criteria routes', () => {
 
     const saved = await post('/api/criteria/save', { draft });
     expect(saved.status).toBe(200);
-    expect(await json(saved)).toEqual({ version: p.version + 1 });
+    expect(await json(saved)).toEqual({ version: p.version + 1, forecast_version: null });
     const history = await json<{ versions: { version: number; change: string }[] }>(
       await app.request(`/api/criteria/history/perspective/${p.slug}`),
     );

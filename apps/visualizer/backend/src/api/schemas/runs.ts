@@ -73,6 +73,14 @@ export const Run = z
     criteria: CriteriaMadeUnder.nullable().openapi({
       description: "On a run's own page, for a run that decides photos: the criteria they were decided under",
     }),
+    culling_profiles: z
+      .object({
+        names: z.array(z.string()),
+        combine: z.enum(['any', 'all']),
+        chosen_for_run: z.boolean().openapi({ description: 'Chosen in Review and start for this run only' }),
+      })
+      .nullable()
+      .openapi({ description: "On a run's own page: the culling profiles the run uses; null when it runs none" }),
     follow_ups: z.array(RunFollowUp),
     pause: RunPause.nullable(),
     wait: RunWait.nullable(),

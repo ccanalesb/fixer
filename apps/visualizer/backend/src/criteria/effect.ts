@@ -13,8 +13,11 @@ import type { CullSummaryVerdict } from '../cull/types.js';
 import type { Db } from '../db/connection.js';
 import { loadCurrentStageAnswers } from '../db/library/cull-stages.js';
 import { listSentByHandKeys, listSetAsideByHandKeys } from '../db/library/sent-by-hand.js';
+import { rolledBack } from '../db/library/write.js';
 import { selectKeysWithScoreWork } from '../jobs/handlers/work-keys.js';
 import { estimateRun, type RunEstimate } from '../review-and-start/estimate.js';
+import { readCriterionContent } from '../db/library/criterion-versions.js';
+import { forecastFollow, type ForecastQuestionFollow } from './forecast-follow.js';
 import { applyCriteriaDraft, type CriteriaDraft } from './save.js';
 
 export interface CriteriaEffect {
@@ -28,6 +31,8 @@ export interface CriteriaEffect {
   scores_needed: number;
   /** Time the new answers and scores take, when applied. */
   estimate: RunEstimate;
+  /** A rubric draft: the Forecast questions that follow the perspective, before and after. */
+  forecast_questions: ForecastQuestionFollow[];
 }
 
 interface Decided {
@@ -59,25 +64,6 @@ function scoreWork(db: Db, slug: string, keys: readonly string[]): Set<string> {
   return new Set(pairs.length > 0 ? selectKeysWithScoreWork(db, { perspective_slugs: [slug] }, pairs) : []);
 }
 
-/** Run `fn` and undo every write it made. */
-function rolledBack<T>(db: Db, fn: () => T): T {
-  if (db.inTransaction) {
-    db.exec('SAVEPOINT criteria_effect');
-    try {
-      return fn();
-    } finally {
-      db.exec('ROLLBACK TO criteria_effect');
-      db.exec('RELEASE criteria_effect');
-    }
-  }
-  db.exec('BEGIN IMMEDIATE');
-  try {
-    return fn();
-  } finally {
-    db.exec('ROLLBACK');
-  }
-}
-
 export function criteriaEffect(db: Db, draft: CriteriaDraft, keys: readonly string[]): CriteriaEffect {
   const before = decideFromStored(db, keys);
   const kept = keys.filter((k) => before.verdicts.get(k) === 'passed');
@@ -102,11 +88,16 @@ export function criteriaEffect(db: Db, draft: CriteriaDraft, keys: readonly stri
     if (was === 'passed' && now === 'filtered') toSetAside += 1;
   }
   const scoresNeeded = [...scoresAfter].filter((k) => !scoresBefore.has(k)).length;
+  const forecastQuestions =
+    draft.kind === 'perspective'
+      ? forecastFollow(db, draft.subject, readCriterionContent(db, 'perspective', draft.subject)!, draft.content)
+      : [];
   return {
     photos: keys.length,
     instant: answersNeeded > 0 ? null : { to_kept: toKept, to_set_aside: toSetAside },
     answers_needed: answersNeeded,
     scores_needed: scoresNeeded,
     estimate: estimateRun({ cull: answersNeeded, score: scoresNeeded }),
+    forecast_questions: forecastQuestions,
   };
 }

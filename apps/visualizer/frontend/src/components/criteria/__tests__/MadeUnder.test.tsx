@@ -19,7 +19,7 @@ function renderMark(outdated: boolean) {
           path="/activity/run-1"
           element={
             <MadeUnder
-              madeUnder={{ made_under: [profile(3)], current: [profile(outdated ? 4 : 3)], outdated, decided_at: null }}
+              madeUnder={{ made_under: [profile(3)], current: [profile(outdated ? 4 : 3)], outdated, chosen_for_run: false, decided_at: null }}
               runId="run-1"
             />
           }

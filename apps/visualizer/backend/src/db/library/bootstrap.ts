@@ -20,7 +20,7 @@ import { CULL_USER_ACTIONS_TABLE_SQL, upgradeCullUserActionsSetAside } from './c
 import { syncCurrentStagesAfterLibraryWrite } from './cull-sync-stages.js';
 import { seedCullingDefaults } from './cull-profiles.js';
 import { markdownMarksOptional } from './scores.js';
-import { SCORE_FORECAST_QUESTIONS_SQL } from './score-forecast-questions.js';
+import { SCORE_FORECAST_QUESTIONS_SQL, seedShippedForecastQuestions } from './score-forecast-questions.js';
 import { RUN_PHOTOS_SQL } from './run-photos.js';
 import { LR_WRITEBACK_WRITES_SQL } from './lr-writeback-writes.js';
 import { CRITERION_VERSIONS_SQL } from './criterion-versions-sql.js';
@@ -595,8 +595,9 @@ export function initLibraryDb(path: string): Db {
     // Before the CREATEs: they would stamp the current version on old tables.
     upgradeLibrarySchema(db);
     createLibrarySchema(db);
-    seedPerspectivesFromPromptsDir(db);
+    const newLibrary = seedPerspectivesFromPromptsDir(db) > 0;
     seedCullingDefaults(db);
+    if (newLibrary) seedShippedForecastQuestions(db);
     libraryWrite(db, () => syncCurrentStagesAfterLibraryWrite(db));
   } catch (e) {
     db.close();

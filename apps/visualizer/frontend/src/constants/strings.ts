@@ -1403,6 +1403,9 @@ export const RS_CAP_DESCRIBE = 'Describe'
 export const RS_CAP_SCORE = 'Score through perspectives'
 export const RS_CULL_FROM_CRITERIA = 'Runs first on every photo, as set in Criteria.'
 export const RS_CULL_OFF = 'Off in Criteria: nothing is set aside.'
+export const RS_PROFILES_FOR_RUN = 'Culling profiles for this run'
+export const RS_PROFILES_FOR_RUN_NOTE = 'Starts with your active profiles; choosing here changes only this run.'
+export const RS_PROFILE_ACTIVE = 'active'
 export const RS_CULL_CRITERIA = (profiles: { name: string; version: number }[], forecast: boolean) =>
   [...profiles.map((p) => `${p.name} v${p.version}`), forecast ? 'Forecast' : null].filter(Boolean).join(' · ') ||
   'No culling profile'
@@ -1669,7 +1672,28 @@ export const CRITERIA_PROFILE_SUMMARY = (questions: number, saved: string) =>
   `${questions} ${questions === 1 ? 'question' : 'questions'} · saved ${saved}`
 export const CRITERIA_CULLING_ON = 'Use culling profiles'
 export const CRITERIA_CULLING_SETS_ASIDE = 'Culling sets photos aside (otherwise it only marks them)'
-export const CRITERIA_DUPLICATE_HINT = 'Duplicate a profile to try a variation.'
+export const CRITERIA_DUPLICATE_HINT = 'Duplicate a profile to try a variation; several can be active at once.'
+export const CRITERIA_NEW_BLANK_PROFILE = 'New blank profile'
+export const CRITERIA_NEW_PROFILE_NAME = 'New culling profile'
+export const CRITERIA_COMBINE_TITLE = 'With several profiles active'
+export const CRITERIA_COMBINE_ANY = 'Set aside if any active profile says so'
+export const CRITERIA_COMBINE_ALL = 'Set aside only if all active profiles say so'
+export const CRITERIA_FOLLOWS_RUBRIC = (perspective: string) => `Follows the ${perspective} rubric`
+export const CRITERIA_WRITTEN_BY_YOU = 'Written by you'
+export const CRITERIA_UNLINK_NOTE =
+  'Editing a question by hand unlinks it: Fixer then no longer offers to update it from its rubric.'
+export const CRITERIA_FOLLOW_TITLE = 'Its forecast question'
+export const CRITERIA_FOLLOW_ASK = (name: string) => `Update the ${name} forecast question to match the new rubric?`
+export const CRITERIA_FOLLOW_BEFORE = 'Before'
+export const CRITERIA_FOLLOW_AFTER = 'After'
+export const CRITERIA_FOLLOW_UPDATE = 'Update it too'
+export const CRITERIA_FOLLOW_KEEP = 'Keep the current question'
+export const CRITERIA_FOLLOW_CHOOSE = 'Choose whether to update its forecast question before saving.'
+export const CRITERIA_FOLLOW_HAND_WRITTEN = (name: string) =>
+  `You wrote the ${name} forecast question by hand, so Fixer leaves it as it is. Edit it under Forecast.`
+export const CRITERIA_FOLLOW_LEVEL = (level: number, text: string) => `Level ${level}: ${text}`
+export const CRITERIA_SAVED_WITH_FORECAST = (what: string, forecastVersion: number) =>
+  `${what} and Forecast v${forecastVersion} saved. They apply from the next run; photos already checked keep their decision.`
 export const CRITERIA_FORECAST = 'Forecast'
 export const CRITERIA_FORECAST_LEAD =
   'A pre-check on photos the culling profile keeps. Photos not likely to reach the score on any active perspective are set aside before they are described.'
@@ -1744,6 +1768,11 @@ export const CRITERIA_REFS = (refs: readonly { name: string; version: number }[]
   refs.length ? refs.map((r) => `${r.name} v${r.version}`).join(' · ') : 'no culling criteria'
 export const CRITERIA_MADE_UNDER = (madeUnder: string, current: string) => `Made under ${madeUnder}; current is ${current}.`
 export const CRITERIA_MADE_UNDER_CURRENT = (madeUnder: string) => `Made under ${madeUnder}, the current criteria.`
+/** `Culling profiles: Street, Weddings · set aside if any says so · chosen for this run`. */
+export const RUN_CULLING_PROFILES = (p: { names: readonly string[]; combine: 'any' | 'all'; chosen_for_run: boolean }) =>
+  `Culling profiles: ${p.names.join(', ')}` +
+  (p.names.length > 1 ? (p.combine === 'any' ? ' · set aside if any says so' : ' · set aside only if all say so') : '') +
+  (p.chosen_for_run ? ' · chosen for this run' : '')
 export const CRITERIA_REDECIDE = 'Re-decide (no AI)'
 export const CRITERIA_RUN_AGAIN = (current: string) => `Run again with ${current}`
 export const CRITERIA_ROUTE_PROFILES = '/criteria#culling-profiles'

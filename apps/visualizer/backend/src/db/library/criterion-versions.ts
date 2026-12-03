@@ -5,7 +5,6 @@
  * The tables a criterion lives in stay authoritative; a version here is a copy of what they held right
  * after a save. A criterion saved before its history began has one version: what it held then.
  */
-import { FACTORY_QUESTIONS } from '../../app-models/factory-questions.js';
 import {
   FORECAST_SUBJECT,
   matchesFixer,
@@ -18,12 +17,13 @@ import {
 } from '../../criteria/content.js';
 import { describeChange } from '../../criteria/describe-change.js';
 import { DEFAULT_SCORE_FORECAST, parsePipelineSetting } from '../../cull/default-pipeline.js';
-import { forecastQuestionsFrom, type ScoreForecastQuestion } from '../../cull/forecast-questions.js';
+import type { ScoreForecastQuestion } from '../../cull/forecast-questions.js';
 import type { ProfileDefinition, ProfileRule } from '../../cull/types.js';
 import { nowIsoUtc } from '../../utils/datetime.js';
 import type { Db } from '../connection.js';
 import { CRITERION_VERSIONS_SQL } from './criterion-versions-sql.js';
 import { factoryProfileSeed } from './cull-profile-seeds.js';
+import { shippedForecastQuestions } from './forecast-seeds.js';
 import { factoryPerspectiveMarkdown, perspectiveSeedDescription } from './perspective-seeds.js';
 
 export interface CriterionVersion<K extends CriterionKind = CriterionKind> {
@@ -151,14 +151,9 @@ export function fixerCriterionContent<K extends CriterionKind>(
     return content as CriterionContentByKind[K];
   }
   if (kind === 'forecast') {
-    const names = Object.fromEntries(
-      (db.prepare('SELECT slug, display_name FROM perspectives').all() as { slug: string; display_name: string }[]).map(
-        (p) => [p.slug, p.display_name],
-      ),
-    );
     const current = readCriterionContent(db, 'forecast', FORECAST_SUBJECT);
     const content: ForecastContent = {
-      questions: forecastQuestionsFrom(FACTORY_QUESTIONS.score_forecast, names),
+      questions: shippedForecastQuestions(db),
       enabled: current?.enabled ?? DEFAULT_SCORE_FORECAST.enabled,
       threshold: DEFAULT_SCORE_FORECAST.threshold,
       high_from_level: DEFAULT_SCORE_FORECAST.high_from_level,

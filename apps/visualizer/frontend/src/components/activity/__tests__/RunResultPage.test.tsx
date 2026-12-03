@@ -65,6 +65,22 @@ describe('a run’s results page', () => {
     expect(screen.getByRole('tab', { name: 'Set aside' }).getAttribute('aria-selected')).toBe('true')
   })
 
+  it('names the culling profiles the run used, and says when they were chosen for that run', async () => {
+    api.get.mockResolvedValue(
+      makeRun({
+        status: 'finished',
+        progress: 100,
+        summary: { photos: 4, kept: 1, set_aside: 3, to_do: 0 },
+        culling_profiles: { names: ['Weddings'], combine: 'any', chosen_for_run: true },
+      }),
+    )
+    renderResult()
+
+    expect(await screen.findByTestId('run-culling-profiles')).toHaveTextContent(
+      'Culling profiles: Weddings · chosen for this run',
+    )
+  })
+
   it('a stopped run shows what was done and how many are still to do, and Resume continues it', async () => {
     api.get.mockResolvedValue(
       makeRun({ status: 'stopped', progress: 30, summary: { photos: 4, kept: 1, set_aside: 1, to_do: 2 } }),

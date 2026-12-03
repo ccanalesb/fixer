@@ -9,6 +9,10 @@ export const ScoreForecastQuestionSchema = z
     levels: z.array(z.string()).openapi({ description: 'Lowest first; 10 of them' }),
     optional: z.boolean().openapi({ description: 'Asked "applies?" first; left out when it does not apply' }),
     applies: z.string().nullable().openapi({ description: 'The "applies?" question; null unless optional' }),
+    linked: z.boolean().optional().openapi({
+      description:
+        "Follows its perspective's rubric, so a rubric edit offers to update it; false once written by hand. Absent: it follows when it names a perspective",
+    }),
   })
   .strict()
   .openapi('ScoreForecastQuestion');

@@ -6,7 +6,13 @@
  * from — a status, the name, the photo counts and the follow-up jobs.
  */
 import { criteriaMadeUnder, type CriteriaMadeUnder } from '../criteria/made-under.js';
+import { parsePipelineSetting, profilesCombine } from '../cull/default-pipeline.js';
+import { configForRun, isRunChoice, readRunProfileChoice } from '../cull/run-pipeline.js';
+import type { PipelineSettingConfig, ProfilesCombine } from '../cull/types.js';
 import type { Db } from '../db/connection.js';
+import { getCurrentPipelineSetting } from '../db/library/cull-pipeline.js';
+import { getCullProfile } from '../db/library/cull-profiles-read.js';
+import { canonicalJson } from '../utils/canonical-json.js';
 import type { JobRow } from '../db/jobs/jobs.js';
 import { listRunPhotoKeys, runPhotosByDecision } from '../db/library/run-photos.js';
 import { RESUMED_AFTER_RESTART_META_KEY } from '../jobs/processor.js';
@@ -125,11 +131,46 @@ export interface RunView {
   summary: RunSummary | null;
   /** On a run's own page, for a run that decides photos: the criteria its photos were decided under. */
   criteria: CriteriaMadeUnder | null;
+  /** On a run's own page: the culling profiles the run uses; null when it runs none. */
+  culling_profiles: RunCullingProfiles | null;
   follow_ups: RunFollowUp[];
   /** Why a paused run paused. */
   pause: AiPause | null;
   /** What a waiting run waits for. */
   wait: AiWait | null;
+}
+
+export interface RunCullingProfiles {
+  names: string[];
+  combine: ProfilesCombine;
+  /** Chosen in Review and start for this run only, not Criteria's active ones. */
+  chosen_for_run: boolean;
+}
+
+/** What the run decided under once it started culling; before, what it will use. */
+export function runCullingProfiles(db: Db, job: Pick<JobRow, 'id' | 'type' | 'metadata'>): RunCullingProfiles | null {
+  if (!CULLS.has(job.type)) return null;
+  const started = db
+    .prepare(
+      `SELECT s.version, s.config_json FROM cull_runs r JOIN cull_pipeline_settings s ON s.version = r.pipeline_setting_version
+       WHERE r.job_id = ? ORDER BY r.run_id DESC LIMIT 1`,
+    )
+    .get(job.id) as { version: number; config_json: string } | undefined;
+  let config: PipelineSettingConfig;
+  let chosen: boolean;
+  if (started) {
+    config = parsePipelineSetting(JSON.parse(started.config_json));
+    chosen = isRunChoice(db, started.version);
+  } else {
+    const current = getCurrentPipelineSetting(db).config;
+    config = configForRun(db, current, readRunProfileChoice(job.metadata ?? {}));
+    chosen = canonicalJson(config) !== canonicalJson(current);
+  }
+  if (!config.culling_profiles_enabled || config.culling_profiles.length === 0) return null;
+  const names = config.culling_profiles.map(
+    (p) => getCullProfile(db, p.profile_slug)?.name ?? p.profile_slug,
+  );
+  return { names, combine: profilesCombine(config), chosen_for_run: chosen };
 }
 
 const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v : null);
@@ -186,6 +227,7 @@ export function buildRunView(
       opts.detail && summary && opts.libraryDb && CULLS.has(job.type)
         ? criteriaMadeUnder(opts.libraryDb, listRunPhotoKeys(opts.libraryDb, job.id))
         : null,
+    culling_profiles: opts.detail && opts.libraryDb ? runCullingProfiles(opts.libraryDb, job) : null,
     follow_ups: (opts.followUps ?? []).map((f) => ({ id: f.id, type: f.type, status: runStatusOf(f) })),
     pause: status === 'paused' ? readAiPause(meta) : null,
     wait: status === 'waiting' ? readAiWait(meta) : null,

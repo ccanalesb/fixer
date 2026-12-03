@@ -34,9 +34,9 @@ export function currentWorkRequest(db: Db): { request: WorkRequest; source: Requ
   if (draft) return { request: draft, source: 'draft' };
   const last = read(db, LAST_KEY);
   if (last) {
-    // A selection belongs to the moment it was made; the rest of the choices carry over.
+    // A selection, and culling profiles chosen for one run, belong to that run; the rest of the choices carry over.
     const scope = last.scope.kind === 'selection' ? DEFAULT_WORK_REQUEST.scope : last.scope;
-    return { request: { ...last, scope }, source: 'last' };
+    return { request: { ...last, scope, culling_profiles: null, profiles_combine: null }, source: 'last' };
   }
   return { request: DEFAULT_WORK_REQUEST, source: 'default' };
 }

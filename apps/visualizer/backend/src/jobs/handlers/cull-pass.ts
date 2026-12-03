@@ -9,11 +9,11 @@ import { decideAndStorePhoto, type CullContext } from '../../cull/persist.js';
 import { selectPhotosToCull } from '../../cull/select.js';
 import { CullingModels, resolveStageModelIds, stageModelsFrom, stagesOn } from '../../cull/stage-models.js';
 import { resolveLibraryStages, throwIfStageProblem } from '../../cull/stage-resolver.js';
-import { syncCurrentStages } from '../../db/library/cull-sync-stages.js';
+import { isRunChoice, pipelineSettingForRun, readRunProfileChoice } from '../../cull/run-pipeline.js';
+import { syncCurrentStages, syncStagesForPipeline } from '../../db/library/cull-sync-stages.js';
 import type { PhotoDecision, StageKind } from '../../cull/types.js';
 import { addDecision, emptyVerdictTally, type VerdictTally } from '../../cull/verdict-tally.js';
 import type { Db } from '../../db/connection.js';
-import { getCurrentPipelineSetting } from '../../db/library/cull-pipeline.js';
 import { seedCullingDefaults } from '../../db/library/cull-profiles.js';
 import { loadCurrentStageAnswers, readStoredStageModelIds } from '../../db/library/cull-stages.js';
 import { listSentByHandKeys, listSetAsideByHandKeys } from '../../db/library/sent-by-hand.js';
@@ -87,13 +87,15 @@ export async function runCullPass(
     runner.updateProgress(jobId, mapPassProgress(ctx, pct), `${prefix}${message}`);
 
   seedCullingDefaults(db);
-  const pipeline = getCurrentPipelineSetting(db);
+  const pipeline = pipelineSettingForRun(db, readRunProfileChoice(metadata));
   const on = stagesOn(pipeline.config);
-  const resolved = resolveLibraryStages(db);
+  const resolved = resolveLibraryStages(db, { config: pipeline.config });
   throwIfStageProblem(resolved);
   const stageModels = stageModelsFrom(resolved);
   const modelIds = await resolveStageModelIds(stageModels, on, readStoredStageModelIds(db));
-  const stages = syncCurrentStages(db, modelIds);
+  const stages = isRunChoice(db, pipeline.version)
+    ? syncStagesForPipeline(db, pipeline.config, modelIds)
+    : syncCurrentStages(db, modelIds);
 
   const tSelect = performance.now();
   const { months, year } = resolveDateWindow(metadata);

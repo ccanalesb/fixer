@@ -28,6 +28,10 @@ export const WorkRequest = z
     backfill_visual_tags: z.boolean(),
     /** Decide again from stored answers under the current criteria: no AI, nothing described or scored. */
     redecide_only: z.boolean().optional(),
+    /** Culling profiles chosen for this run only; null uses Criteria's active ones. */
+    culling_profiles: z.array(z.string()).nullable().optional(),
+    /** How this run combines several culling profiles; null combines them as Criteria does. */
+    profiles_combine: z.enum(['any', 'all']).nullable().optional(),
   })
   .openapi('WorkRequest');
 
@@ -65,7 +69,15 @@ export const WorkPlan = z
     cull: z.object({
       ...Counts,
       on: z.boolean(),
+      /** The culling profiles this run uses, in the order they decide. */
       profiles: z.array(z.object({ slug: z.string(), name: z.string(), version: z.number().int() })),
+      /** Every culling profile this run could use; `active` marks Criteria's. */
+      choosable: z.array(
+        z.object({ slug: z.string(), name: z.string(), version: z.number().int(), active: z.boolean() }),
+      ),
+      combine: z.enum(['any', 'all']),
+      /** The profiles or how they combine differ from Criteria's, for this run only. */
+      for_this_run: z.boolean(),
       forecast: z.boolean(),
       model: z.string().nullable(),
       readiness: PlanReadiness,

@@ -35,17 +35,34 @@ export function createPipelineSettingVersion(db: Db, config: PipelineSettingConf
   });
 }
 
+/** The note of a setting made for one run's choice of culling profiles (`cull/run-pipeline.ts`); never current. */
+export const RUN_CHOICE_NOTE = 'culling profiles chosen for one run';
+
 /**
- * A new pipeline-setting version with the same config, once a decision names the current one: a
- * criterion's text changed, and every later decision must name a setting that tells which version made
- * it. Returns the new version, or null when nothing was decided under the current one.
+ * A new pipeline-setting version with the same config, once a decision names the current one or a setting
+ * a run chose since: a criterion's text changed, and every later decision must name a setting that tells
+ * which version made it. Returns the new version, or null when nothing was decided under those.
  */
 export function separateDecisionsFromHere(db: Db, note: string): number | null {
   const row = db.prepare('SELECT version FROM cull_pipeline_settings WHERE is_current = 1').get() as
     | { version: number }
     | undefined;
   if (!row) return null;
-  const decided = db.prepare('SELECT 1 FROM cull_verdicts WHERE pipeline_setting_version = ? LIMIT 1').get(row.version);
+  const decided = db.prepare('SELECT 1 FROM cull_verdicts WHERE pipeline_setting_version >= ? LIMIT 1').get(row.version);
   if (!decided) return null;
   return createPipelineSettingVersion(db, getCurrentPipelineSetting(db).config, note);
+}
+
+/** Whether the current setting, or one a run chose since it, runs this culling profile. */
+export function profileInUseFromHere(db: Db, slug: string): boolean {
+  const current = db.prepare('SELECT version FROM cull_pipeline_settings WHERE is_current = 1').get() as
+    | { version: number }
+    | undefined;
+  if (!current) return false;
+  const rows = db
+    .prepare('SELECT config_json FROM cull_pipeline_settings WHERE version >= ?')
+    .all(current.version) as { config_json: string }[];
+  return rows.some((r) =>
+    parsePipelineSetting(JSON.parse(r.config_json)).culling_profiles.some((p) => p.profile_slug === slug),
+  );
 }
