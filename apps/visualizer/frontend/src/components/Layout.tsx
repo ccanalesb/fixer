@@ -7,10 +7,11 @@ import { useBackendSocket } from '../hooks/useBackendSocket';
 import {
   AI_HELPERS_ROUTE,
   APP_TITLE,
+  CRITERIA_ROUTE,
   NAV_AI_HELPERS,
+  NAV_CRITERIA,
   NAV_INSIGHTS,
   NAV_PHOTOS,
-  NAV_PROCESSING,
   NAV_REDISCOVER,
   REDISCOVER_ROUTE,
   NAV_SETTINGS,
@@ -22,8 +23,8 @@ export function Layout() {
   const navItems = [
     { to: '/', label: NAV_INSIGHTS, exact: true },
     { to: '/photos', label: NAV_PHOTOS },
+    { to: CRITERIA_ROUTE, label: NAV_CRITERIA },
     { to: REDISCOVER_ROUTE, label: NAV_REDISCOVER },
-    { to: '/processing', label: NAV_PROCESSING },
   ];
 
   return (

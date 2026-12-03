@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom'
 import { DescribeHelperCard } from '../components/ai-helpers/DescribeHelperCard'
 import { OnlineConsentCard } from '../components/ai-helpers/OnlineConsentCard'
 import { SetAsideHelperCard } from '../components/ai-helpers/SetAsideHelperCard'
+import { CullingModelsSection } from '../components/processing/CullingModelsSection'
 import { ProvidersTab } from '../components/processing/ProvidersTab'
 import { ReviewAndStartReturnNotice } from '../components/review-and-start/ReturnNotice'
 import { FoldingCard } from '../components/ui/Card/FoldingCard'
@@ -38,12 +39,13 @@ function Section({ children, onRetry }: { children: ReactNode; onRetry: () => vo
   )
 }
 
-/** Links that land on a row inside Providers and models. */
+/** Links that land on a row inside Providers and models, culling models included. */
 const linksIntoAdvanced = (hash: string) =>
   hash === `#${AI_HELPERS_ADVANCED_ID}` ||
   hash === '#system-one-providers' ||
   hash === `#${THIS_APP_SECTION_ID}` ||
-  hash.startsWith('#task-')
+  hash.startsWith('#task-') ||
+  hash.startsWith('#stage-')
 
 /** Who answers each task, its last test with a photo, consent for online services, and providers in the advanced part. */
 export function AiHelpersPage() {
@@ -74,9 +76,14 @@ export function AiHelpersPage() {
           storageKey="ai-helpers.advanced"
           linkedInside={linksIntoAdvanced(hash)}
         >
-          <Section onRetry={providersChanged}>
-            <ProvidersTab />
-          </Section>
+          <div className="space-y-6">
+            <Section onRetry={providersChanged}>
+              <ProvidersTab />
+            </Section>
+            <Section onRetry={cullingModelsChanged}>
+              <CullingModelsSection />
+            </Section>
+          </div>
         </FoldingCard>
       </div>
     </div>

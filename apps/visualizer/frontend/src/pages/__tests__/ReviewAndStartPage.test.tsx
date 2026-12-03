@@ -67,7 +67,7 @@ const model = { provider_id: 'local', provider_name: 'Local', model: 'small', fo
 function planFor(over: Partial<WorkPlan> = {}): WorkPlan {
   return {
     photos: 412,
-    cull: { on: false, profiles: [], forecast: false, model: null, readiness: READY, reused: 0, new: 0 },
+    cull: { on: false, profiles: [], forecast: false, model: null, readiness: READY, reused: 0, new: 0, redecide_only: false, redecided: 0, answers_needed: 0 },
     describe: { chosen: true, model, readiness: READY, reused: 100, new: 312 },
     score: { chosen: true, model, perspectives: [{ slug: 'street', name: 'Street' }], readiness: READY, reused: 50, new: 362 },
     ready: true,
@@ -78,7 +78,7 @@ function planFor(over: Partial<WorkPlan> = {}): WorkPlan {
 
 function Where() {
   const l = useLocation()
-  return <span data-testid="where">{`${l.pathname}${l.search}`}</span>
+  return <span data-testid="where">{`${l.pathname}${l.search}${l.hash}`}</span>
 }
 
 function renderPage(initial = '/review-and-start') {
@@ -87,7 +87,7 @@ function renderPage(initial = '/review-and-start') {
       <Where />
       <Routes>
         <Route path="/review-and-start" element={<ReviewAndStartPage />} />
-        <Route path="/processing" element={<p>AI helpers</p>} />
+        <Route path="/settings" element={<p>AI helpers</p>} />
       </Routes>
     </MemoryRouter>,
   )

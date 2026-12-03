@@ -29,6 +29,10 @@ export const keys = {
     pipeline: () => ['culling-profiles.pipeline'] as const,
   },
   scoreForecastQuestions: () => ['score-forecast-questions'] as const,
+  criteria: {
+    overview: () => ['criteria', 'overview'] as const,
+    history: (kind: string, subject: string) => ['criteria', 'history', kind, subject] as const,
+  },
   cullingModels: () => ['culling-models'] as const,
   cullingModelsUsable: () => ['culling-models', 'usable'] as const,
   frameSubstance: (imageKey: string) => ['frameSubstance', imageKey] as const,
@@ -122,6 +126,15 @@ export function providersChanged(): void {
 }
 
 const PERSPECTIVES_PREFIX = prefixOf(keys.perspectives.list(), 1)
+
+/** Invalidate every query a criteria save changes: the Criteria page, the lists it shares, run results. */
+export function criteriaChanged(): void {
+  invalidateAll(prefixOf(keys.criteria.overview(), 1))
+  invalidateAll(PERSPECTIVES_PREFIX)
+  invalidateAll(prefixOf(keys.cullingProfiles.list(), 1))
+  invalidateAll(keys.scoreForecastQuestions())
+  invalidateAll(prefixOf(keys.runs.all(), 1))
+}
 
 /** Invalidate every perspectives list, active-only list, and detail query. */
 export function perspectivesChanged(): void {

@@ -20,6 +20,9 @@ function visit(path: string) {
         <Route path="/identity" element={<IdentityRedirect />} />
         <Route path="/rediscover" element={<PhotosProbe />} />
         <Route path="/ai-helpers" element={<PhotosProbe />} />
+        <Route path="/criteria" element={<PhotosProbe />} />
+        <Route path="/settings" element={<PhotosProbe />} />
+        <Route path="/activity" element={<PhotosProbe />} />
       </Routes>
     </MemoryRouter>,
   )
@@ -41,6 +44,24 @@ describe('old links into Photos', () => {
     expect(visit('/processing?tab=providers')).toBe('/ai-helpers')
     expect(visit('/processing?tab=providers&return=review-and-start')).toBe('/ai-helpers?return=review-and-start')
     expect(visit('/processing?tab=providers#system-one-providers')).toBe('/ai-helpers#system-one-providers')
+  })
+
+  it('a link to a culling model row opens it on AI helpers', () => {
+    expect(visit('/processing?tab=settings#stage-score_forecast')).toBe('/ai-helpers#stage-score_forecast')
+  })
+
+  it('Processing opens Criteria, keeping the way back to Review and start', () => {
+    expect(visit('/processing')).toBe('/criteria')
+    expect(visit('/processing?tab=perspectives&return=review-and-start')).toBe('/criteria?return=review-and-start')
+  })
+
+  it('Processing → Settings and Catalog cache open Settings', () => {
+    expect(visit('/processing?tab=settings')).toBe('/settings')
+    expect(visit('/processing?tab=cache')).toBe('/settings#catalog-cache')
+  })
+
+  it('Processing → Jobs opens Activity', () => {
+    expect(visit('/processing?tab=jobs')).toBe('/activity')
   })
 
   it('the Culling catalog opens Photos with the Kept filter', () => {

@@ -27,6 +27,8 @@ vi.mock('../../services/api', async (importOriginal) => {
   }
 })
 
+vi.mock('../../components/processing/CullingModelsSection', () => ({ CullingModelsSection: () => <div>culling models</div> }))
+
 const READY_STAGE = { on: true, problem: null, model: 'laya-base', endpoint: 'this_app', job_id: null, provider_name: null }
 
 function status(over: Partial<AiHelpersStatus['describe']> = {}, online: AiHelpersStatus['online_providers'] = []): AiHelpersStatus {
@@ -141,6 +143,23 @@ describe('AI helpers', () => {
     fireEvent.click(within(row).getByRole('button', { name: 'Turn culling profile off' }))
     await waitFor(() => expect(api.cullingSwitches).toHaveBeenCalledWith({ enabled: false }))
     expect(within(screen.getByTestId('set-aside-score_forecast')).getByText('Off')).toBeTruthy()
+  })
+
+  it('keeps the culling models in Providers and models, opened by a link to a stage row', async () => {
+    api.status.mockResolvedValue(status())
+    renderPage('/ai-helpers#stage-score_forecast')
+
+    expect(await screen.findByText('culling models')).toBeTruthy()
+    const off = await screen.findByTestId('set-aside-score_forecast')
+    expect(within(off).getByRole('link', { name: 'Open Culling models' }).getAttribute('href')).toBe('/ai-helpers#stage-score_forecast')
+  })
+
+  it('folds the culling models away until opened', async () => {
+    api.status.mockResolvedValue(status())
+    renderPage()
+
+    await screen.findByTestId('set-aside-score_forecast')
+    expect(screen.queryByText('culling models')).toBeNull()
   })
 
   it('opened from Review and start, it leads back there', async () => {

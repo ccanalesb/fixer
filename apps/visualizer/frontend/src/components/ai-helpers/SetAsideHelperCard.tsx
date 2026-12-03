@@ -16,7 +16,7 @@ import {
   AI_HELPERS_STAGE_READY,
   CULLING_OPEN_SETTINGS,
   CULLING_TURN_OFF,
-  PROCESSING_SETTINGS_STAGE_ROUTE,
+  AI_HELPERS_CULLING_MODEL_ROUTE,
   STAGE_ENDPOINT_THIS_APP,
 } from '../../constants/strings'
 
@@ -60,7 +60,7 @@ function StageRow({
       )}
       {!s.on && (
         <div className="mt-2">
-          <Link to={PROCESSING_SETTINGS_STAGE_ROUTE(stage)} className={LINK_BUTTON}>
+          <Link to={AI_HELPERS_CULLING_MODEL_ROUTE(stage)} className={LINK_BUTTON}>
             {CULLING_OPEN_SETTINGS}
           </Link>
         </div>

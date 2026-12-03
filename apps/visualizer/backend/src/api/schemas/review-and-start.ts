@@ -26,6 +26,8 @@ export const WorkRequest = z
     redo: z.object({ cull: z.boolean(), describe: z.boolean(), score: z.boolean() }),
     max_workers: z.number().int().min(1).max(16),
     backfill_visual_tags: z.boolean(),
+    /** Decide again from stored answers under the current criteria: no AI, nothing described or scored. */
+    redecide_only: z.boolean().optional(),
   })
   .openapi('WorkRequest');
 
@@ -67,6 +69,11 @@ export const WorkPlan = z
       forecast: z.boolean(),
       model: z.string().nullable(),
       readiness: PlanReadiness,
+      redecide_only: z.boolean(),
+      /** Photos in scope decided again from stored answers, no AI. */
+      redecided: z.number().int(),
+      /** Photos in scope whose stored answers are out of date: they need new answers from the AI. */
+      answers_needed: z.number().int(),
     }),
     describe: z.object({ ...Counts, chosen: z.boolean(), model: PlanModel, readiness: PlanReadiness }),
     score: z.object({
@@ -125,3 +132,18 @@ export const NewShootResponse = z
 export const NoNewShootError = z
   .object({ error: z.string(), code: z.literal('no_new_shoot') })
   .openapi('NoNewShootError');
+
+export const CriteriaDraftRequest = z
+  .object({
+    /** The run whose photos to take; null takes the photos checked last. */
+    run_id: z.string().nullable(),
+    /** Decide again from stored answers, no AI; otherwise run again under the current criteria. */
+    redecide_only: z.boolean(),
+    /** Score the photos again through this perspective, after its rubric changed. */
+    perspective_slug: z.string().nullable().optional(),
+  })
+  .openapi('CriteriaDraftRequest');
+
+export const NoCheckedPhotosError = z
+  .object({ error: z.string(), code: z.literal('no_checked_photos') })
+  .openapi('NoCheckedPhotosError');

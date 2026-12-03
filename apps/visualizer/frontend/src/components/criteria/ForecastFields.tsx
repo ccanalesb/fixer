@@ -1,14 +1,9 @@
 import { useState } from 'react'
-import {
-  ApiRequestError,
-  ScoreForecastQuestionsAPI,
-  type SaveScoreForecastQuestionsResponse,
-  type ScoreForecastQuestionsResponse,
-} from '../../services/api'
 import { Button } from '../ui/Button'
 import {
-  CULL_SAVE_AND_QUEUE,
-  CULL_SAVE_ONLY,
+  CRITERIA_FORECAST_LEVEL,
+  CRITERIA_FORECAST_ON,
+  CRITERIA_FORECAST_THRESHOLD,
   SFQ_ADD,
   SFQ_APPLIES,
   SFQ_LEVEL,
@@ -24,75 +19,35 @@ import {
   SFQ_REMOVE_TITLE,
   SFQ_TAB_LEVELS,
   SFQ_TAB_QUESTIONS,
-  SFQ_VERSION_NOTE,
 } from '../../constants/strings'
-import { EmptyDot, Segmented } from './Segmented'
-import {
-  draftChanged,
-  emptyLevels,
-  newDraftQuestion,
-  toDraft,
-  toSaved,
-  withIds,
-  type DraftQuestion,
-} from './forecastQuestionsDraft'
-import { useCullingGate } from './useCullingGate'
+import { EmptyDot, Segmented } from '../cull/Segmented'
+import { emptyLevels, newDraftQuestion, type DraftQuestion } from '../cull/forecastQuestionsDraft'
+import type { ForecastEdit } from './forecastEdit'
 
 type Tab = 'questions' | 'levels'
 
 const INPUT = 'w-full border border-border rounded-base px-2 py-1 bg-bg text-text text-sm'
 
-export function ScoreForecastQuestionsEditor({
-  current,
-  onSaved,
+export function ForecastFields({
+  edit,
+  onChange,
+  perspectives,
+  fieldErrors,
 }: {
-  current: ScoreForecastQuestionsResponse
-  onSaved: (res: SaveScoreForecastQuestionsResponse) => void
+  edit: ForecastEdit
+  onChange: (fn: (e: ForecastEdit) => ForecastEdit) => void
+  perspectives: { slug: string; name: string }[]
+  fieldErrors: { field: string; message: string }[]
 }) {
-  const [draft, setDraft] = useState(() => toDraft(current.questions))
   const [tab, setTab] = useState<Tab>('questions')
-  const [levelsKey, setLevelsKey] = useState(draft[0]?.key ?? '')
-  const [error, setError] = useState<string | null>(null)
-  const [fieldErrors, setFieldErrors] = useState<{ field: string; message: string }[]>([])
-  const { run: runCullingGate, dialog: cullingDialog } = useCullingGate()
-
+  const [levelsKey, setLevelsKey] = useState(edit.questions[0]?.key ?? '')
+  const draft = edit.questions
+  const setDraft = (fn: (d: DraftQuestion[]) => DraftQuestion[]) => onChange((e) => ({ ...e, questions: fn(e.questions) }))
   const update = (key: string, change: Partial<DraftQuestion>) =>
     setDraft((d) => d.map((q) => (q.key === key ? { ...q, ...change } : q)))
   const errorsFor = (q: DraftQuestion, suffix?: string) =>
-    q.id
-      ? fieldErrors.filter((e) => (suffix ? e.field === `${q.id}.${suffix}` : e.field.split('.')[0] === q.id))
-      : []
-
-  const changed = draftChanged(draft, current.questions)
+    q.id ? fieldErrors.filter((e) => (suffix ? e.field === `${q.id}.${suffix}` : e.field.split('.')[0] === q.id)) : []
   const levelsQuestion = draft.find((q) => q.key === levelsKey) ?? draft[0]
-
-  const showSaveError = (e: unknown) => {
-    if (e instanceof ApiRequestError) setFieldErrors([...e.validationErrors])
-    setError(e instanceof Error ? e.message : String(e))
-  }
-
-  const save = async (mode: 'save_only' | 'save_and_queue_cull') => {
-    const next = withIds(draft)
-    setDraft(next)
-    setError(null)
-    setFieldErrors([])
-    if (mode === 'save_only') {
-      try {
-        onSaved(await ScoreForecastQuestionsAPI.save(toSaved(next), mode))
-      } catch (e) {
-        showSaveError(e)
-      }
-      return
-    }
-    const result = await runCullingGate('cull', () =>
-      ScoreForecastQuestionsAPI.save(toSaved(next), 'save_and_queue_cull'),
-    )
-    if (result.status === 'started') {
-      onSaved(result.value)
-    } else if (result.status === 'failed') {
-      showSaveError(result.error)
-    }
-  }
 
   const add = () => {
     const q = newDraftQuestion(SFQ_NEW_NAME)
@@ -102,11 +57,55 @@ export function ScoreForecastQuestionsEditor({
 
   return (
     <div className="space-y-4 text-sm">
-      {error ? <p className="text-error text-xs">{error}</p> : null}
+      <div className="flex flex-wrap items-center gap-4">
+        <label className="flex items-center gap-2 text-text">
+          <input
+            type="checkbox"
+            checked={edit.enabled}
+            onChange={(e) => {
+              const enabled = e.target.checked
+              onChange((x) => ({ ...x, enabled }))
+            }}
+          />
+          {CRITERIA_FORECAST_ON}
+        </label>
+        <label className="flex items-center gap-2 text-text-secondary">
+          {CRITERIA_FORECAST_LEVEL}
+          <select
+            className="border border-border rounded-base px-2 py-1 bg-bg text-text"
+            value={edit.high_from_level}
+            onChange={(e) => {
+              const high_from_level = Number(e.target.value)
+              onChange((x) => ({ ...x, high_from_level }))
+            }}
+          >
+            {[5, 6, 7, 8, 9, 10].map((n) => (
+              <option key={n} value={n}>
+                {n}+
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex items-center gap-2 text-text-secondary">
+          {CRITERIA_FORECAST_THRESHOLD}
+          <input
+            type="number"
+            min={0.1}
+            max={99.9}
+            step={0.1}
+            className="w-20 border border-border rounded-base px-2 py-1 bg-bg text-text"
+            value={Math.round(edit.threshold * 1000) / 10}
+            onChange={(e) => {
+              const threshold = Number(e.target.value) / 100
+              onChange((x) => ({ ...x, threshold }))
+            }}
+          />
+        </label>
+      </div>
 
       <Segmented<Tab>
         asTabs
-        label="Score forecast question sections"
+        label="Forecast question sections"
         value={tab}
         onChange={setTab}
         options={[
@@ -147,7 +146,7 @@ export function ScoreForecastQuestionsEditor({
                     onChange={(e) => update(q.key, { perspective_slug: e.target.value || null })}
                   >
                     <option value="">{SFQ_PERSPECTIVE_NONE}</option>
-                    {current.perspectives.map((p) => (
+                    {perspectives.map((p) => (
                       <option key={p.slug} value={p.slug}>
                         {p.name}
                       </option>
@@ -162,11 +161,7 @@ export function ScoreForecastQuestionsEditor({
                   onChange={(e) => update(q.key, { instructions: e.target.value })}
                 />
                 <label className="flex items-center gap-2 text-text-secondary">
-                  <input
-                    type="checkbox"
-                    checked={q.optional}
-                    onChange={(e) => update(q.key, { optional: e.target.checked })}
-                  />
+                  <input type="checkbox" checked={q.optional} onChange={(e) => update(q.key, { optional: e.target.checked })} />
                   {SFQ_OPTIONAL}
                 </label>
                 {q.optional ? (
@@ -230,23 +225,6 @@ export function ScoreForecastQuestionsEditor({
           </div>
         ) : null}
       </div>
-
-      <p className="text-text-secondary">{SFQ_VERSION_NOTE}</p>
-      <div className="flex flex-wrap gap-2 pt-3 border-t border-border">
-        <Button type="button" size="sm" variant="secondary" disabled={!changed} onClick={() => void save('save_only')}>
-          {CULL_SAVE_ONLY}
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant="primary"
-          disabled={!changed}
-          onClick={() => void save('save_and_queue_cull')}
-        >
-          {CULL_SAVE_AND_QUEUE}
-        </Button>
-      </div>
-      {cullingDialog}
     </div>
   )
 }

@@ -39,6 +39,10 @@ export function FoldingCard({
     if (linkedTo(id)) ref.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
   }, [id]);
 
+  useEffect(() => {
+    if (linkedInside) setOpen(true);
+  }, [linkedInside]);
+
   const toggle = () => {
     setOpen((o) => {
       try {

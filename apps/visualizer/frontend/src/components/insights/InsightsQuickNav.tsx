@@ -4,8 +4,9 @@ import {
   INSIGHTS_QUICK_REDISCOVER_DESC,
   INSIGHTS_QUICK_REDISCOVER_TITLE,
   REDISCOVER_ROUTE,
-  INSIGHTS_QUICK_PROCESSING_DESC,
-  INSIGHTS_QUICK_PROCESSING_TITLE,
+  CRITERIA_ROUTE,
+  INSIGHTS_QUICK_CRITERIA_DESC,
+  INSIGHTS_QUICK_CRITERIA_TITLE,
 } from '../../constants/strings'
 
 export function InsightsQuickNav() {
@@ -16,9 +17,9 @@ export function InsightsQuickNav() {
       desc: INSIGHTS_QUICK_REDISCOVER_DESC,
     },
     {
-      to: '/processing',
-      title: INSIGHTS_QUICK_PROCESSING_TITLE,
-      desc: INSIGHTS_QUICK_PROCESSING_DESC,
+      to: CRITERIA_ROUTE,
+      title: INSIGHTS_QUICK_CRITERIA_TITLE,
+      desc: INSIGHTS_QUICK_CRITERIA_DESC,
     },
   ] as const
 

@@ -15,6 +15,8 @@ import { criterionName, decisionLabel, decisionReason } from '../../photos/decis
 import {
   CULL_SCORE_FORECAST,
   CULLING_PROFILES_ROUTE,
+  criterionVersionRoute,
+  DECISION_CRITERION_HISTORY,
   DECISION_CLOSE_CRITERION,
   DECISION_CRITERION_TEXT_UNKNOWN,
   DECISION_DECIDED_BY,
@@ -159,9 +161,17 @@ function Criterion({ criterion }: { criterion: NonNullable<CullReviewDetail['cri
               ))}
             </dl>
           )}
-          <Link to={editRoute} className="inline-block text-xs font-medium text-accent hover:underline">
-            {DECISION_EDIT_CRITERIA}
-          </Link>
+          <div className="flex flex-wrap gap-3">
+            <Link to={editRoute} className="inline-block text-xs font-medium text-accent hover:underline">
+              {DECISION_EDIT_CRITERIA}
+            </Link>
+            <Link
+              to={criterionVersionRoute(criterion.kind === 'score_forecast' ? 'forecast' : 'culling_profile', criterion.subject, criterion.version)}
+              className="inline-block text-xs font-medium text-accent hover:underline"
+            >
+              {DECISION_CRITERION_HISTORY(criterion.version)}
+            </Link>
+          </div>
         </section>
       ) : null}
     </div>
