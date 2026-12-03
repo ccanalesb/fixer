@@ -415,6 +415,109 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    state?: "active" | "past";
+                    limit?: string;
+                    offset?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RunsListResponse"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    run_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Run"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/images/catalog/months": {
         parameters: {
             query?: never;
@@ -470,6 +573,8 @@ export interface paths {
             parameters: {
                 query?: {
                     catalog_presence?: "present" | "missing";
+                    run?: string;
+                    run_decision?: "kept" | "set_aside" | "to_do";
                 };
                 header?: never;
                 path?: never;
@@ -488,6 +593,15 @@ export interface paths {
                 };
                 /** @description Bad Request */
                 400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                /** @description Run not found */
+                404: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -525,6 +639,8 @@ export interface paths {
             parameters: {
                 query?: {
                     catalog_presence?: "present" | "missing";
+                    run?: string;
+                    run_decision?: "kept" | "set_aside" | "to_do";
                 };
                 header?: never;
                 path?: never;
@@ -543,6 +659,15 @@ export interface paths {
                 };
                 /** @description Bad Request */
                 400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                /** @description Run not found */
+                404: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -6151,6 +6276,43 @@ export interface components {
             stale: boolean;
             stale_threshold_seconds: number;
             last_error?: string | null;
+        };
+        RunsListResponse: {
+            total: number;
+            data: components["schemas"]["Run"][];
+            pagination: components["schemas"]["PaginationMeta"];
+        };
+        Run: {
+            id: string;
+            type: string;
+            name: string | null;
+            status: components["schemas"]["RunStatus"];
+            progress: number;
+            current_step: string | null;
+            error: string | null;
+            created_at: string;
+            started_at: string | null;
+            completed_at: string | null;
+            resumed_after_restart_at: string | null;
+            source_unavailable_path: string | null;
+            provider_id: string | null;
+            provider_model: string | null;
+            photo_run: boolean;
+            summary: components["schemas"]["RunSummary"];
+            follow_ups: components["schemas"]["RunFollowUp"][];
+        };
+        /** @enum {string} */
+        RunStatus: "queued" | "running" | "stopped" | "failed" | "finished";
+        RunSummary: {
+            photos: number;
+            kept: number;
+            set_aside: number;
+            to_do: number | null;
+        } | null;
+        RunFollowUp: {
+            id: string;
+            type: string;
+            status: components["schemas"]["RunStatus"];
         };
         CatalogMonthsResponse: {
             months: string[];
