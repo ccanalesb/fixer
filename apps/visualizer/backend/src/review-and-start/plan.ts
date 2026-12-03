@@ -20,6 +20,7 @@ import { canonicalJson } from '../utils/canonical-json.js';
 import { listCullProfiles } from '../db/library/cull-profiles-read.js';
 import { seedCullingDefaults } from '../db/library/cull-profiles.js';
 import { listCulledImageKeys } from '../db/library/cull-verdicts.js';
+import { loadPhotoDecisions } from '../db/library/photo-decisions.js';
 import { listPerspectives } from '../db/library/scores.js';
 import {
   resolveDateWindow,
@@ -81,6 +82,8 @@ export interface WorkPlan {
     redecided: number;
     /** Photos in scope whose stored answers are out of date: they need new answers from the AI. */
     answers_needed: number;
+    /** Photos in scope culling leaves alone in this run: not decided, and nothing else to do on them. */
+    left: number;
   };
   describe: CapabilityCounts & { chosen: boolean; model: PlanModel; readiness: Readiness };
   score: CapabilityCounts & {
@@ -257,6 +260,7 @@ export async function planWorkRequest(db: Db, request: WorkRequest): Promise<Wor
   let cullReused = 0;
   let redecided = 0;
   let answersNeeded = 0;
+  let cullLeft = 0;
   if (cullOn && request.redecide_only) {
     const culled = new Set(listCulledImageKeys(db));
     const { needsAnswers } = cullWork(db, choice, nonVoid);
@@ -269,14 +273,16 @@ export async function planWorkRequest(db: Db, request: WorkRequest): Promise<Wor
     const undecided = work.keys;
     answersNeeded = undecided.filter((k) => work.needsAnswers.has(k)).length;
     redecided = undecided.length - answersNeeded;
-    cullReused = nonVoid.length - undecided.length;
     const withWork = new Set([...describeNew, ...scoreNew]);
     const runsOnAll = request.redo.cull || (!request.describe && !request.score);
-    cullNew = request.redo.cull
-      ? nonVoid.length
-      : runsOnAll
-        ? undecided.length
-        : undecided.filter((k) => withWork.has(k)).length;
+    const toCheck = new Set(
+      request.redo.cull ? nonVoid : runsOnAll ? undecided : undecided.filter((k) => withWork.has(k)),
+    );
+    cullNew = toCheck.size;
+    // A photo kept or set aside by you is decided, though culling would still check it.
+    const decisions = loadPhotoDecisions(db, nonVoid);
+    cullReused = nonVoid.filter((k) => !toCheck.has(k) && decisions.get(k)?.decision !== 'not_checked').length;
+    cullLeft = photos - cullNew - cullReused;
   }
   const all = listCullProfiles(db);
   const profiles = on.culling_profile
@@ -338,6 +344,7 @@ export async function planWorkRequest(db: Db, request: WorkRequest): Promise<Wor
       redecide_only: request.redecide_only,
       redecided,
       answers_needed: answersNeeded,
+      left: cullLeft,
     },
     describe: {
       chosen: request.describe,

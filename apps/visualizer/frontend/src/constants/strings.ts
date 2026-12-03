@@ -1409,8 +1409,9 @@ export const RS_PROFILE_ACTIVE = 'active'
 export const RS_CULL_CRITERIA = (profiles: { name: string; version: number }[], forecast: boolean) =>
   [...profiles.map((p) => `${p.name} v${p.version}`), forecast ? 'Forecast' : null].filter(Boolean).join(' · ') ||
   'No culling profile'
-export const RS_CULL_COUNTS = (reused: number, fresh: number) =>
-  `${reused.toLocaleString('en-US')} already decided under these criteria · ${fresh.toLocaleString('en-US')} to check`
+export const RS_CULL_COUNTS = (reused: number, fresh: number, left: number) =>
+  `${reused.toLocaleString('en-US')} already decided under these criteria · ${fresh.toLocaleString('en-US')} to check` +
+  (left > 0 ? ` · ${left.toLocaleString('en-US')} not checked by this run` : '')
 export const RS_DESCRIBE_COUNTS = (reused: number, fresh: number) =>
   `${reused.toLocaleString('en-US')} already described · ${fresh.toLocaleString('en-US')} to describe`
 export const RS_SCORE_COUNTS = (reused: number, fresh: number) =>

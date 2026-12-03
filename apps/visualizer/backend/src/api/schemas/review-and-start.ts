@@ -86,6 +86,8 @@ export const WorkPlan = z
       redecided: z.number().int(),
       /** Photos in scope whose stored answers are out of date: they need new answers from the AI. */
       answers_needed: z.number().int(),
+      /** Photos in scope culling leaves alone in this run: not decided, and nothing else to do on them. */
+      left: z.number().int(),
     }),
     describe: z.object({ ...Counts, chosen: z.boolean(), model: PlanModel, readiness: PlanReadiness }),
     score: z.object({
