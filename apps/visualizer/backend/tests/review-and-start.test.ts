@@ -14,6 +14,9 @@ import { insertProviderModel } from '../src/db/jobs/provider-models.js';
 import { listPerspectives } from '../src/db/library/scores.js';
 import { openLibraryDb } from '../src/db/connection.js';
 import { computePromptVersion } from '../src/vision/scoring-service.js';
+import { getCurrentPipelineSetting } from '../src/db/library/cull-pipeline.js';
+import { currentCriterionVersion, readCriterionContent } from '../src/db/library/criterion-versions.js';
+import { applyCriteriaDraft } from '../src/criteria/save.js';
 import { DEFAULT_WORK_REQUEST, type WorkRequest } from '../src/review-and-start/request.js';
 import type { WorkPlan } from '../src/review-and-start/plan.js';
 import { LibraryFixture } from './helpers/library-fixture.js';
@@ -178,6 +181,32 @@ describe('the plan for a folder', () => {
     expect(plan.cull.profiles[0]!.version).toBeGreaterThan(0);
     expect(plan.cull.readiness).toMatchObject({ ready: false, message: 'The culling profile has no model yet.', repair: 'ai_helpers' });
     expect(plan.ready).toBe(false);
+  });
+
+  it('names each culling profile at the version Criteria shows, after a rule change and going back', async () => {
+    useProvider(await answeringProvider());
+    fx.cullingStagesOn().addForecastQuestions();
+    seedShoot();
+    const db = openLibraryDb(fx.dbPath);
+    const slug = getCurrentPipelineSetting(db).config.culling_profiles[0]!.profile_slug;
+    const original = readCriterionContent(db, 'culling_profile', slug)!;
+    const level_sets = Object.fromEntries(
+      Object.entries(original.rule.level_sets).map(([k, v]) => [k, { ...v, fails_at_most: v.fails_at_most + 1 }]),
+    );
+    applyCriteriaDraft(db, { kind: 'culling_profile', subject: slug, content: { ...original, rule: { ...original.rule, level_sets } } });
+    const afterRule = currentCriterionVersion(db, 'culling_profile', slug)!.version;
+    db.close();
+
+    const plan = await json<WorkPlan>(await send(createApp(), 'POST', '/plan', folderRequest()));
+    expect(afterRule).toBe(2);
+    expect(plan.cull.profiles.find((p) => p.slug === slug)!.version).toBe(2);
+    expect(plan.cull.choosable.find((p) => p.slug === slug)!.version).toBe(2);
+
+    const again = openLibraryDb(fx.dbPath);
+    applyCriteriaDraft(again, { kind: 'culling_profile', subject: slug, content: original }, { note: 'Went back to v1' });
+    again.close();
+    const back = await json<WorkPlan>(await send(createApp(), 'POST', '/plan', folderRequest()));
+    expect(back.cull.profiles.find((p) => p.slug === slug)!.version).toBe(3);
   });
 
   it('a provider that is turned off can be turned back on in place', async () => {
