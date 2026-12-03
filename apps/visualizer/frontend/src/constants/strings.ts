@@ -1925,6 +1925,7 @@ export const SETUP_REVIEW_PHOTOS = 'Photos'
 export const SETUP_REVIEW_FIXER_WILL = 'Fixer will'
 export const SETUP_REVIEW_AI = 'AI'
 export const SETUP_REVIEW_CRITERIA = 'Criteria'
+export const SETUP_REVIEW_NO_CRITERIA = 'None: describing does not use criteria.'
 export const SETUP_REVIEW_STILL_PREPARING = 'Still preparing'
 export const SETUP_REVIEW_PREPARING_PHOTOS = (percent: number, n: number) =>
   `your photos (${percent}%; these ${n.toLocaleString('en-US')} come first)`
