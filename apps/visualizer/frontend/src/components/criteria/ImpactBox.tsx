@@ -5,9 +5,11 @@ import {
   CRITERIA_IMPACT_ANSWERS,
   CRITERIA_IMPACT_INSTANT,
   CRITERIA_IMPACT_LATER,
+  CRITERIA_IMPACT_NO_AI_NEEDED,
   CRITERIA_IMPACT_NO_CHANGE,
   CRITERIA_IMPACT_NONE_CHECKED,
   CRITERIA_IMPACT_PENDING,
+  CRITERIA_IMPACT_RUBRIC_UNCHANGED,
   CRITERIA_IMPACT_SCORES,
   CRITERIA_IMPACT_TIME,
   CRITERIA_IMPACT_TITLE,
@@ -16,7 +18,16 @@ import {
   formatEstimate,
 } from '../../constants/strings'
 
-export function ImpactBox({ effect, error }: { effect: CriteriaEffect | null; error: string | null }) {
+export function ImpactBox({
+  effect,
+  error,
+  rubricUnchanged = false,
+}: {
+  effect: CriteriaEffect | null
+  error: string | null
+  /** A perspective draft that leaves the rubric text, which scores are made from, as saved. */
+  rubricUnchanged?: boolean
+}) {
   if (error) {
     return (
       <p className="text-sm text-error" role="alert">
@@ -39,6 +50,8 @@ export function ImpactBox({ effect, error }: { effect: CriteriaEffect | null; er
           {effect.instant.to_kept === 0 && effect.instant.to_set_aside === 0
             ? CRITERIA_IMPACT_NO_CHANGE
             : CRITERIA_IMPACT_INSTANT(scope, effect.instant.to_kept, effect.instant.to_set_aside)}
+          {needsAi ? null : ` ${CRITERIA_IMPACT_NO_AI_NEEDED}`}
+          {!needsAi && rubricUnchanged ? ` ${CRITERIA_IMPACT_RUBRIC_UNCHANGED}` : null}
         </p>
       ) : effect.answers_needed > 0 ? (
         <p className="text-text-secondary">{CRITERIA_IMPACT_LATER}</p>

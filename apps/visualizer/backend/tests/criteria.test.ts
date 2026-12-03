@@ -13,7 +13,7 @@ import { createJob, getJob, getPendingJobs, initJobsDb } from '../src/db/jobs/jo
 import { openLibraryDb, type Db } from '../src/db/connection.js';
 import { JobRunner } from '../src/jobs/runner.js';
 import { tick } from '../src/jobs/processor.js';
-import { getCurrentPipelineSetting } from '../src/db/library/cull-pipeline.js';
+import { createPipelineSettingVersion, getCurrentPipelineSetting } from '../src/db/library/cull-pipeline.js';
 import { getCullVerdict } from '../src/db/library/cull-verdicts.js';
 import { decidingCriterion } from '../src/cull/deciding-criterion.js';
 import { FORECAST_SUBJECT, type ForecastContent, type ProfileContent } from '../src/criteria/content.js';
@@ -21,7 +21,10 @@ import { readCriterionContent, fixerCriterionContent } from '../src/db/library/c
 import { applyCriteriaDraft, validateCriteriaDraft, type CriteriaDraft } from '../src/criteria/save.js';
 import { criteriaEffect } from '../src/criteria/effect.js';
 import { criteriaMadeUnder, latestCheckedScope } from '../src/criteria/made-under.js';
-import { criterionHistory } from '../src/criteria/overview.js';
+import { criteriaOverview, criterionHistory } from '../src/criteria/overview.js';
+import { enqueueRedecideCullVerdicts } from '../src/jobs/handlers/redecide.js';
+import { listPerspectives } from '../src/db/library/scores.js';
+import { computePromptVersion } from '../src/vision/scoring-service.js';
 import { draftForCriteria } from '../src/review-and-start/criteria-draft.js';
 import { currentWorkRequest } from '../src/review-and-start/store.js';
 import { planWorkRequest } from '../src/review-and-start/plan.js';
@@ -193,6 +196,35 @@ describe('the effect of a draft on photos already checked', () => {
     expect(fakeModels.calls).toHaveLength(0);
   });
 
+  it('a rubric text edit needs new scores for the kept photos scored through it', async () => {
+    fx.cleanup();
+    fx = new LibraryFixture().seedFactoryDefaults().cullingStagesOn().activate();
+    await cullThree();
+    const street = withLib((db) => listPerspectives(db).find((p) => p.slug === 'street')!);
+    const kept = (fx.query("SELECT image_key FROM cull_verdicts WHERE verdict = 'passed'") as { image_key: string }[]).map(
+      (r) => r.image_key,
+    );
+    fx.addScores(
+      ...['a', 'b', 'c'].map((image_key) => ({
+        image_key,
+        perspective_slug: 'street',
+        score: 7,
+        prompt_version: computePromptVersion(street),
+      })),
+    );
+    const effect = withLib((db) => {
+      const content = readCriterionContent(db, 'perspective', 'street')!;
+      const draft: CriteriaDraft = {
+        kind: 'perspective',
+        subject: 'street',
+        content: { ...content, prompt_markdown: `${content.prompt_markdown}\nEdited.` },
+      };
+      return criteriaEffect(db, draft, latestCheckedScope(db).keys);
+    });
+    expect(kept.length).toBeGreaterThan(0);
+    expect(effect.scores_needed).toBe(kept.length);
+  });
+
   it('a changed culling profile rule counts from stored answers too', async () => {
     await cullThree();
     const effect = withLib((db) => {
@@ -299,6 +331,38 @@ describe('deciding again under the current criteria', () => {
     expect(fx.query("SELECT verdict FROM cull_verdicts WHERE image_key = 'd'")[0]?.verdict).toBe('passed');
     expect(fx.query("SELECT verdict FROM cull_verdicts WHERE image_key = 'c'")[0]?.verdict).toBe('filtered');
     expect(fakeModels.calls).toHaveLength(0);
+  });
+
+  it('photos already checked say how many a re-decide can decide from stored answers: all after a threshold change, none after a question change', async () => {
+    await cullThree();
+    expect(withLib((db) => criteriaMadeUnder(db, ['a', 'b', 'c']))).toMatchObject({ outdated: false, redecidable: 3 });
+
+    withLib((db) => applyCriteriaDraft(db, forecastDraft(db, { threshold: 0.04 })));
+    expect(withLib((db) => criteriaMadeUnder(db, ['a', 'b', 'c']))).toMatchObject({ outdated: true, redecidable: 3 });
+
+    withLib((db) => applyCriteriaDraft(db, forecastDraft(db, { questions: editedQuestions(db) })));
+    expect(withLib((db) => criteriaMadeUnder(db, ['a', 'b', 'c']))).toMatchObject({ outdated: true, redecidable: 0 });
+  });
+
+  it('after Set aside is turned off and every photo decided again, photos already checked name that re-decide', async () => {
+    await cullThree();
+    withLib((db) => {
+      const on = getCurrentPipelineSetting(db).config;
+      createPipelineSettingVersion(db, { ...on, culling_profiles_enabled: false, score_forecast: { ...on.score_forecast, enabled: false } });
+    });
+    const jobs = initJobsDb(jobsDbPath);
+    let redecideId: string;
+    try {
+      redecideId = enqueueRedecideCullVerdicts(jobs, 'culling stages off')!;
+      await tick(jobs, new JobRunner(jobs));
+      expect(getJob(jobs, redecideId)!.status).toBe('completed');
+    } finally {
+      jobs.close();
+    }
+    const checked = withLib((db) => criteriaOverview(db).checked);
+    expect(checked.job_id).toBe(redecideId);
+    expect(checked.photos).toBe(3);
+    expect(checked.made_under).toMatchObject({ made_under: [], current: [], outdated: false });
   });
 
   it('after a Forecast question changed, running again on the photos checked asks the new question', async () => {

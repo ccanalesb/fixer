@@ -67,7 +67,7 @@ const model = { provider_id: 'local', provider_name: 'Local', model: 'small', fo
 function planFor(over: Partial<WorkPlan> = {}): WorkPlan {
   return {
     photos: 412,
-    cull: { on: false, profiles: [], choosable: [], combine: 'any', for_this_run: false, forecast: false, model: null, readiness: READY, reused: 0, new: 0, redecide_only: false, redecided: 0, answers_needed: 0, left: 0 },
+    cull: { on: false, profiles: [], choosable: [], combine: 'any', for_this_run: false, forecast: false, forecast_version: null, model: null, readiness: READY, reused: 0, new: 0, redecide_only: false, redecided: 0, answers_needed: 0, left: 0 },
     describe: { chosen: true, model, readiness: READY, reused: 100, new: 312 },
     score: { chosen: true, model, perspectives: [{ slug: 'street', name: 'Street' }], readiness: READY, reused: 50, new: 362 },
     ready: true,
@@ -196,6 +196,22 @@ describe('Review and start', () => {
     expect(
       within(cullLine).getByText('1 already decided under these criteria · 60 to check · 7 not checked by this run'),
     ).toBeInTheDocument()
+  })
+
+  it('names the culling criteria with the Forecast’s version, as Criteria does', async () => {
+    api.plan.mockResolvedValue(
+      planFor({
+        cull: {
+          ...planFor().cull,
+          on: true,
+          profiles: [{ slug: 'default', name: 'Default culling profile', version: 2 }],
+          forecast: true,
+          forecast_version: 3,
+        },
+      }),
+    )
+    renderPage()
+    expect(await screen.findByText('Default culling profile v2 · Forecast v3')).toBeInTheDocument()
   })
 
   it('choosing only Weddings makes this run use that profile, and leaves Criteria as it is', async () => {

@@ -79,6 +79,8 @@ export const WorkPlan = z
       /** The profiles or how they combine differ from Criteria's, for this run only. */
       for_this_run: z.boolean(),
       forecast: z.boolean(),
+      /** The Forecast version this run asks, as Criteria shows it; null when the Forecast is off. */
+      forecast_version: z.number().int().nullable(),
       model: z.string().nullable(),
       readiness: PlanReadiness,
       redecide_only: z.boolean(),

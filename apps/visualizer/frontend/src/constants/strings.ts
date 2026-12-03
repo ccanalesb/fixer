@@ -1407,9 +1407,17 @@ export const RS_CULL_OFF = 'Off in Criteria: nothing is set aside.'
 export const RS_PROFILES_FOR_RUN = 'Culling profiles for this run'
 export const RS_PROFILES_FOR_RUN_NOTE = 'Starts with your active profiles; choosing here changes only this run.'
 export const RS_PROFILE_ACTIVE = 'active'
-export const RS_CULL_CRITERIA = (profiles: { name: string; version: number }[], forecast: boolean) =>
-  [...profiles.map((p) => `${p.name} v${p.version}`), forecast ? 'Forecast' : null].filter(Boolean).join(' · ') ||
-  'No culling profile'
+export const RS_CULL_CRITERIA = (
+  profiles: { name: string; version: number }[],
+  forecast: boolean,
+  forecastVersion: number | null = null,
+) =>
+  [
+    ...profiles.map((p) => `${p.name} v${p.version}`),
+    forecast ? (typeof forecastVersion === 'number' ? `Forecast v${forecastVersion}` : 'Forecast') : null,
+  ]
+    .filter(Boolean)
+    .join(' · ') || 'No culling profile'
 export const RS_CULL_COUNTS = (reused: number, fresh: number, left: number) =>
   `${reused.toLocaleString('en-US')} already decided under these criteria · ${fresh.toLocaleString('en-US')} to check` +
   (left > 0 ? ` · ${left.toLocaleString('en-US')} not checked by this run` : '')
@@ -1782,9 +1790,11 @@ export const CRITERIA_IMPACT_PENDING = 'Working out what this would change…'
 export const CRITERIA_IMPACT_NONE_CHECKED = 'No photo has been checked yet, so nothing changes now.'
 export const CRITERIA_NO_AI = 'No AI · instant'
 export const CRITERIA_NEEDS_AI = 'Needs AI'
-export const CRITERIA_IMPACT_NO_CHANGE = 'No photo would change decision. No AI needed.'
+export const CRITERIA_IMPACT_NO_CHANGE = 'No photo would change decision.'
 export const CRITERIA_IMPACT_INSTANT = (scope: string, toKept: number, toSetAside: number) =>
-  `In ${scope}: ${toKept} set aside would be kept and ${toSetAside} kept would be set aside. No AI needed.`
+  `In ${scope}: ${toKept} set aside would be kept and ${toSetAside} kept would be set aside.`
+export const CRITERIA_IMPACT_NO_AI_NEEDED = 'No AI needed.'
+export const CRITERIA_IMPACT_RUBRIC_UNCHANGED = 'The rubric text is unchanged, so scores stay as they are.'
 export const CRITERIA_IMPACT_LATER = 'How many photos change decision is known once the AI has answered the changed questions.'
 export const CRITERIA_IMPACT_ANSWERS = (photos: number) =>
   `Needs new answers from the AI for ${photos} ${photos === 1 ? 'photo' : 'photos'}.`
@@ -1797,6 +1807,7 @@ export const CRITERIA_CHECKED_NONE = 'No photo has been checked yet.'
 export const CRITERIA_CHECKED_SCOPE = (name: string, photos: number) => `${name} · ${photos} ${photos === 1 ? 'photo' : 'photos'}`
 export const CRITERIA_CHECKED_DEFAULT_NAME = 'Photos checked last'
 export const CRITERIA_NEWER_SAVED = 'Newer criteria saved'
+export const CRITERIA_OTHER_CRITERIA = 'Made under other criteria'
 export const CRITERIA_UP_TO_DATE = 'Up to date'
 export const CRITERIA_COSTS_TITLE = 'What a change costs'
 export const CRITERIA_COSTS_INSTANT =
@@ -1819,6 +1830,9 @@ export const CRITERIA_REFS = (refs: readonly { name: string; version: number }[]
   refs.length ? refs.map((r) => `${r.name} v${r.version}`).join(' · ') : 'no culling criteria'
 export const CRITERIA_MADE_UNDER = (madeUnder: string, current: string) => `Made under ${madeUnder}; current is ${current}.`
 export const CRITERIA_MADE_UNDER_CURRENT = (madeUnder: string) => `Made under ${madeUnder}, the current criteria.`
+export const CRITERIA_MADE_UNDER_LATEST = (madeUnder: string) => `Made under ${madeUnder}, each at its latest version.`
+export const CRITERIA_DECIDED_CULLING_OFF = (current: string) => `Decided while Set aside frames was off; current is ${current}.`
+export const CRITERIA_DECIDED_CULLING_STILL_OFF = 'Decided while Set aside frames was off, so nothing was set aside.'
 /** `Culling profiles: Street, Weddings · set aside if any says so · chosen for this run`. */
 export const RUN_CULLING_PROFILES = (p: { names: readonly string[]; combine: 'any' | 'all'; chosen_for_run: boolean }) =>
   `Culling profiles: ${p.names.join(', ')}` +

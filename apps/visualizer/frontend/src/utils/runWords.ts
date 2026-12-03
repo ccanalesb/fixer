@@ -88,11 +88,11 @@ export function runPhotosLine(run: Pick<Run, 'summary'>): string | null {
   return countOf(run.summary.photos, 'photo', 'photos')
 }
 
-function phaseOf(currentStep: string | null | undefined): string {
+function phaseOf(currentStep: string | null | undefined, decides: boolean): string {
   const step = (currentStep ?? '').toLowerCase()
   if (step.includes('[score]') || step.startsWith('scor')) return 'Scoring'
   if (step.includes('[describe]') || step.startsWith('describ')) return 'Describing'
-  if (step.includes('[cull]') || step.includes('cull') || step.includes('frame substance')) return 'Setting aside'
+  if (decides && (step.includes('[cull]') || step.includes('cull') || step.includes('frame substance'))) return 'Setting aside'
   return 'Working'
 }
 
@@ -197,7 +197,7 @@ export function runPercent(run: Pick<Run, 'summary' | 'progress'>): number {
 
 function runningSentence(run: Run, withPercent: boolean): string {
   const resumed = run.resumed_after_restart_at ? ' · continued after Fixer reopened' : ''
-  return `${phaseOf(run.current_step)}${withPercent ? ` · ${runPercent(run)}%` : ''}${resumed}`
+  return `${phaseOf(run.current_step, run.decides)}${withPercent ? ` · ${runPercent(run)}%` : ''}${resumed}`
 }
 
 /** Where the run stands, shown beside how many of its photos are done: that count says how far it is. */
