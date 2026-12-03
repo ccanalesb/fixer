@@ -23,7 +23,12 @@ import { LR_WRITEBACK_JOB_TYPE } from '../src/jobs/handlers/lr-writeback.js';
 import { BATCH_REDECIDE_JOB_TYPE } from '../src/jobs/handlers/redecide.js';
 import { JobRunner } from '../src/jobs/runner.js';
 import { tick } from '../src/jobs/processor.js';
-import { connectCatalog } from '../src/lightroom/writer.js';
+import {
+  AUTO_REJECT_KEYWORD,
+  AUTO_STARS_KEYWORD,
+  connectCatalog,
+  imageHasKeywordByKey,
+} from '../src/lightroom/writer.js';
 import { LibraryFixture } from './helpers/library-fixture.js';
 import { makeFakeCatalog } from './helpers/fake-catalog.js';
 
@@ -99,6 +104,13 @@ function live(baseName: string): { pick: number; rating: number | null } {
     .get(baseName) as { pick: number; rating: number | null };
   cat.close();
   return { pick: Number(row.pick), rating: row.rating === null ? null : Number(row.rating) };
+}
+
+function hasKeyword(imageKey: string, keyword: string): boolean {
+  const cat = connectCatalog(lrcatPath);
+  const has = imageHasKeywordByKey(cat, imageKey, keyword);
+  cat.close();
+  return has;
 }
 
 function editCatalog(sql: string): void {
@@ -274,6 +286,41 @@ describe('a finished run with write-back authorized', () => {
     await post('/api/cull/lightroom-writeback/write', { run_id: runId });
     await drainJobs();
     expect(live('aside')).toEqual({ pick: -1, rating: null });
+  });
+
+  it('leaves a photo you rated or flagged by hand alone, and the preview names your own mark', async () => {
+    editCatalog(
+      `UPDATE Adobe_images SET pick = -1 WHERE rootFile = (SELECT id_local FROM AgLibraryFile WHERE baseName = 'strong');
+       UPDATE Adobe_images SET rating = 3 WHERE rootFile = (SELECT id_local FROM AgLibraryFile WHERE baseName = 'filtered');`,
+    );
+    const preview = (await (await post('/api/cull/lightroom-writeback/preview', { run_id: runId })).json()) as {
+      protected: { image_key: string; kind: string }[];
+    };
+    expect(preview).toMatchObject({ changed: 1, stars: 0, reject: 1, protected_count: 3 });
+    const own = Object.fromEntries(preview.protected.map((p) => [p.image_key, p.kind]));
+    expect(own).toEqual({ [FILTERED]: 'stars', [FLAGGED_BY_YOU]: 'reject', [STRONG]: 'reject' });
+
+    await post('/api/cull/lightroom-writeback/write', { run_id: runId });
+    await drainJobs();
+    expect(live('strong')).toEqual({ pick: -1, rating: null });
+    expect(live('filtered')).toEqual({ pick: 0, rating: 3 });
+    expect(live('aside')).toEqual({ pick: -1, rating: null });
+    expect(hasKeyword(STRONG, AUTO_STARS_KEYWORD)).toBe(false);
+    expect(hasKeyword(FILTERED, AUTO_REJECT_KEYWORD)).toBe(false);
+  });
+
+  it('does not take over stars you gave by hand, even the ones it would give', async () => {
+    editCatalog(
+      `UPDATE Adobe_images SET rating = 1 WHERE rootFile = (SELECT id_local FROM AgLibraryFile WHERE baseName = 'strong')`,
+    );
+    const preview = await (await post('/api/cull/lightroom-writeback/preview', { run_id: runId })).json();
+    expect(preview).toMatchObject({ stars: 0 });
+    await post('/api/cull/lightroom-writeback/write', { run_id: runId });
+    await drainJobs();
+    expect(live('strong')).toEqual({ pick: 0, rating: 1 });
+    expect(hasKeyword(STRONG, AUTO_STARS_KEYWORD)).toBe(false);
+    const writes = await (await app.request(`/api/cull/lightroom-writeback/runs/${runId}`)).json();
+    expect(writes).toMatchObject({ wrote_photos: 2, current_photos: 2 });
   });
 
   it('writes only the kinds asked for, on the photos asked for', async () => {

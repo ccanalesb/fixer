@@ -86,6 +86,20 @@ export function catalogHasAppStars(catalog: WritebackCatalogWriter, imageKey: st
   return catalog.hasAppStars(imageKey, rating);
 }
 
+/**
+ * The photographer's own marks on the photo: stars or a flag that Fixer's keyword does not
+ * claim. Fixer writes no mark of either kind on a photo that has one. Read from the catalog
+ * as it is now, after anything this pass already wrote to the photo.
+ */
+export function ownMarks(catalog: WritebackCatalogWriter, imageKey: string): Record<WritebackKind, boolean> {
+  const live = catalog.readPickRating(imageKey);
+  if (!live) return { stars: false, reject: false };
+  return {
+    stars: (live.rating ?? 0) > 0 && !catalog.hasAppStars(imageKey, live.rating!),
+    reject: (live.pick ?? 0) !== 0 && !catalog.hasAppReject(imageKey),
+  };
+}
+
 export function syncWrittenFromLiveCatalog(
   catalog: WritebackCatalogWriter,
   kind: WritebackKind,

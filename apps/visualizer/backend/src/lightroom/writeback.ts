@@ -41,6 +41,7 @@ import {
 import {
   emptyRunTally,
   listVerdictImageKeys,
+  ownMarks,
   type ReconcileRunTally,
   type ReconcileOptions,
   type WritebackTrigger,
@@ -115,6 +116,8 @@ export interface WritebackPhotoOutcome {
   rating: number | null;
   /** The photographer set it aside: a reject is all Fixer writes for it. */
   setAsideByYou: boolean;
+  /** The photographer's own stars (`stars`) and flag (`reject`) on the photo, read before writing. */
+  ownMarks: Record<WritebackKind, boolean>;
 }
 
 type TallyKey = keyof ReconcileRunTally;
@@ -304,6 +307,7 @@ export async function walkWriteback(
           reject: 'none',
           rating: null,
           setAsideByYou: decision.reject.why === 'set_aside_by_hand' || decision.stars.why === 'set_aside_by_hand',
+          ownMarks: catalogWriter ? ownMarks(catalogWriter, imageKey) : { stars: false, reject: false },
         };
 
         if (doReject) {
