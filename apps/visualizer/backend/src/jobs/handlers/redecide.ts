@@ -6,9 +6,37 @@ import { readRunProfileChoice } from '../../cull/run-pipeline.js';
 import type { Db } from '../../db/connection.js';
 import { createJob, getPendingJobs } from '../../db/jobs/jobs.js';
 import type { JobRunner } from '../runner.js';
-import { asMetadata, failureSeverityFromError, resolveLibraryDbOrFail, withLibraryDb } from './common.js';
+import {
+  asMetadata,
+  failureSeverityFromError,
+  readIntOrNull,
+  resolveDateWindow,
+  resolveFolderScope,
+  resolveLibraryDbOrFail,
+  selectCatalogKeys,
+  withLibraryDb,
+} from './common.js';
+import { noteRunPhotos } from './run-scope.js';
 
 export const BATCH_REDECIDE_JOB_TYPE = 'batch_redecide_cull_verdicts_from_stored_answers';
+
+/** The photos a re-decide from Review and start is about; null for one queued on its own, over every decided photo. */
+function redecideScope(db: Db, metadata: Record<string, unknown>): string[] | null {
+  const chosen = Array.isArray(metadata['image_keys']) ? metadata['image_keys'].map(String) : null;
+  if (!metadata['whole_scope']) return chosen;
+  const { months, year } = resolveDateWindow(metadata);
+  const keys = selectCatalogKeys(db, {
+    months,
+    year,
+    minRating: readIntOrNull(metadata['min_rating']),
+    folder: resolveFolderScope(metadata),
+    undescribedOnly: false,
+    excludeVoidSubstance: true,
+  }).map(([k]) => k);
+  if (!chosen) return keys;
+  const only = new Set(chosen);
+  return keys.filter((k) => only.has(k));
+}
 
 export async function handleBatchRedecideCullVerdicts(
   runner: JobRunner,
@@ -16,17 +44,19 @@ export async function handleBatchRedecideCullVerdicts(
   rawMetadata: unknown,
 ): Promise<void> {
   const metadata = asMetadata(rawMetadata);
-  const imageKeys = Array.isArray(metadata['image_keys']) ? metadata['image_keys'].map(String) : undefined;
   try {
     const dbPath = resolveLibraryDbOrFail(runner, jobId);
     if (dbPath === null) return;
     await withLibraryDb(dbPath, async (db) => {
+      const scope = redecideScope(db, metadata);
       try {
         const result = await redecideAllPhotos(db, {
           isCancelled: () => runner.isCancelled(jobId),
           onProgress: (pct, message) => runner.updateProgress(jobId, pct, message),
-          imageKeys,
+          imageKeys: scope ?? undefined,
           choice: readRunProfileChoice(metadata),
+          jobId,
+          onPhotos: (keys) => noteRunPhotos(runner, jobId, db, scope ?? keys, keys),
         });
         runner.log(
           jobId,

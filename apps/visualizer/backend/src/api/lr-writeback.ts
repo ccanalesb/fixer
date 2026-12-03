@@ -17,7 +17,7 @@ import { listRunPhotoKeys } from '../db/library/run-photos.js';
 import { runOfCurrentWrite, summarizeRunWrites } from '../db/library/lr-writeback-writes.js';
 import { previewLrWriteback } from '../lightroom/writeback-preview.js';
 import { undoRunWrites } from '../lightroom/writeback-undo.js';
-import { isPhotoRunType } from '../runs/run-view.js';
+import { isPhotoRun } from '../runs/run-view.js';
 import { PART_OF_RUN_META_KEY, RUN_NAME_META_KEY } from '../jobs/handlers/run-scope.js';
 import type { Db } from '../db/connection.js';
 import {
@@ -147,7 +147,7 @@ function resolveWriteScope(
   if (!body.run_id) return { runId: null, imageKeys: undefined };
   const job = getJob(jobsDb, body.run_id, { logsLimit: 0 });
   if (!job) throw new HttpError(404, 'Run not found');
-  if (isPhotoRunType(job.type)) return { runId: job.id, imageKeys: listRunPhotoKeys(db, job.id) };
+  if (isPhotoRun(job)) return { runId: job.id, imageKeys: listRunPhotoKeys(db, job.id) };
   return { runId: job.id, imageKeys: undefined };
 }
 

@@ -130,16 +130,33 @@ export function scopeMetadata(request: WorkRequest): Record<string, unknown> {
 export const CULL_ONLY_JOB_TYPE = 'batch_cull_photos_before_scoring';
 export const REDECIDE_JOB_TYPE = 'batch_redecide_cull_verdicts_from_stored_answers';
 
+/** What the run is called: what its photos were chosen as in Review and start. */
+export function scopeRunName(scope: WorkScope): string | null {
+  switch (scope.kind) {
+    case 'all':
+      return 'The whole archive';
+    case 'folder': {
+      const name = (scope.folder ?? '').replace(/[\\/]+$/, '').split(/[\\/]/).pop()?.trim();
+      return name || null;
+    }
+    case 'dates': {
+      const months = /^(\d+)months$/.exec(scope.date_filter ?? '');
+      if (months) return Number(months[1]) === 1 ? 'Last month' : `Last ${months[1]} months`;
+      return scope.date_filter;
+    }
+    case 'selection':
+      return scope.label;
+  }
+}
+
 /** The job one request becomes: its type and metadata. */
 export function jobForRequest(
   request: WorkRequest,
   stage: RunStage = 'all',
 ): { type: string; metadata: Record<string, unknown> } {
-  const base = scopeMetadata(request);
-  if (request.redecide_only) {
-    const name = request.scope.kind === 'selection' ? request.scope.label : null;
-    return { type: REDECIDE_JOB_TYPE, metadata: { ...base, ...(name ? { run_name: name } : {}) } };
-  }
+  const name = scopeRunName(request.scope);
+  const base = { ...scopeMetadata(request), ...(name ? { run_name: name } : {}) };
+  if (request.redecide_only) return { type: REDECIDE_JOB_TYPE, metadata: base };
   const describe = stage === 'all' ? request.describe : stage === 'describe';
   const score = stage === 'all' ? request.score : stage === 'score';
   if (describe && score) {

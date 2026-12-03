@@ -247,7 +247,33 @@ describe('a finished run with write-back authorized', () => {
     expect(live('aside').pick).toBe(1);
 
     const after = await (await app.request(`/api/cull/lightroom-writeback/runs/${runId}`)).json();
-    expect(after).toMatchObject({ wrote_photos: 3, current_photos: 1 });
+    expect(after).toMatchObject({ wrote_photos: 3, current_photos: 0 });
+  });
+
+  it('after undoing the run, writing again offers the photos it put back, and still not the one changed by hand', async () => {
+    await post('/api/cull/lightroom-writeback/write', { run_id: runId });
+    await drainJobs();
+    editCatalog(
+      `UPDATE Adobe_images SET pick = 1 WHERE rootFile = (SELECT id_local FROM AgLibraryFile WHERE baseName = 'aside')`,
+    );
+    await post(`/api/cull/lightroom-writeback/runs/${runId}/undo`, {});
+
+    const again = (await (await post('/api/cull/lightroom-writeback/preview', { run_id: runId })).json()) as {
+      sample: { image_key: string }[];
+    };
+    expect(again).toMatchObject({ changed: 2, stars: 1, reject: 1 });
+    expect(again.sample.map((p) => p.image_key).sort()).toEqual([FILTERED, STRONG].sort());
+  });
+
+  it('never gives stars to a photo set aside by you, and names it among the rejects', async () => {
+    const db = openLibraryDb(fx.dbPath);
+    seedOneStrongDimension(db, SET_ASIDE_BY_YOU);
+    db.close();
+    const preview = await (await post('/api/cull/lightroom-writeback/preview', { run_id: runId })).json();
+    expect(preview).toMatchObject({ stars: 1, reject: 2, reject_set_aside_by_you: 1 });
+    await post('/api/cull/lightroom-writeback/write', { run_id: runId });
+    await drainJobs();
+    expect(live('aside')).toEqual({ pick: -1, rating: null });
   });
 
   it('writes only the kinds asked for, on the photos asked for', async () => {

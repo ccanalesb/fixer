@@ -42,7 +42,10 @@ export const RunWait = z
 
 export const RunSummary = z
   .object({
-    photos: z.int(),
+    photos: z.int().openapi({ description: 'The photos the run is about: its scope' }),
+    checked: z.int().nullable().openapi({
+      description: 'Of them, the ones it checked; the rest were already done. Null on a run that did not record it',
+    }),
     kept: z.int(),
     set_aside: z.int(),
     /** Null when not worked out: a finished run in a list. */
@@ -71,6 +74,9 @@ export const Run = z
     provider_id: z.string().nullable(),
     provider_model: z.string().nullable(),
     photo_run: z.boolean(),
+    decides: z.boolean().openapi({
+      description: 'Whether the run keeps or sets aside its photos: its culling stages are on, or it re-decides',
+    }),
     summary: RunSummary.nullable(),
     criteria: CriteriaMadeUnder.nullable().openapi({
       description: "On a run's own page, for a run that decides photos: the criteria they were decided under",

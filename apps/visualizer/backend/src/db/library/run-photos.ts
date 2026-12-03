@@ -1,5 +1,7 @@
 /**
- * The photos a run works on, recorded once when it selects them.
+ * The photos a run is about, recorded once when it selects them: its scope, and
+ * among them the ones it checked (had work for). A photo already decided, described
+ * or scored is in the scope but not checked.
  *
  * A run is one top-level job in `visualizer.db`; its photos live here, in
  * `library.db`, so they can be joined against decisions, descriptions and scores.
@@ -19,19 +21,51 @@ CREATE TABLE IF NOT EXISTS run_photos (
     image_key TEXT NOT NULL,
     PRIMARY KEY (job_id, image_key)
 );
+
+CREATE TABLE IF NOT EXISTS run_checked_photos (
+    job_id TEXT NOT NULL,
+    image_key TEXT NOT NULL,
+    PRIMARY KEY (job_id, image_key)
+);
 `;
 
-function hasRunPhotosTable(db: Db): boolean {
-  return (
-    db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'run_photos'").get() !== undefined
-  );
+function hasTable(db: Db, name: 'run_photos' | 'run_checked_photos'): boolean {
+  return db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name) !== undefined;
 }
 
-/** Record `imageKeys` as the run's photos. Does NOT commit — call inside `libraryWrite`. */
-export function recordRunPhotos(db: Db, jobId: string, imageKeys: readonly string[]): void {
+const hasRunPhotosTable = (db: Db): boolean => hasTable(db, 'run_photos');
+
+/**
+ * Record `scopeKeys` as the run's photos and `checkedKeys` (some of them) as the ones it checks.
+ * Does NOT commit — call inside `libraryWrite`.
+ */
+export function recordRunPhotos(
+  db: Db,
+  jobId: string,
+  scopeKeys: readonly string[],
+  checkedKeys: readonly string[] = scopeKeys,
+): void {
   db.exec(RUN_PHOTOS_SQL);
   const insert = db.prepare('INSERT OR IGNORE INTO run_photos (job_id, image_key) VALUES (?, ?)');
-  for (const key of imageKeys) insert.run(jobId, key);
+  for (const key of scopeKeys) insert.run(jobId, key);
+  const checked = db.prepare('INSERT OR IGNORE INTO run_checked_photos (job_id, image_key) VALUES (?, ?)');
+  for (const key of checkedKeys) checked.run(jobId, key);
+}
+
+/** The photos the run checked, in key order. */
+export function listRunCheckedKeys(db: Db, jobId: string): string[] {
+  if (!hasTable(db, 'run_checked_photos')) return [];
+  return (
+    db.prepare('SELECT image_key FROM run_checked_photos WHERE job_id = ? ORDER BY image_key').all(jobId) as {
+      image_key: string;
+    }[]
+  ).map((r) => r.image_key);
+}
+
+export function countRunCheckedPhotos(db: Db, jobId: string): number {
+  if (!hasTable(db, 'run_checked_photos')) return 0;
+  const row = db.prepare('SELECT COUNT(*) AS c FROM run_checked_photos WHERE job_id = ?').get(jobId) as { c: number };
+  return Math.trunc(row.c);
 }
 
 /** Every photo the run recorded, in key order. */

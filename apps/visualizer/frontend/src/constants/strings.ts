@@ -850,7 +850,7 @@ export const DECISION_OVERRULED =
 export const DECISION_KEPT_BY_YOU_NOTE =
   'Kept by you: Fixer will not mark it as rejected, and later re-decides keep it.'
 export const DECISION_SET_ASIDE_BY_YOU_NOTE =
-  'Set aside by you: later re-decides keep it set aside. Fixer writes nothing to Lightroom for it.'
+  'Set aside by you: later re-decides keep it set aside. Fixer never gives it stars; it gets a reject only when you write a run to Lightroom, after the preview.'
 export const DECISION_DESCRIPTION_WAITS =
   'Its description and score wait for an AI helper; they follow once one can read photos.'
 export const DECISION_DESCRIPTION_QUEUED = 'Fixer is describing and scoring it.'
@@ -1409,8 +1409,9 @@ export const RS_PROFILE_ACTIVE = 'active'
 export const RS_CULL_CRITERIA = (profiles: { name: string; version: number }[], forecast: boolean) =>
   [...profiles.map((p) => `${p.name} v${p.version}`), forecast ? 'Forecast' : null].filter(Boolean).join(' · ') ||
   'No culling profile'
-export const RS_CULL_COUNTS = (reused: number, fresh: number) =>
-  `${reused.toLocaleString('en-US')} already decided under these criteria · ${fresh.toLocaleString('en-US')} to check`
+export const RS_CULL_COUNTS = (reused: number, fresh: number, left: number) =>
+  `${reused.toLocaleString('en-US')} already decided under these criteria · ${fresh.toLocaleString('en-US')} to check` +
+  (left > 0 ? ` · ${left.toLocaleString('en-US')} not checked by this run` : '')
 export const RS_DESCRIBE_COUNTS = (reused: number, fresh: number) =>
   `${reused.toLocaleString('en-US')} already described · ${fresh.toLocaleString('en-US')} to describe`
 export const RS_SCORE_COUNTS = (reused: number, fresh: number) =>
@@ -1489,7 +1490,19 @@ export const RUN_OPEN_SO_FAR = 'Open what’s done'
 export const RUN_BACK_TO_ACTIVITY = '‹ Activity'
 export const RUN_TECHNICAL_DETAILS = 'Technical details'
 export const RUN_TECHNICAL_DETAILS_OPEN = (what: string) => `Log and data of ${what}`
-export const RUN_STOPPED_KEEPS = (done: string) => `The ${done} already done are kept; Resume continues with the same request.`
+const isAre = (n: number) => (n === 1 ? 'is' : 'are')
+export const RUN_STOPPED_KEEPS = (done: number) =>
+  `The ${countOf(done, 'photo', 'photos')} already done ${isAre(done)} kept; Resume continues with the same request.`
+/** On a run whose other photos were already done: how many it worked on itself. */
+export const RUN_CHECKED_FEWER = (checked: number, photos: number, decides: boolean) => {
+  const rest = photos - checked
+  const verb = rest === 1 ? 'was' : 'were'
+  return decides
+    ? `It checked ${countOf(checked, 'photo', 'photos')}; the other ${rest.toLocaleString('en-US')} ${verb} already decided.`
+    : `It worked on ${countOf(checked, 'photo', 'photos')}; the other ${rest.toLocaleString('en-US')} ${verb} already done.`
+}
+/** A follow-up of a run, such as a write to Lightroom from its page. */
+export const RUN_FOLLOW_UP = (what: string, status: string) => `Then: ${what} · ${status}`
 export const RUN_STILL_TO_DO = (n: number) => `${n.toLocaleString('en-US')} still to do`
 export const RUN_FILLING_IN = 'Filling in'
 export const RUN_PREPARED_OF = (prepared: number, total: number) =>
@@ -1503,6 +1516,8 @@ export const RUN_DONE_OF = (done: number, total: number) =>
 export const RUN_RUNNING_NOW = 'running now.'
 export const RUN_NOT_FOUND = 'This run is not in Activity any more.'
 export const RUN_NO_PHOTOS = 'This run does not work on a set of photos, so it has no photos to show.'
+export const RUN_CHOOSING_PHOTOS = 'Fixer is choosing the photos for this run; they show here once it starts on them.'
+export const RUN_STOPPED_BEFORE_PHOTOS = 'This run stopped before it chose its photos.'
 export const RUN_DISAGREE_HINT = 'Disagree with a decision? Open the photo to see why.'
 export const RUN_TAB_ALL = 'All'
 export const RUN_TAB_KEPT = 'Kept'
@@ -1536,6 +1551,8 @@ export const WRITE_PREVIEW_READ_FAILED_FILES = 'Fixer could not read your photo 
 export const WRITE_PREVIEW_STARS = (n: number) => `${countOf(n, 'photo gets', 'photos get')} stars`
 export const WRITE_PREVIEW_STARS_REMOVED = (n: number) => `${countOf(n, 'photo loses', 'photos lose')} the stars Fixer wrote`
 export const WRITE_PREVIEW_REJECT = (n: number) => `${countOf(n, 'photo gets', 'photos get')} the reject`
+export const WRITE_PREVIEW_REJECT_SET_ASIDE_BY_YOU = (n: number) =>
+  `${n === 1 ? 'One of them is a photo' : `${n.toLocaleString('en-US')} of them are photos`} you set aside yourself; Fixer never gives ${n === 1 ? 'it' : 'them'} stars.`
 export const WRITE_PREVIEW_REJECT_REMOVED = (n: number) => `${countOf(n, 'photo loses', 'photos lose')} the reject Fixer wrote`
 export const WRITE_PREVIEW_NOTHING = 'Nothing would change: every photo already has these marks, or has your own.'
 export const WRITE_PREVIEW_OF = (changed: number, photos: number) =>
@@ -1645,8 +1662,8 @@ export const AI_LAYER_LABEL: Record<string, string> = {
 }
 
 // A run that paused on an AI failure, or waits for a limit or an AI helper
-export const RUN_PAUSE_KEPT = (done: string, toDo: string) =>
-  `The ${done} already done are kept. The ${toDo} still to do wait here.`
+export const RUN_PAUSE_KEPT = (done: number, toDo: number) =>
+  `The ${countOf(done, 'photo', 'photos')} already done ${isAre(done)} kept. The ${countOf(toDo, 'photo', 'photos')} still to do ${toDo === 1 ? 'waits' : 'wait'} here.`
 export const RUN_RETRY = 'Retry'
 export const RUN_RETRY_WHEN_LIMIT_RESETS = 'Retry when the limit resets'
 export const RUN_SWITCH_MODEL = 'or switch model for this run:'
