@@ -134,9 +134,12 @@ function stageReadiness(kind: StageKind, s: ResolveStageResult): Readiness {
   }
 }
 
-function stageModelLabel(s: ResolveStageResult): string | null {
+function stageModelLabel(s: ResolveStageResult, registry: ProviderRegistry): string | null {
   if (!s.on) return null;
-  const where = s.endpoint === THIS_APP_ENDPOINT ? 'this Mac' : (s.provider_name ?? s.endpoint);
+  const where =
+    s.endpoint === THIS_APP_ENDPOINT
+      ? 'this Mac'
+      : (s.provider_name ?? registry.providerConfig(s.endpoint)?.name ?? s.endpoint);
   return `${s.model ?? 'no model'} (${where})`;
 }
 
@@ -185,7 +188,7 @@ async function visionModel(
   }
   const probe = await registry.probeConnection(providerId);
   if (!probe.ok) {
-    const detail = probe.detail ? `: ${probe.detail}` : '.';
+    const detail = probe.detail ? `: ${probe.detail}.` : '.';
     return { model: planModel, readiness: notReady(`${name} is not answering${detail}`, 'ai_helpers') };
   }
   return { model: planModel, readiness: READY };
@@ -302,9 +305,11 @@ export async function planWorkRequest(db: Db, request: WorkRequest): Promise<Wor
   ];
   const cullReadiness =
     stageReadinesses.find((r) => !r.ready) ?? stageReadinesses.find((r) => r.message !== null) ?? READY;
-  const cullModel = [stageModelLabel(resolved.culling_profile), stageModelLabel(resolved.score_forecast)]
-    .filter((x): x is string => x !== null)
-    .join(' · ');
+  const stageLabels = [
+    stageModelLabel(resolved.culling_profile, registry),
+    stageModelLabel(resolved.score_forecast, registry),
+  ].filter((x): x is string => x !== null);
+  const cullModel = [...new Set(stageLabels)].join(' · ');
 
   const active = listPerspectives(db, { activeOnly: true });
   const chosenSlugs = request.perspective_slugs?.length ? new Set(request.perspective_slugs) : null;

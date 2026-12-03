@@ -28,6 +28,7 @@ import {
   SETUP_REVIEW_FILES,
   SETUP_REVIEW_FIXER_WILL,
   SETUP_REVIEW_LIGHTROOM,
+  SETUP_REVIEW_NO_CRITERIA,
   SETUP_REVIEW_NOTHING_WRITTEN,
   SETUP_REVIEW_PHOTOS,
   SETUP_REVIEW_PREPARING_CULL,
@@ -89,7 +90,7 @@ function criteriaLine(plan: WorkPlan): string {
     plan.score.chosen ? plan.score.perspectives.map((p) => p.name).join(', ') : null,
   ]
     .filter(Boolean)
-    .join(' · ')
+    .join(' · ') || SETUP_REVIEW_NO_CRITERIA
 }
 
 /** Review what setup will run, with what changed since it was reopened, and start it. */

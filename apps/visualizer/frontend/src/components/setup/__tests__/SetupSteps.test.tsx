@@ -191,6 +191,13 @@ describe('setup on Home', () => {
     })
   })
 
+  it('with Score unticked, says Continue waits for describing only', async () => {
+    renderSetup(view({ step: 'ai', capabilities: { cull: false, describe: true, score: false, rediscover: false } }))
+    expect(
+      await screen.findByText('Continue unlocks when describing has a model that answers its test.'),
+    ).toBeInTheDocument()
+  })
+
   it('opens on the criteria step with the choices kept, says so, and that preparation continues', () => {
     renderSetup(view({ step: 'criteria', capabilities: { cull: true, describe: true, score: false, rediscover: false } }))
 
@@ -228,6 +235,19 @@ describe('setup on Home', () => {
     expect(screen.getByTestId('setup-review-preparing')).toHaveTextContent('laya-base (setting aside waits for it')
     fireEvent.click(screen.getByRole('button', { name: SETUP_START }))
     expect(await screen.findByText('results page')).toBeInTheDocument()
+  })
+
+  it('with Describe only, Review and start says no criteria are used', async () => {
+    vi.mocked(ReviewAndStartAPI.plan).mockResolvedValue({
+      ...plan,
+      cull: { ...plan.cull, on: false },
+      score: { ...plan.score, chosen: false },
+    } as WorkPlan)
+    renderSetup(
+      view({ step: 'review', scope_choice: 'last_week', capabilities: { cull: false, describe: true, score: false, rediscover: false } }),
+    )
+    const row = (await screen.findByText('Criteria')).closest('div') as HTMLElement
+    await waitFor(() => expect(row).toHaveTextContent('None: describing does not use criteria.'))
   })
 
   it('reopened, leaves out the archive and marks what changed on Review and start', async () => {

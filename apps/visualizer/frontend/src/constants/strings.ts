@@ -168,19 +168,27 @@ export const INSIGHTS_KPI_UNSCORED_ACTIVE = 'Unscored on active perspectives'
 export const INSIGHTS_KPI_UNSCORED_ACTIVE_DESC = 'Missing at least one active lens'
 export const INSIGHTS_ACTION_CULL_BURST = 'Cull a burst stack'
 export const INSIGHTS_ACTION_CULL_BURST_DESC =
-  'Stacks grouped by date_taken. Open a representative, pick the keeper, reject the rest.'
+  'Stacks grouped by capture time. Open a representative, pick the keeper, reject the rest.'
 export const INSIGHTS_ACTION_CONFIRM_STACKS = 'Stacks to confirm'
 export const INSIGHTS_ACTION_CONFIRM_STACKS_DESC =
-  'Visual matches date_taken missed — review pairs and confirm or reject.'
+  'Visual matches that capture time missed — review pairs and confirm or reject.'
 export const INSIGHTS_ACTION_FRAME_SUBSTANCE = 'Flagged frames'
 export const INSIGHTS_ACTION_FRAME_SUBSTANCE_DESC =
   'Void or illegible frames withheld from ranking (net of overrides).'
 export const INSIGHTS_ACTION_FRAME_SUBSTANCE_BREACH =
   'Latest detector run breached blast-radius guard'
+const FRAME_UNJUDGED_REASONS: Record<string, string> = {
+  never_judged: 'not checked yet',
+  no_cache_row: 'no preview yet',
+  cache_file_missing: 'preview file missing',
+  oversized_sentinel: 'too large to preview',
+  decode_failed: 'preview could not be read',
+}
+export const FRAME_UNJUDGED_REASON = (reason: string) => FRAME_UNJUDGED_REASONS[reason] ?? 'reason not recorded'
 export const INSIGHTS_LINK_CONFIRM_STACKS = '/stacks/confirm'
 export const STACK_SUGGESTIONS_PAGE_TITLE = 'Stacks to confirm'
 export const STACK_SUGGESTIONS_PAGE_SUBTITLE =
-  'Catalog similarity found images that belong together but were never grouped by date_taken.'
+  'Catalog similarity found images that belong together but were never grouped by capture time.'
 export const STACK_SUGGESTIONS_EMPTY =
   'No pending stack suggestions. Run catalog similarity from Settings → Catalog cache when new images are embedded.'
 export const STACK_SUGGESTIONS_ACCEPT = 'Confirm stack'
@@ -281,9 +289,8 @@ export const CLIP_CONFIRM_IMPORT_NEEDS_INTERNET = 'That step needs an internet c
 export const CLIP_CONFIRM_JOB_IF_EMBED =
   'If there are photos to embed, this downloads an image model from huggingface.co — about 350 MB, once.'
 export const CLIP_CONFIRM_JOB_NEEDS_INTERNET = 'That step needs an internet connection.'
-export const INSIGHTS_ACTION_FINISH_PASS = 'Undescribed + unscored'
-export const INSIGHTS_ACTION_FINISH_PASS_DESC =
-  'Images with no current score — run a score pass from Review and start.'
+export const INSIGHTS_ACTION_FINISH_PASS = 'Not scored yet'
+export const INSIGHTS_ACTION_FINISH_PASS_DESC = 'Photos with no score yet, described or not. Score them from Review and start.'
 export const INSIGHTS_COVERAGE_INACTIVE = 'Inactive'
 export const INSIGHTS_LINK_CATALOG = '/photos'
 export const INSIGHTS_LINK_SCORING_9_PLUS = '/photos?min_score_on_active=9'
@@ -371,6 +378,7 @@ export const CATALOG_FILTER_LABEL_SORT_SCORE = 'Sort by score'
 export const FILTER_LABEL_SORT_DATE = 'Sort by date'
 export const FILTER_SORT_DATE_NONE = 'None'
 export const FILTER_SORT_DATE_NEWEST = 'Newest first'
+export const FILTER_SORT_RANKED = 'Ranked, as in Rediscover'
 export const FILTER_SORT_DATE_OLDEST = 'Oldest first'
 
 export const CATALOG_FILTER_POSTED_ALL = 'All Images'
@@ -580,6 +588,10 @@ export const YOUR_STYLE_EMPTY =
   'Not enough scored photos yet. Your style appears once photos are scored on at least two perspectives.'
 export const YOUR_STYLE_STRONGEST_SHARE = (name: string, winPct: number, chancePct: number) =>
   `${name} is the perspective your photos score highest on in ${winPct}% of them, against about ${chancePct}% by chance.`
+export const YOUR_STYLE_NEVER_HIGHEST = (name: string, chancePct: number) =>
+  `None of your photos score highest on ${name}, against about ${chancePct}% by chance.`
+export const YOUR_STYLE_NONE_LEADS =
+  'No perspective leads yet: your scored photos score about the same on each one.'
 export const YOUR_STYLE_NOTES_MENTION = (words: string) => `The notes on these photos often mention ${words}.`
 export const YOUR_STYLE_EVEN =
   'No perspective stands out yet; your strengths are fairly even. This is simply the one that leads.'
@@ -665,7 +677,7 @@ export const CATALOG_CACHE_STAT_SIZE_HELPER = 'Disk space used'
 export const CATALOG_CACHE_PROGRESS_LABEL = 'Cache Progress'
 export const CATALOG_CACHE_LOCATION_PREFIX = 'Cache Location:'
 export const CATALOG_CACHE_NAS_TROUBLESHOOTING =
-  'Network share (NAS) paths must be mounted and readable by the backend host. If the embed job skips most images, verify the catalog path is accessible from the server.'
+  'Network share (NAS) paths must be mounted and readable on this Mac. If the embed job skips most images, check that the photos in your catalog open from this Mac.'
 export const CATALOG_CACHE_NAS_TROUBLESHOOTING_LINK_LABEL = 'Storage & mount troubleshooting'
 export const CATALOG_CACHE_NAS_TROUBLESHOOTING_DOC_URL =
   'https://github.com/ccanalesb/fixer/blob/master/docs/STORAGE_MOUNT_REQUIREMENTS.md'
@@ -687,7 +699,7 @@ export const CATALOG_CACHE_PREPARE_CATALOG_TITLE = 'Pre-compress catalog images'
 /** One-sentence explanations shown next to each pipeline trigger so users
  * understand what the job does before clicking. Kept short (≤ ~20 words). */
 export const CATALOG_CACHE_EMBED_CATALOG_HELPER =
-  'Compute CLIP visual embeddings for every catalog image so catalog similarity can find related shots. Catalog file paths must be readable from the server — mount NAS shares before running.'
+  'Compute CLIP visual embeddings for every catalog image so catalog similarity can find related shots. Catalog file paths must be readable on this Mac — mount NAS shares before running.'
 export const CATALOG_CACHE_PIPELINE_JOB_QUEUED = (label: string) =>
   `${label} job queued. Open Activity to follow it.`
 export const CATALOG_CACHE_STACK_DETECT_HELPER =
@@ -1609,9 +1621,20 @@ export const KEEP_REMOVE_REJECT = 'Also remove the reject Fixer wrote…'
 export const AI_HELPERS_TITLE = 'AI helpers'
 export const AI_HELPERS_LEAD =
   'Who answers each task. Test again sends one of your photos and shows the answer, or names what failed.'
-export const AI_HELPERS_DESCRIBE = 'Describe and score'
-export const AI_HELPERS_DESCRIBE_LEAD =
-  'Writes what is in each photo, then scores it through your perspectives. Both use this model.'
+/** The tasks the describe model answers where it is shown: both on AI helpers, the chosen ones in setup. */
+export type VisionTasks = { describe: boolean; score: boolean }
+export const BOTH_VISION_TASKS: VisionTasks = { describe: true, score: true }
+/** "describing and scoring", "describing" or "scoring". */
+export const visionTasksDoing = (t: VisionTasks) =>
+  t.describe && t.score ? 'describing and scoring' : t.describe ? 'describing' : 'scoring'
+export const AI_HELPERS_DESCRIBE = (t: VisionTasks = BOTH_VISION_TASKS) =>
+  t.describe && t.score ? 'Describe and score' : t.describe ? 'Describe' : 'Score'
+export const AI_HELPERS_DESCRIBE_LEAD = (t: VisionTasks = BOTH_VISION_TASKS) =>
+  t.describe && t.score
+    ? 'Writes what is in each photo, then scores it through your perspectives. Both use this model.'
+    : t.describe
+      ? 'Writes what is in each photo with this model.'
+      : 'Scores each photo through your perspectives with this model.'
 export const AI_HELPERS_SET_ASIDE = 'Set aside frames'
 export const AI_HELPERS_SET_ASIDE_LEAD = 'Sets aside frames not worth your time, before anything else runs on a photo.'
 export const AI_HELPERS_ONLINE = 'Photos sent online'
@@ -1623,8 +1646,9 @@ export const AI_HELPERS_ADVANCED_LEAD = 'The services and models in this app, fa
 export const AI_HELPERS_MODEL = 'Model'
 export const AI_HELPERS_LAST_TEST = 'Last test'
 export const AI_HELPERS_NOT_TESTED = 'Not tested yet with one of your photos.'
-export const AI_HELPERS_NO_MODEL =
-  'No AI helper is connected to describe and score photos. Add one under Providers and models.'
+export const AI_HELPERS_NO_MODEL = (t: VisionTasks = BOTH_VISION_TASKS) =>
+  `No AI helper is connected for ${visionTasksDoing(t)} photos yet. Connect the server that runs your model here, add the model, then test it.`
+export const AI_HELPERS_ADD_MODEL_TO = (provider: string) => `Add the model ${provider} runs`
 export const AI_HELPERS_TEST_AGAIN = 'Test again'
 export const AI_HELPERS_TESTING = 'Sending a photo…'
 export const AI_HELPERS_TEST_NOTE = 'Sends one of your photos and shows what the model answers.'
@@ -1904,12 +1928,13 @@ export const SETUP_AI_NO_CULL_MODEL = 'This needs a culling model. There isn’t
 export const SETUP_AI_ADD_OWN = 'Add your own culling model…'
 export const SETUP_AI_WITHOUT_CULL = 'Continue without it'
 export const SETUP_AI_CULL_OWN_READY = 'Your culling models are set.'
-export const SETUP_AI_NEEDS_DESCRIBE = 'Continue unlocks when describing and scoring have a model that answers its test.'
+export const SETUP_AI_NEEDS_DESCRIBE = (t: VisionTasks) =>
+  `Continue unlocks when ${visionTasksDoing(t)} ${t.describe && t.score ? 'have' : 'has'} a model that answers its test.`
 export const SETUP_AI_NEEDS_CULL = 'Continue unlocks once the culling model is downloading, or set aside frames is unticked.'
 export const SETUP_AI_SUMMARY_CULL = (model: string, preparing: boolean) =>
   `Set aside: ${model}${preparing ? ' (preparing on this Mac)' : ''}`
 export const SETUP_AI_OWN_CULL_MODEL = 'your own culling model'
-export const SETUP_AI_SUMMARY_DESCRIBE = (model: string) => `Describe and score: ${model}`
+export const SETUP_AI_SUMMARY_DESCRIBE = (model: string, t: VisionTasks) => `${AI_HELPERS_DESCRIBE(t)}: ${model}`
 
 export const SETUP_CRITERIA_TITLE = 'Read and edit your criteria'
 export const SETUP_STARTING_CRITERIA =
@@ -1930,6 +1955,7 @@ export const SETUP_REVIEW_PHOTOS = 'Photos'
 export const SETUP_REVIEW_FIXER_WILL = 'Fixer will'
 export const SETUP_REVIEW_AI = 'AI'
 export const SETUP_REVIEW_CRITERIA = 'Criteria'
+export const SETUP_REVIEW_NO_CRITERIA = 'None: describing does not use criteria.'
 export const SETUP_REVIEW_STILL_PREPARING = 'Still preparing'
 export const SETUP_REVIEW_PREPARING_PHOTOS = (percent: number, n: number) =>
   `your photos (${percent}%; these ${n.toLocaleString('en-US')} come first)`

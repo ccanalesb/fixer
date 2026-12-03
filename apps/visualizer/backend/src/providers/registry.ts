@@ -27,7 +27,7 @@ import { clearCullingStagesUsingProvider } from './cull-stage-usage.js';
 import { firstPhotoProvider, providerDisplayName } from './usability.js';
 import { providerWhere, type ProviderWhere } from './where.js';
 import { writePrivateFile } from '../utils/private-file.js';
-import { requestJson, type HttpEndpoint } from './http.js';
+import { requestJson, transportFailureInWords, type HttpEndpoint } from './http.js';
 import {
   getProviderAddressProbe,
   upsertProviderAddressProbe,
@@ -799,6 +799,7 @@ export class ProviderRegistry {
       method: opts.method ?? 'GET',
       body: opts.body,
       onHttpError: (res) => new Error(`${res.status} ${res.statusText}`),
+      onTransportError: (e) => new Error(transportFailureInWords(e)),
     });
   }
 }

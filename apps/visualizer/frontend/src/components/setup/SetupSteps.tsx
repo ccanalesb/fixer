@@ -199,7 +199,7 @@ export function SetupSteps({ view, firstRun }: { view: OnboardingView; firstRun:
               {caps.cull ? (
                 <li>{SETUP_AI_SUMMARY_CULL(laya.offered ? laya.name : SETUP_AI_OWN_CULL_MODEL, laya.offered && laya.status === 'preparing')}</li>
               ) : null}
-              {(caps.describe || caps.score) && describeModel ? <li>{SETUP_AI_SUMMARY_DESCRIBE(describeModel)}</li> : null}
+              {(caps.describe || caps.score) && describeModel ? <li>{SETUP_AI_SUMMARY_DESCRIBE(describeModel, { describe: caps.describe, score: caps.score })}</li> : null}
             </ul>
           }
         >

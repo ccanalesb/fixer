@@ -17,6 +17,7 @@ import {
 import type { CreateSystemOneProviderPayload } from '../providers/AddSystemOneProviderCard';
 import type { ProviderEditValues } from '../providers/ProviderEditForm';
 import { THIS_APP_SECTION_ID } from '../../constants/strings';
+import { useScrollToId } from '../../hooks/useScrollToId';
 
 export function ProvidersTab() {
   const bundle = useQuery(
@@ -87,11 +88,7 @@ export function ProvidersTab() {
   >({});
 
   const { hash } = useLocation();
-  useEffect(() => {
-    if (hash === '#system-one-providers' || hash === `#${THIS_APP_SECTION_ID}`) {
-      document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  }, [hash, providers]);
+  useScrollToId(hash === '#system-one-providers' || hash === `#${THIS_APP_SECTION_ID}` ? hash.slice(1) : null);
 
   useEffect(() => {
     let cancelled = false;

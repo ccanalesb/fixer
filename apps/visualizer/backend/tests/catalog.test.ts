@@ -153,6 +153,16 @@ describe('GET /api/images/catalog', () => {
       expect(body.images[0]!.catalog_score_perspective).toBe('documentary');
     });
 
+    it('names the best score’s perspective as the photographer named it, in the list and on the photo', async () => {
+      fx.addImages('a');
+      fx.addPerspectives({ slug: 'color_theory', display_name: 'Color Theory' });
+      fx.addScores({ image_key: 'a', perspective_slug: 'color_theory', score: 8 });
+      const body = await json<ListBody>(await app.request('/api/images/catalog'));
+      expect(body.images[0]!.catalog_score_perspective_name).toBe('Color Theory');
+      const detail = await json<Record<string, unknown>>(await app.request('/api/images/catalog/a'));
+      expect(detail.catalog_score_perspective_name).toBe('Color Theory');
+    });
+
     it('breaks a tie toward the lexicographically smallest slug', async () => {
       fx.addImages('a');
       fx.addPerspectives({ slug: 'street' }, { slug: 'documentary' });
@@ -543,6 +553,26 @@ describe('GET /api/images/catalog with a Rediscover list', () => {
     );
 
     expect(await listKeys('strongest_for=street')).toEqual(['a', 'c']);
+  });
+
+  it('keeps Rediscover’s ranking unless a sort is asked for', async () => {
+    fx.addImage({ key: 'old-strong', date_taken: '2019-01-01T10:00:00' });
+    fx.addImage({ key: 'new-weak', date_taken: '2025-01-01T10:00:00' });
+    fx.addImage({ key: 'mid', date_taken: '2022-01-01T10:00:00' });
+    fx.addPerspectives({ slug: 'street', display_name: 'Street' });
+    fx.addScores(
+      { image_key: 'old-strong', perspective_slug: 'street', score: 9 },
+      { image_key: 'mid', perspective_slug: 'street', score: 7 },
+      { image_key: 'new-weak', perspective_slug: 'street', score: 5 },
+    );
+    const inOrder = async (qs: string) =>
+      ((await (await app.request(`/api/images/catalog?${qs}`)).json()) as { images: { key: string }[] }).images.map(
+        (i) => i.key,
+      );
+
+    expect(await inOrder('worth_showing=true')).toEqual(['old-strong', 'mid', 'new-weak']);
+    expect(await inOrder('strongest_for=street')).toEqual(['old-strong', 'mid', 'new-weak']);
+    expect(await inOrder('worth_showing=true&sort_by_date=newest')).toEqual(['new-weak', 'mid', 'old-strong']);
   });
 
   it('400s on an unknown perspective', async () => {

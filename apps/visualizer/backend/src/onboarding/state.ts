@@ -16,7 +16,7 @@ import { ONBOARDING_META_KEY as STATE_KEY } from '../db/library/onboarding-meta.
 import { libraryWrite } from '../db/library/write.js';
 import { ProviderRegistry } from '../providers/registry.js';
 import { resolveModel } from '../providers/resolution.js';
-import { currentWorkRequest } from '../review-and-start/store.js';
+import { currentWorkRequest, lastStartedRequest } from '../review-and-start/store.js';
 
 export const ONBOARDING_STEPS = ['capabilities', 'ai', 'criteria', 'scope', 'review', 'done'] as const;
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
@@ -118,12 +118,19 @@ function criteriaChoice(db: Db): unknown {
   return { pipeline: getCurrentPipelineSetting(db).version, refs: currentCriteria(db), perspectives };
 }
 
+/** The photos asked for: the draft's, else the ones the last run started on, a selection included. */
+function scopeChoice(db: Db): unknown {
+  const { request, source } = currentWorkRequest(db);
+  const scope = source === 'last' ? (lastStartedRequest(db)?.scope ?? request.scope) : request.scope;
+  return scope.image_keys ? { ...scope, image_keys: [...scope.image_keys].sort() } : scope;
+}
+
 export async function fingerprintChoices(db: Db, state: OnboardingState): Promise<OnboardingFingerprint> {
   return {
     capabilities: digest(state.capabilities),
     ai: digest(await aiChoice()),
     criteria: digest(criteriaChoice(db)),
-    scope: digest(currentWorkRequest(db).request.scope),
+    scope: digest(scopeChoice(db)),
   };
 }
 

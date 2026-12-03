@@ -154,6 +154,7 @@ export function AiStep({
     { initialValue: null },
   )
   const needsVision = caps.describe || caps.score
+  const visionTasks = { describe: caps.describe, score: caps.score }
   const visionReady = !needsVision || Boolean(status?.describe.last_test?.ok)
   const ownCullSet = cullModelSet(usable)
   const cullReady = !caps.cull || (layaBase.offered ? layaBase.status !== 'not_added' : ownCullSet)
@@ -175,7 +176,7 @@ export function AiStep({
       {needsVision ? (
         <>
           <Section>
-            <DescribeHelperCard />
+            <DescribeHelperCard tasks={visionTasks} />
           </Section>
           <Section>
             <OnlineConsentCard />
@@ -186,7 +187,7 @@ export function AiStep({
         {SETUP_CONTINUE}
       </Button>
       {!cullReady ? <p className="text-xs text-text-tertiary">{SETUP_AI_NEEDS_CULL}</p> : null}
-      {!visionReady ? <p className="text-xs text-text-tertiary">{SETUP_AI_NEEDS_DESCRIBE}</p> : null}
+      {!visionReady ? <p className="text-xs text-text-tertiary">{SETUP_AI_NEEDS_DESCRIBE(visionTasks)}</p> : null}
     </>
   )
 }

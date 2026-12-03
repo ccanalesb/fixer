@@ -327,10 +327,11 @@ export function buildMirror(db: Db): MirrorPayload {
     );
 
   // With nothing crowned, show the strongest lens anyway rather than an empty page,
-  // but label it honestly as leading-not-distinctive.
+  // but label it honestly as leading-not-distinctive. A lens that leads on no photo
+  // is not leading: with every photo tied, nothing is shown.
   let fallback = false;
   let sectionStats: SignatureStat[] = crownedStats;
-  if (sectionStats.length === 0 && signatureStats.length > 0) {
+  if (sectionStats.length === 0 && signatureStats.some((s) => s.votes > 0)) {
     fallback = true;
     sectionStats = [
       signatureStats.reduce((best, s) =>

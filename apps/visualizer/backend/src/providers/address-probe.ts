@@ -1,4 +1,4 @@
-import { requestJson, type HttpEndpoint } from './http.js';
+import { requestJson, transportFailureInWords, type HttpEndpoint } from './http.js';
 import { normalizeBaseUrlInput } from './base-url.js';
 
 export interface AddressProbeResult {
@@ -26,7 +26,7 @@ export async function runAddressProbe(
     try {
       await requestJson(probeEndpoint, path, {
         onHttpError: (res) => new Error(`${res.status} ${res.statusText}`),
-        onTransportError: (e) => new Error(e instanceof Error ? e.message : String(e)),
+        onTransportError: (e) => new Error(transportFailureInWords(e)),
       });
       return { answered: true, url: `${root}${path}`, error: null };
     } catch (e) {

@@ -40,6 +40,7 @@ export function fromCatalogListRow(row: CatalogImageInput): ImageView {
     description_best_perspective: row.description_best_perspective,
     catalog_perspective_score: row.catalog_perspective_score,
     catalog_score_perspective: row.catalog_score_perspective ?? null,
+    catalog_score_perspective_name: row.catalog_score_perspective_name ?? null,
     stack_id: row.stack_id,
     stack_member_count: row.stack_member_count,
     is_stack_representative: row.is_stack_representative,
