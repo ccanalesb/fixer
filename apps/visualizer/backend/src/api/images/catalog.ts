@@ -518,9 +518,10 @@ catalogRoutes.openapi(detailRoute, (c) => {
     }
 
     const scoreRows = getCurrentScoresForImage(db, imageKey, 'catalog');
-    const [bestScore, bestSlug] = getBestCurrentCatalogScore(db, imageKey);
+    const [bestScore, bestSlug, bestName] = getBestCurrentCatalogScore(db, imageKey);
     out.catalog_perspective_score = bestScore;
     out.catalog_score_perspective = bestSlug;
+    out.catalog_score_perspective_name = bestName;
     out.available_score_perspectives = scoreRows.map((r) => String(r.perspective_slug));
 
     const rid = out.id;

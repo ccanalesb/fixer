@@ -153,6 +153,16 @@ describe('GET /api/images/catalog', () => {
       expect(body.images[0]!.catalog_score_perspective).toBe('documentary');
     });
 
+    it('names the best score’s perspective as the photographer named it, in the list and on the photo', async () => {
+      fx.addImages('a');
+      fx.addPerspectives({ slug: 'color_theory', display_name: 'Color Theory' });
+      fx.addScores({ image_key: 'a', perspective_slug: 'color_theory', score: 8 });
+      const body = await json<ListBody>(await app.request('/api/images/catalog'));
+      expect(body.images[0]!.catalog_score_perspective_name).toBe('Color Theory');
+      const detail = await json<Record<string, unknown>>(await app.request('/api/images/catalog/a'));
+      expect(detail.catalog_score_perspective_name).toBe('Color Theory');
+    });
+
     it('breaks a tie toward the lexicographically smallest slug', async () => {
       fx.addImages('a');
       fx.addPerspectives({ slug: 'street' }, { slug: 'documentary' });
