@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Job, Provider, ProviderModel } from '../../services/api';
 import {
   PROVIDER_STATUS_AVAILABLE,
+  PROVIDER_STATUS_CHECKING,
   PROVIDER_STATUS_NEEDS_KEY,
   PROVIDER_MODELS_HEADING,
   PROVIDER_NO_MODELS,
@@ -41,6 +42,8 @@ interface ProviderCardProps {
   onSetEnabled: (enabled: boolean) => Promise<void>;
   onRequestRemove: () => void;
   testingConnection?: boolean;
+  /** Its server is being asked again; what it answered before is no longer shown. */
+  checkingReach?: boolean;
   addressChangeImpact?: { photos: number; stageNames: string[] } | null;
   onBaseUrlChange?: (url: string) => void;
 }
@@ -63,6 +66,7 @@ export function ProviderCard({
   onSetEnabled,
   onRequestRemove,
   testingConnection = false,
+  checkingReach = false,
   cullingStageNames,
   addressChangeImpact = null,
   onBaseUrlChange,
@@ -119,8 +123,9 @@ export function ProviderCard({
                   {provider.available ? PROVIDER_STATUS_AVAILABLE : PROVIDER_STATUS_NEEDS_KEY}
                 </Badge>
               ) : null}
-              {probeAnswered === true && <Badge variant="success">Reachable</Badge>}
-              {probeAnswered === false && (
+              {checkingReach ? <Badge variant="default">{PROVIDER_STATUS_CHECKING}</Badge> : null}
+              {!checkingReach && probeAnswered === true && <Badge variant="success">Reachable</Badge>}
+              {!checkingReach && probeAnswered === false && (
                 <span title={provider.address_probe?.error ?? undefined}>
                   <Badge variant="error">Unreachable</Badge>
                 </span>

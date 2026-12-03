@@ -16,6 +16,8 @@ interface SystemOneProvidersGroupProps {
   scoreForecastUsesThisApp: boolean;
   expandedId: string | null;
   testingId: string | null;
+  /** Providers whose server is being asked again since AI helpers opened. */
+  checkingIds?: ReadonlySet<string>;
   addressImpactByProvider: Record<string, { photos: number; stageNames: string[] } | null>;
   onToggle: (providerId: string) => void;
   onCreate: (payload: CreateSystemOneProviderPayload) => Promise<void>;
@@ -28,6 +30,8 @@ interface SystemOneProvidersGroupProps {
   onRequestRemove: (providerId: string) => void;
 }
 
+const NONE_CHECKING: ReadonlySet<string> = new Set();
+
 export function SystemOneProvidersGroup({
   providers,
   allProviders,
@@ -39,6 +43,7 @@ export function SystemOneProvidersGroup({
   scoreForecastUsesThisApp,
   expandedId,
   testingId,
+  checkingIds = NONE_CHECKING,
   addressImpactByProvider,
   onToggle,
   onCreate,
@@ -86,6 +91,7 @@ export function SystemOneProvidersGroup({
                 onSetEnabled={enabled => onSetEnabled(provider.id, enabled)}
                 onRequestRemove={() => onRequestRemove(provider.id)}
                 testingConnection={testingId === provider.id}
+                checkingReach={checkingIds.has(provider.id)}
                 addressChangeImpact={addressImpactByProvider[provider.id] ?? null}
               />
             ))

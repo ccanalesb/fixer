@@ -442,23 +442,11 @@ providersRoutes.openapi(healthRoute, async (c) => {
   if (!registry.hasProvider(providerId)) {
     return c.json({ error: 'Unknown provider' }, 404);
   }
-  const stored = registry.readStoredAddressProbe(providerId);
-  if (stored?.answered) {
-    return c.json({ reachable: true }, 200);
-  }
-  if (stored && !stored.answered) {
-    return c.json({ reachable: false, error: stored.error ?? undefined }, 200);
-  }
-  let probe;
-  try {
-    probe = await registry.probeConnection(providerId);
-  } catch (e) {
-    if (e instanceof UnknownProviderError) return c.json({ error: 'Unknown provider' }, 404);
-    throw e;
-  }
-  return probe.ok
+  // Asked now and kept, so the provider's card says what the server answers today.
+  const probe = await registry.runAndPersistAddressProbe(providerId);
+  return probe.answered
     ? c.json({ reachable: true }, 200)
-    : c.json({ reachable: false, error: probe.detail ?? undefined }, 200);
+    : c.json({ reachable: false, error: probe.error ?? undefined }, 200);
 });
 
 const modelsOrderRoute = createRoute({
