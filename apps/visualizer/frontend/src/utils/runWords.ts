@@ -125,25 +125,33 @@ export function minutesLeft(iso: string | null | undefined, nowMs: number = Date
 
 const possessive = (name: string) => (name.endsWith('s') ? `${name}’` : `${name}’s`)
 
-/** Why a paused run paused, in one sentence. */
-export function pausedSentence(pause: Run['pause']): string {
-  const name = pause?.provider_name ?? 'the AI service'
-  switch (pause?.layer) {
+/** What went wrong with the AI, after "Paused, " or "Stopped, ". */
+function aiTrouble(failure: Run['pause']): string {
+  const name = failure?.provider_name ?? 'the AI service'
+  const ai = failure?.stage ? 'the culling model' : 'the AI'
+  switch (failure?.layer) {
     case 'key':
-      return 'Paused, the AI service refused the key'
+      return 'the AI service refused the key'
     case 'billing':
-      return 'Paused, the AI service asks for payment'
+      return 'the AI service asks for payment'
     case 'model':
-      return 'Paused, the model isn’t available'
+      return 'the model isn’t available'
     case 'limit': {
-      const at = clock(pause.resets_at)
-      return at ? `Paused, ${possessive(name)} limit resets at ${at}` : `Paused, ${possessive(name)} limit is reached`
+      const at = clock(failure.resets_at)
+      return at ? `${possessive(name)} limit resets at ${at}` : `${possessive(name)} limit is reached`
     }
     case 'consent':
-      return `Paused, waiting for your agreement to send photos to ${name}`
+      return `waiting for your agreement to send photos to ${name}`
+    case 'answer':
+      return `${possessive(ai)} answers can’t be used`
     default:
-      return 'Paused, the AI isn’t answering'
+      return `${ai} isn’t answering`
   }
+}
+
+/** Why a paused run paused, in one sentence. */
+export function pausedSentence(pause: Run['pause']): string {
+  return `Paused, ${aiTrouble(pause)}`
 }
 
 /** What a waiting run waits for: "Waiting for OpenRouter’s limit to reset, about 4 min". */
@@ -172,13 +180,13 @@ export function runStatusSentence(run: Run, nowMs: number = Date.now()): string 
     }
     case 'stopped':
       return s && s.to_do !== null ? `Stopped by you · ${fmt(s.to_do)} still to do` : 'Stopped by you'
-    case 'failed':
+    case 'failed': {
       if (run.source_unavailable_path) {
         return `Stopped: ${run.source_unavailable_path} is not there. Is the drive connected?`
       }
-      return s && s.to_do !== null && s.to_do > 0
-        ? `Stopped by a problem · ${fmt(s.to_do)} still to do`
-        : 'Stopped by a problem'
+      const stopped = run.problem ? `Stopped, ${aiTrouble(run.problem)}` : 'Stopped by a problem'
+      return s && s.to_do !== null && s.to_do > 0 ? `${stopped} · ${fmt(s.to_do)} still to do` : stopped
+    }
     case 'finished':
       if (s && runCulls(run)) return `Finished · ${fmt(s.kept)} kept, ${fmt(s.set_aside)} set aside`
       if (s) return `Finished · ${countOf(s.photos, 'photo', 'photos')}`
@@ -235,7 +243,8 @@ export function runFinishedNotice(run: Run): string {
   const title = runTitle(run)
   if (run.status === 'paused') return `${title}: ${pausedSentence(run.pause)}`
   if (run.status === 'failed' || run.status === 'stopped') {
-    return run.source_unavailable_path ? `${title} stopped: ${run.source_unavailable_path} is not there` : `${title} stopped by a problem`
+    if (run.source_unavailable_path) return `${title} stopped: ${run.source_unavailable_path} is not there`
+    return run.problem ? `${title}: Stopped, ${aiTrouble(run.problem)}` : `${title} stopped by a problem`
   }
   const s = run.summary
   if (s && runCulls(run)) return `${title} is done: ${fmt(s.kept)} kept, ${fmt(s.set_aside)} set aside`

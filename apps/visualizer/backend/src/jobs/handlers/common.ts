@@ -6,8 +6,11 @@ import type { JobLogLevel } from '../../db/jobs/jobs.js';
 import { upgradeLibrarySchema } from '../../db/library/bootstrap.js';
 import { loadCullVerdictsForKeys } from '../../db/library/cull-verdicts.js';
 import { addDecision, emptyVerdictTally, type VerdictTally } from '../../cull/verdict-tally.js';
-import { CullingStageError } from '../../cull/stage-models.js';
+import { config, loadLibraryConfig } from '../../config.js';
+import { CullingStageError, StageCallError } from '../../cull/stage-models.js';
+import type { AiFailure, AiFailureLayer } from '../../providers/ai-failure.js';
 import { AuthenticationError, InvalidRequestError } from '../../providers/errors.js';
+import { THIS_APP_ENDPOINT } from '../../systemone/client.js';
 import type { AnalyzeStage } from '../checkpoint.js';
 import { requireLibraryDb } from '../library-db.js';
 import { CullingModelPreparingError, RunInterruptedError } from '../interruption.js';
@@ -52,6 +55,33 @@ export async function withLibraryDb<T>(path: string, fn: (db: Db) => Promise<T>)
  * filesystem refusing the process, and a write attempted against a catalog
  * Lightroom Classic still holds open.
  */
+const CULLING_LAYER: Partial<Record<string, AiFailureLayer>> = {
+  down: 'address',
+  refused: 'key',
+  not_listed: 'model',
+  http: 'answer',
+  malformed: 'answer',
+};
+
+/**
+ * A culling stage whose model failed, as the AI failure the stopped run names. A stage that is
+ * not set up (no model, no questions, parked or removed provider) is not one.
+ */
+export function cullingModelFailure(e: unknown): AiFailure | null {
+  if (!(e instanceof CullingStageError) && !(e instanceof StageCallError)) return null;
+  const layer = CULLING_LAYER[e.failure];
+  if (!layer) return null;
+  const stage = loadLibraryConfig(config.LT_CONFIG_YAML).cullingModels[e.stage];
+  return {
+    layer,
+    detail: e.message.slice(0, 500),
+    provider_id: stage.endpoint && stage.endpoint !== THIS_APP_ENDPOINT ? stage.endpoint : null,
+    model: stage.model || null,
+    retry_after_s: null,
+    stage: e.stage,
+  };
+}
+
 /** Settle a batch job that threw: pause or wait on an AI helper failure, else fail it. */
 export function settleJobError(runner: JobRunner, jobId: string, e: unknown): void {
   if (e instanceof RunInterruptedError) {
@@ -60,6 +90,11 @@ export function settleJobError(runner: JobRunner, jobId: string, e: unknown): vo
   }
   if (e instanceof CullingModelPreparingError) {
     runner.waitForCullingModel(jobId, e.model);
+    return;
+  }
+  const culling = cullingModelFailure(e);
+  if (culling) {
+    runner.failJobOnAiFailure(jobId, culling, (e as Error).message, failureSeverityFromError(e));
     return;
   }
   runner.failJob(jobId, e instanceof Error ? e.message : String(e), failureSeverityFromError(e));
