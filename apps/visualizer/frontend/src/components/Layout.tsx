@@ -10,7 +10,7 @@ import {
   CRITERIA_ROUTE,
   NAV_AI_HELPERS,
   NAV_CRITERIA,
-  NAV_INSIGHTS,
+  NAV_HOME,
   NAV_PHOTOS,
   NAV_REDISCOVER,
   REDISCOVER_ROUTE,
@@ -21,7 +21,7 @@ import {
 export function Layout() {
   useBackendSocket();
   const navItems = [
-    { to: '/', label: NAV_INSIGHTS, exact: true },
+    { to: '/', label: NAV_HOME, exact: true },
     { to: '/photos', label: NAV_PHOTOS },
     { to: CRITERIA_ROUTE, label: NAV_CRITERIA },
     { to: REDISCOVER_ROUTE, label: NAV_REDISCOVER },
