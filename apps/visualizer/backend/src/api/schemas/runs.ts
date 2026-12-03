@@ -4,7 +4,38 @@
 import { z } from '@hono/zod-openapi';
 import { PaginationMeta } from './pagination.js';
 
-export const RunStatus = z.enum(['queued', 'running', 'stopped', 'failed', 'finished']).openapi('RunStatus');
+export const RunStatus = z
+  .enum(['queued', 'running', 'paused', 'waiting', 'stopped', 'failed', 'finished'])
+  .openapi('RunStatus');
+
+export const AiFailureLayer = z
+  .enum(['address', 'not_answering', 'key', 'billing', 'model', 'limit', 'consent'])
+  .openapi('AiFailureLayer');
+
+/** Why a paused run paused. */
+export const RunPause = z
+  .object({
+    layer: AiFailureLayer,
+    message: z.string(),
+    provider_id: z.string().nullable(),
+    provider_name: z.string().nullable(),
+    model: z.string().nullable(),
+    detail: z.string(),
+    resets_at: z.string().nullable(),
+    paused_at: z.string(),
+  })
+  .openapi('RunPause');
+
+/** What a waiting run waits for: a limit to reset, or an AI helper that can read photos. */
+export const RunWait = z
+  .object({
+    reason: z.enum(['limit', 'ai_helper']),
+    until: z.string().nullable(),
+    provider_id: z.string().nullable(),
+    provider_name: z.string().nullable(),
+    since: z.string(),
+  })
+  .openapi('RunWait');
 
 export const RunSummary = z
   .object({
@@ -39,8 +70,14 @@ export const Run = z
     photo_run: z.boolean(),
     summary: RunSummary.nullable(),
     follow_ups: z.array(RunFollowUp),
+    pause: RunPause.nullable(),
+    wait: RunWait.nullable(),
   })
   .openapi('Run');
+
+export const RunSwitchModelBody = z
+  .object({ provider_id: z.string().min(1), model: z.string().min(1) })
+  .openapi('RunSwitchModelBody');
 
 export const RunsListResponse = z
   .object({

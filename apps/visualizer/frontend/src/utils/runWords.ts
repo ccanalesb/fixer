@@ -94,9 +94,13 @@ export type RunBadge = { label: string; variant: 'default' | 'success' | 'warnin
 export function runBadge(run: Pick<Run, 'status'>): RunBadge {
   switch (run.status) {
     case 'queued':
-      return { label: 'Waiting', variant: 'default' }
+      return { label: 'Queued', variant: 'default' }
     case 'running':
       return { label: 'Running', variant: 'accent' }
+    case 'paused':
+      return { label: 'Paused', variant: 'warning' }
+    case 'waiting':
+      return { label: 'Waiting', variant: 'warning' }
     case 'stopped':
       return { label: 'Stopped', variant: 'warning' }
     case 'failed':
@@ -106,10 +110,57 @@ export function runBadge(run: Pick<Run, 'status'>): RunBadge {
   }
 }
 
+const clock = (iso: string | null | undefined): string | null => {
+  if (!iso) return null
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? null : d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+}
+
+/** Minutes left until `iso`, at least 1. */
+export function minutesLeft(iso: string | null | undefined, nowMs: number = Date.now()): number {
+  const at = iso ? Date.parse(iso) : Number.NaN
+  if (!Number.isFinite(at)) return 1
+  return Math.max(1, Math.ceil((at - nowMs) / 60_000))
+}
+
+const possessive = (name: string) => (name.endsWith('s') ? `${name}’` : `${name}’s`)
+
+/** Why a paused run paused, in one sentence. */
+export function pausedSentence(pause: Run['pause']): string {
+  const name = pause?.provider_name ?? 'the AI service'
+  switch (pause?.layer) {
+    case 'key':
+      return 'Paused, the AI service refused the key'
+    case 'billing':
+      return 'Paused, the AI service asks for payment'
+    case 'model':
+      return 'Paused, the model isn’t available'
+    case 'limit': {
+      const at = clock(pause.resets_at)
+      return at ? `Paused, ${possessive(name)} limit resets at ${at}` : `Paused, ${possessive(name)} limit is reached`
+    }
+    case 'consent':
+      return `Paused, waiting for your agreement to send photos to ${name}`
+    default:
+      return 'Paused, the AI isn’t answering'
+  }
+}
+
+/** What a waiting run waits for: "Waiting for OpenRouter’s limit to reset, about 4 min". */
+export function waitingSentence(wait: Run['wait'], nowMs: number = Date.now()): string {
+  if (wait?.reason === 'ai_helper') return 'Waiting for an AI helper that can read photos'
+  const name = wait?.provider_name ?? 'the AI service'
+  return `Waiting for ${possessive(name)} limit to reset, about ${minutesLeft(wait?.until, nowMs)} min`
+}
+
 /** One sentence on where the run stands. */
-export function runStatusSentence(run: Run): string {
+export function runStatusSentence(run: Run, nowMs: number = Date.now()): string {
   const s = run.summary
   switch (run.status) {
+    case 'paused':
+      return pausedSentence(run.pause)
+    case 'waiting':
+      return waitingSentence(run.wait, nowMs)
     case 'queued':
       return run.resumed_after_restart_at
         ? 'Continues where it stopped when Fixer closed'
@@ -158,6 +209,8 @@ export function runWhen(run: Pick<Run, 'status' | 'created_at' | 'started_at' | 
     case 'queued':
       return `Asked for ${whenFmt(run.created_at) ?? ''}`.trim()
     case 'running':
+    case 'paused':
+    case 'waiting':
       return `Started ${started}`
     case 'finished':
       return ended ? `Finished ${ended}` : `Started ${started}`
@@ -171,13 +224,15 @@ export function runWhen(run: Pick<Run, 'status' | 'created_at' | 'started_at' | 
 export function activityIndicatorLabel(active: readonly Run[]): string {
   if (active.length === 0) return 'Activity'
   const first = active.find((r) => r.status === 'running') ?? active[0]!
-  const where = first.status === 'running' ? `${first.progress}%` : 'waiting'
+  const where =
+    first.status === 'running' ? `${first.progress}%` : first.status === 'queued' ? 'queued' : first.status
   return `${active.length} running · ${runTitle(first)}, ${where}`
 }
 
 /** The finish notice: "Street 4 is done: 63 kept, 349 set aside". */
 export function runFinishedNotice(run: Run): string {
   const title = runTitle(run)
+  if (run.status === 'paused') return `${title}: ${pausedSentence(run.pause)}`
   if (run.status === 'failed' || run.status === 'stopped') {
     return run.source_unavailable_path ? `${title} stopped: ${run.source_unavailable_path} is not there` : `${title} stopped by a problem`
   }

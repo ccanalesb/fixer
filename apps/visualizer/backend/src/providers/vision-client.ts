@@ -5,9 +5,11 @@ import { readFile } from 'node:fs/promises';
 import { basename } from 'node:path';
 import {
   AuthenticationError,
+  BillingError,
   ContextLengthError,
   ImageRefusedError,
   InvalidRequestError,
+  ModelNotFoundError,
   ModelUnavailableError,
   PayloadTooLargeError,
   ProviderConnectionError,
@@ -50,6 +52,26 @@ function imageUrlPart(b64: string): ChatMessageContentPart {
 }
 
 /**
+ * Seconds until the provider takes requests again: `Retry-After` in seconds or as a date,
+ * else an `X-RateLimit-Reset` epoch (seconds or milliseconds).
+ */
+export function retryAfterSeconds(headers: Headers, nowMs: number = Date.now()): number | null {
+  const raw = headers.get('retry-after');
+  if (raw !== null) {
+    const seconds = Number.parseFloat(raw);
+    if (Number.isFinite(seconds)) return Math.max(0, seconds);
+    const at = Date.parse(raw);
+    if (Number.isFinite(at)) return Math.max(0, Math.ceil((at - nowMs) / 1000));
+  }
+  const reset = Number.parseFloat(headers.get('x-ratelimit-reset') ?? '');
+  if (Number.isFinite(reset) && reset > 0) {
+    const resetMs = reset > 1e12 ? reset : reset * 1000;
+    return Math.max(0, Math.ceil((resetMs - nowMs) / 1000));
+  }
+  return null;
+}
+
+/**
  * Map an HTTP failure onto the `ProviderError` hierarchy.
  *
  * The body text is inspected as well as the status, because providers disagree
@@ -63,19 +85,19 @@ function mapHttpError(
   ctx: { provider: string | null; model: string | null },
   requestPath: string,
 ): ProviderError {
-  const retryAfterRaw = headers.get('retry-after');
-  const parsed = retryAfterRaw === null ? Number.NaN : Number.parseFloat(retryAfterRaw);
-  const retryAfter = Number.isFinite(parsed) ? parsed : null;
+  const retryAfter = retryAfterSeconds(headers);
   const opts = { ...ctx, retryAfter };
   const msg = `${status}: ${body.slice(0, 500)}`;
   const lower = body.toLowerCase();
 
   if (status === 429) return new RateLimitError(msg, opts);
+  if (status === 402) return new BillingError(msg, ctx);
   if (status === 401 || status === 403) return new AuthenticationError(msg, ctx);
   if (status === 413) return new PayloadTooLargeError(msg, ctx);
   if (isImageRefusalResponse(status, body, requestPath)) {
     return new ImageRefusedError(msg, ctx, trimImageRefusalReason(body));
   }
+  if (status === 404) return new ModelNotFoundError(msg, ctx);
   if (status === 400) {
     if (
       lower.includes('context length') ||

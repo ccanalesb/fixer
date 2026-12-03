@@ -68,6 +68,8 @@ function statusToBadgeVariant(status: Job['status']): BadgeVariant {
     case 'running':
       return 'accent';
     case 'cancelled':
+    case 'paused':
+    case 'waiting':
       return 'warning';
     case 'pending':
       return 'default';
@@ -96,6 +98,8 @@ function progressFillClass(status: Job['status']): string {
     case 'running':
     case 'pending':
     case 'cancelled':
+    case 'paused':
+    case 'waiting':
       return 'bg-accent';
   }
 }

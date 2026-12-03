@@ -27,7 +27,18 @@ import { isSentByHand, userDecision } from '../db/library/sent-by-hand.js';
 import { loadPhotoDecision } from '../db/library/photo-decisions.js';
 import { decidingCriterion } from '../cull/deciding-criterion.js';
 import { ProviderRegistry } from '../providers/registry.js';
-import { initJobsDb, createJob, getJob } from '../db/jobs/jobs.js';
+import {
+  addJobLog,
+  createJob,
+  getJob,
+  getWaitingJobs,
+  initJobsDb,
+  updateJobField,
+  updateJobStatus,
+} from '../db/jobs/jobs.js';
+import type { Db } from '../db/connection.js';
+import { AI_WAIT_META_KEY, readAiWait, type AiWait } from '../jobs/interruption.js';
+import { RUN_NAME_META_KEY } from '../jobs/handlers/run-scope.js';
 import { batchKeysWithSendWork } from '../jobs/handlers/work-keys.js';
 import { emitJobEvent } from '../websocket/events.js';
 import { clampPagination, errorNotFound } from '../utils/responses.js';
@@ -139,6 +150,10 @@ cullReviewRoutes.openapi(listRoute, (c) => {
 
 const imageKeysBody = { content: jsonBody(z.object({ image_keys: z.array(z.string()).min(1) }).strict()) };
 
+/** Job metadata: the run describes and scores photos the photographer kept. */
+const KEPT_BY_YOU_META_KEY = 'kept_by_you';
+const KEPT_PHOTOS_RUN_NAME = 'Photos you kept';
+
 /** Whether a description or score asked for now has a model to answer it. */
 async function aiHelperReady(): Promise<boolean> {
   try {
@@ -146,6 +161,48 @@ async function aiHelperReady(): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/** The run that describes and scores photos kept by hand. */
+function queueKeptPhotosRun(jobsDb: Db, imageKeys: string[]): string {
+  return createJob(jobsDb, 'batch_analyze', {
+    image_type: 'catalog',
+    image_keys: imageKeys,
+    force_describe: false,
+    force_score: false,
+    [RUN_NAME_META_KEY]: KEPT_PHOTOS_RUN_NAME,
+  });
+}
+
+/**
+ * With no AI helper that reads photos, kept photos join one run that waits for one and
+ * then goes on by itself.
+ */
+function queueKeptPhotosWaitingForAiHelper(jobsDb: Db, imageKeys: string[]): string {
+  const existing = getWaitingJobs(jobsDb).find(
+    (j) => j.type === 'batch_analyze' && readAiWait(j.metadata)?.reason === 'ai_helper' && j.metadata[KEPT_BY_YOU_META_KEY] === true,
+  );
+  if (existing) {
+    const before = Array.isArray(existing.metadata['image_keys']) ? (existing.metadata['image_keys'] as string[]) : [];
+    updateJobField(jobsDb, existing.id, 'metadata', {
+      ...existing.metadata,
+      image_keys: [...new Set([...before, ...imageKeys])],
+    });
+    return existing.id;
+  }
+  const jobId = queueKeptPhotosRun(jobsDb, imageKeys);
+  const wait: AiWait = {
+    reason: 'ai_helper',
+    until: null,
+    provider_id: null,
+    provider_name: null,
+    since: new Date().toISOString(),
+  };
+  const job = getJob(jobsDb, jobId, { logsLimit: 0 })!;
+  updateJobField(jobsDb, jobId, 'metadata', { ...job.metadata, [KEPT_BY_YOU_META_KEY]: true, [AI_WAIT_META_KEY]: wait });
+  updateJobStatus(jobsDb, jobId, 'waiting');
+  addJobLog(jobsDb, jobId, 'info', 'Waiting for an AI helper that can read photos');
+  return jobId;
 }
 
 const keepRoute = createRoute({
@@ -159,7 +216,10 @@ const keepRoute = createRoute({
       content: jsonBody(
         z.object({
           kept: z.array(z.string()),
-          job_id: z.string().nullable().openapi({ description: 'The describe and score run for photos missing them' }),
+          job_id: z
+            .string()
+            .nullable()
+            .openapi({ description: 'The describe and score run for photos missing them; it waits when no AI helper reads photos' }),
           waiting_for_ai_helper: z
             .number()
             .int()
@@ -181,22 +241,17 @@ cullReviewRoutes.openapi(keepRoute, async (c) => {
   const workKeys = [...batchKeysWithSendWork(db, keys)];
   let jobId: string | null = null;
   let waiting = 0;
-  if (workKeys.length > 0 && (await aiHelperReady())) {
+  if (workKeys.length > 0) {
+    const ready = await aiHelperReady();
     const jobsDb = initJobsDb(config.VISUALIZER_DB);
     try {
-      jobId = createJob(jobsDb, 'batch_analyze', {
-        image_type: 'catalog',
-        image_keys: workKeys,
-        force_describe: false,
-        force_score: false,
-      });
+      jobId = ready ? queueKeptPhotosRun(jobsDb, workKeys) : queueKeptPhotosWaitingForAiHelper(jobsDb, workKeys);
       const job = getJob(jobsDb, jobId);
-      if (job) emitJobEvent('job_created', compactJobPayload(job as unknown as Record<string, unknown>) as never);
+      if (job) emitJobEvent(ready ? 'job_created' : 'job_updated', compactJobPayload(job as unknown as Record<string, unknown>) as never);
     } finally {
       jobsDb.close();
     }
-  } else {
-    waiting = workKeys.length;
+    if (!ready) waiting = workKeys.length;
   }
   return c.json({ kept: keys, job_id: jobId, waiting_for_ai_helper: waiting }, 200);
 });

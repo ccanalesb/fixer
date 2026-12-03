@@ -7,6 +7,8 @@ import type { Run, RunStatus } from '../types/run'
 const STATUS_OF_JOB: Record<Job['status'], RunStatus> = {
   pending: 'queued',
   running: 'running',
+  paused: 'paused',
+  waiting: 'waiting',
   cancelled: 'stopped',
   failed: 'failed',
   completed: 'finished',
@@ -25,7 +27,8 @@ export function patchRunFromJob(run: Run, job: Job): Run {
   }
 }
 
-const isActive = (r: Run) => r.status === 'running' || r.status === 'queued'
+/** Moving on its own: re-read while it runs, queues or waits. A paused run waits for the photographer. */
+const isActive = (r: Run) => r.status === 'running' || r.status === 'queued' || r.status === 'waiting'
 
 /**
  * Follow job events through `useJobSocket`. `onChange` runs when a job is

@@ -8,8 +8,8 @@ import type { JobRunner } from '../runner.js';
 import {
   asMetadata,
   analyzeStage,
-  failureSeverityFromError,
   resolveLibraryDbOrFail,
+  settleJobError,
   withLibraryDb,
 } from './common.js';
 import { cullStageJobResultFields, runCullStageBeforeDescribeAndScore, type CullHeldBackCounts } from './cull-stage.js';
@@ -123,7 +123,7 @@ export async function handleBatchAnalyze(
       runner.completeJob(jobId, result);
     });
   } catch (e) {
-    runner.failJob(jobId, e instanceof Error ? e.message : String(e), failureSeverityFromError(e));
+    settleJobError(runner, jobId, e);
   }
 }
 

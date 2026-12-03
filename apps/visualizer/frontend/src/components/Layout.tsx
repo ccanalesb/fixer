@@ -5,7 +5,9 @@ import { ActivityIndicator } from './activity/ActivityIndicator';
 import { RunFinishNotice } from './activity/RunFinishNotice';
 import { useBackendSocket } from '../hooks/useBackendSocket';
 import {
+  AI_HELPERS_ROUTE,
   APP_TITLE,
+  NAV_AI_HELPERS,
   NAV_INSIGHTS,
   NAV_PHOTOS,
   NAV_PROCESSING,
@@ -57,6 +59,15 @@ export function Layout() {
 
             <div className="flex items-center gap-3">
               <ActivityIndicator />
+              <NavLink
+                to={AI_HELPERS_ROUTE}
+                className={({ isActive }) =>
+                  `px-3 py-1.5 rounded-base text-sm font-medium transition-all duration-150
+                  ${isActive ? 'bg-accent-light text-accent font-semibold' : 'text-text-secondary hover:bg-surface hover:text-text'}`
+                }
+              >
+                {NAV_AI_HELPERS}
+              </NavLink>
               <NavLink
                 to={SETTINGS_ROUTE}
                 className={({ isActive }) =>

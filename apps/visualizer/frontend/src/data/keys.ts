@@ -30,6 +30,7 @@ export const keys = {
   },
   scoreForecastQuestions: () => ['score-forecast-questions'] as const,
   cullingModels: () => ['culling-models'] as const,
+  cullingModelsUsable: () => ['culling-models', 'usable'] as const,
   frameSubstance: (imageKey: string) => ['frameSubstance', imageKey] as const,
   dashboard: () => ['dashboard'] as const,
   newShoot: () => ['review-and-start.new-shoot'] as const,
@@ -68,6 +69,9 @@ export const keys = {
     listAll: () => ['providers.list'] as const,
     hookBundle: () => ['providers.list', 'hook'] as const,
     tabBundle: () => ['providers.list', 'tab'] as const,
+    /** AI helpers: the describe model, its last test and consent. */
+    aiHelpers: () => ['providers.list', 'ai-helpers'] as const,
+    descriptionModels: () => ['providers.models', 'description'] as const,
     defaults: () => ['providers.defaults'] as const,
     modelsAll: () => ['providers.models'] as const,
     models: (providerId: string | null) => ['providers.models', providerId] as const,

@@ -81,4 +81,34 @@ describe('a run’s results page', () => {
     await waitFor(() => expect(api.retry).toHaveBeenCalledWith('run-1'))
     expect(await screen.findByRole('button', { name: 'Stop' })).toBeTruthy()
   })
+
+  it('a paused run names what failed, keeps its photos, and Retry continues it', async () => {
+    api.get.mockResolvedValue(
+      makeRun({
+        status: 'paused',
+        progress: 50,
+        summary: { photos: 4, kept: 1, set_aside: 1, to_do: 2 },
+        pause: {
+          layer: 'key',
+          message: 'OpenRouter refused the key.',
+          provider_id: 'openrouter',
+          provider_name: 'OpenRouter',
+          model: 'qwen-vl',
+          detail: 'HTTP 401',
+          resets_at: null,
+          paused_at: '2026-10-24T18:20:00',
+        },
+      }),
+    )
+    api.retry.mockResolvedValue({})
+    renderResult()
+
+    expect(await screen.findByText('Paused, the AI service refused the key')).toBeTruthy()
+    expect(screen.getByText('The 2 photos already done are kept. The 2 photos still to do wait here.')).toBeTruthy()
+    expect(screen.getByText('Key')).toBeTruthy()
+
+    api.get.mockResolvedValue(makeRun({ status: 'queued', progress: 50 }))
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    await waitFor(() => expect(api.retry).toHaveBeenCalledWith('run-1'))
+  })
 })

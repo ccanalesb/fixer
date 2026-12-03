@@ -12,6 +12,7 @@ import {
   runWhen,
 } from '../../utils/runWords'
 import { RunActions } from './RunActions'
+import { RunPausePanel } from './RunPausePanel'
 import { RunTechnicalDetails } from './RunTechnicalDetails'
 import {
   RUN_FIELD_AI,
@@ -35,7 +36,7 @@ export function RunProgressBar({ value }: { value: number }) {
   )
 }
 
-/** A run that is running or waiting, in plain words. */
+/** A run that is running, queued, paused or waiting, in plain words. */
 export function RunCard({ run, onChanged }: { run: Run; onChanged: () => void }) {
   const badge = runBadge(run)
   const photos = runPhotosLine(run)
@@ -49,7 +50,8 @@ export function RunCard({ run, onChanged }: { run: Run; onChanged: () => void })
         </div>
         <Badge variant={badge.variant}>{badge.label}</Badge>
       </div>
-      <RunProgressBar value={run.progress} />
+      {run.status !== 'paused' && <RunProgressBar value={run.progress} />}
+      <RunPausePanel run={run} onChanged={onChanged} />
       <dl className="mt-3 grid grid-cols-[7rem_1fr] gap-x-3 gap-y-1 text-sm">
         {photos && (
           <>

@@ -10,6 +10,7 @@ import { CullingStageError } from '../../cull/stage-models.js';
 import { AuthenticationError, InvalidRequestError } from '../../providers/errors.js';
 import type { AnalyzeStage } from '../checkpoint.js';
 import { requireLibraryDb } from '../library-db.js';
+import { RunInterruptedError } from '../interruption.js';
 import type { ErrorSeverity, JobRunner } from '../runner.js';
 
 /**
@@ -51,6 +52,15 @@ export async function withLibraryDb<T>(path: string, fn: (db: Db) => Promise<T>)
  * filesystem refusing the process, and a write attempted against a catalog
  * Lightroom Classic still holds open.
  */
+/** Settle a batch job that threw: pause or wait on an AI helper failure, else fail it. */
+export function settleJobError(runner: JobRunner, jobId: string, e: unknown): void {
+  if (e instanceof RunInterruptedError) {
+    runner.interruptJob(jobId, e.failure);
+    return;
+  }
+  runner.failJob(jobId, e instanceof Error ? e.message : String(e), failureSeverityFromError(e));
+}
+
 export function failureSeverityFromError(e: unknown): ErrorSeverity {
   if (e instanceof AuthenticationError || e instanceof InvalidRequestError || e instanceof CullingStageError) {
     return 'warning';

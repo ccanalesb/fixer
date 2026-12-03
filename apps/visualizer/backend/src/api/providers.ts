@@ -28,6 +28,7 @@ import {
   UnknownProviderError,
 } from '../providers/registry.js';
 import { createOpenApiApp } from './openapi.js';
+import { ProviderConsentBody } from './schemas/ai-helpers.js';
 import { jsonBody, withValidationError } from './route-helpers.js';
 import { ErrorBody } from './schemas/errors.js';
 import {
@@ -358,6 +359,29 @@ providersRoutes.openapi(probeRouteDef, async (c) => {
   await registry.runAndPersistAddressProbe(providerId);
   const list = await registry.listProviders();
   const row = list.find((p) => p.id === providerId);
+  return c.json(row!, 200);
+});
+
+const consentRouteDef = createRoute({
+  method: 'put',
+  path: '/providers/{provider_id}/consent',
+  tags: ['providers'],
+  summary: 'Agree to send photos to an online provider, or withdraw it',
+  request: { params: z.object({ provider_id: z.string() }), body: { content: jsonBody(ProviderConsentBody) } },
+  responses: withValidationError({
+    200: { description: 'OK', content: jsonBody(Provider) },
+    404: { description: 'Not Found', content: jsonBody(ErrorBody) },
+  }),
+});
+
+providersRoutes.openapi(consentRouteDef, async (c) => {
+  const registry = new ProviderRegistry();
+  const providerId = c.req.valid('param').provider_id;
+  if (!registry.hasProvider(providerId)) {
+    return c.json({ error: `Unknown provider: ${providerId}` }, 404);
+  }
+  registry.setPhotoConsent(providerId, c.req.valid('json').given);
+  const row = (await registry.listProviders()).find((p) => p.id === providerId);
   return c.json(row!, 200);
 });
 

@@ -1,7 +1,7 @@
 /**
  * Configurable retry with exponential backoff for provider calls.
  */
-import { isNotRetryableError, isRetryableError, ProviderError } from './errors.js';
+import { isNotRetryableError, isRetryableError, ProviderError, RateLimitError } from './errors.js';
 
 export type LogCallback = ((level: string, message: string) => void) | null;
 export type CancelCheck = (() => boolean) | null;
@@ -23,7 +23,15 @@ export interface RetryConfig {
   max_retries?: number;
   backoff_seconds?: number[];
   respect_retry_after?: boolean;
+  /**
+   * The longest `Retry-After` slept through inside one call. A longer one is thrown at
+   * once, so a run can wait as a visible state instead of holding the job queue.
+   */
+  max_inline_wait_seconds?: number;
 }
+
+/** Default for `max_inline_wait_seconds`. */
+export const MAX_INLINE_WAIT_SECONDS = 30;
 
 /** Sleep in slices so a cancel is noticed within ~500ms rather than ~32s. */
 async function interruptibleSleep(
@@ -63,6 +71,7 @@ export async function retryWithBackoff<T>(
   const maxRetries = retryConfig.max_retries ?? 3;
   const backoff = retryConfig.backoff_seconds ?? [2, 8, 32];
   const respectRetryAfter = retryConfig.respect_retry_after ?? true;
+  const maxInlineWait = retryConfig.max_inline_wait_seconds ?? MAX_INLINE_WAIT_SECONDS;
   const logCallback = opts.logCallback ?? null;
   const cancelCheck = opts.cancelCheck ?? null;
 
@@ -90,6 +99,7 @@ export async function retryWithBackoff<T>(
       if (respectRetryAfter && e instanceof ProviderError && e.retryAfter !== null) {
         wait = e.retryAfter;
       }
+      if (e instanceof RateLimitError && e.retryAfter !== null && e.retryAfter > maxInlineWait) break;
 
       logCallback?.(
         'warning',
