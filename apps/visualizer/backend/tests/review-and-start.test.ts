@@ -160,7 +160,7 @@ describe('the plan for a folder', () => {
     const app = createApp();
     const plan = await json<WorkPlan>(await send(app, 'POST', '/plan', folderRequest()));
     expect(plan.describe.readiness).toMatchObject({ ready: false, repair: 'ai_helpers' });
-    expect(plan.describe.readiness.message).toMatch(/^Local is not answering/);
+    expect(plan.describe.readiness.message).toBe('Local is not answering: nothing answered at its address.');
     expect(plan.ready).toBe(false);
 
     const start = await send(app, 'POST', '/start', { request: folderRequest() });
