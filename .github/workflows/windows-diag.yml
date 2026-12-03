@@ -15,9 +15,6 @@ jobs:
       - name: Install backend dependencies
         working-directory: apps/visualizer/backend
         run: npm ci
-      - name: Diagnose
+      - name: Backend tests
         working-directory: apps/visualizer/backend
-        run: npx tsx win-diag.mts
-      - name: Failing tests
-        working-directory: apps/visualizer/backend
-        run: npx vitest run tests/catalog-library.test.ts tests/folder-sync.test.ts tests/folder-walk.test.ts tests/folder-writeback-catalog-writer.test.ts tests/folder-writeback-detail.test.ts tests/folder-xmp-writeback.test.ts tests/preview-stale.test.ts
+        run: npx vitest run

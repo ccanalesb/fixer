@@ -7,7 +7,7 @@
  * greyscale themselves (phash, frame substance) must decode `auto` so a
  * single-channel file stays single-channel; CLIP always wants three.
  */
-import sharp from 'sharp';
+import sharp from './sharp.js';
 import type { Plane } from './pil-resample.js';
 
 export interface DecodePlaneOptions {
