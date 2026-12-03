@@ -18,6 +18,7 @@ import { DEFAULT_WORK_REQUEST, type WorkRequest } from '../src/review-and-start/
 import type { WorkPlan } from '../src/review-and-start/plan.js';
 import { LibraryFixture } from './helpers/library-fixture.js';
 import { LOCAL_PROVIDER, writeNewShapeProviders } from './helpers/provider-config.js';
+import { registerSystemOneProvider } from './helpers/register-systemone-provider.js';
 
 let fx: LibraryFixture;
 let dir: string;
@@ -178,6 +179,70 @@ describe('the plan for a folder', () => {
     expect(plan.cull.profiles[0]!.version).toBeGreaterThan(0);
     expect(plan.cull.readiness).toMatchObject({ ready: false, message: 'The culling profile has no model yet.', repair: 'ai_helpers' });
     expect(plan.ready).toBe(false);
+  });
+
+  describe('culling through a System One endpoint', () => {
+    const cullOnly = () => folderRequest({ describe: false, score: false });
+
+    function cullThrough(url: string): void {
+      const providersPath = join(dir, 'providers.json');
+      const id = registerSystemOneProvider({ providersPath, url, name: 'Cull host' });
+      process.env.LT_PROVIDERS_JSON = providersPath;
+      writeFileSync(
+        process.env.LT_CONFIG_YAML!,
+        [
+          `app_models_dir: ${join(dir, 'models')}`,
+          'catalog_path: /somewhere/catalog.lrcat',
+          'culling_models:',
+          `  culling_profile: { endpoint: ${id}, model: cull-model }`,
+          `  score_forecast: { endpoint: ${id}, model: cull-model }`,
+          '',
+        ].join('\n'),
+      );
+      fx.cullingStagesOn().addForecastQuestions();
+      seedShoot();
+    }
+
+    async function listing(models: string[]): Promise<string> {
+      server = createServer((_req, res) => {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ data: models.map((id) => ({ id })) }));
+      });
+      await new Promise<void>((resolve) => server!.listen(0, '127.0.0.1', resolve));
+      return `http://127.0.0.1:${(server!.address() as AddressInfo).port}`;
+    }
+
+    it('that is not answering says so and blocks the start', async () => {
+      cullThrough('http://127.0.0.1:1');
+      const app = createApp();
+      const plan = await json<WorkPlan>(await send(app, 'POST', '/plan', cullOnly()));
+      expect(plan.cull.readiness).toMatchObject({
+        ready: false,
+        message: 'Cull host is not answering, so the culling profile cannot run.',
+        repair: 'ai_helpers',
+      });
+      expect(plan.ready).toBe(false);
+
+      const start = await send(app, 'POST', '/start', { request: cullOnly() });
+      expect(start.status).toBe(409);
+    });
+
+    it('that does not list the model says so', async () => {
+      cullThrough(await listing(['another-model']));
+      const plan = await json<WorkPlan>(await send(createApp(), 'POST', '/plan', cullOnly()));
+      expect(plan.cull.readiness).toMatchObject({
+        ready: false,
+        message: 'Cull host does not offer cull-model, so the culling profile cannot run.',
+        repair: 'ai_helpers',
+      });
+    });
+
+    it('that lists the model is ready', async () => {
+      cullThrough(await listing(['cull-model']));
+      const plan = await json<WorkPlan>(await send(createApp(), 'POST', '/plan', cullOnly()));
+      expect(plan.cull.readiness).toMatchObject({ ready: true });
+      expect(plan.ready).toBe(true);
+    });
   });
 
   it('a provider that is turned off can be turned back on in place', async () => {
