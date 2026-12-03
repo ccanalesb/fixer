@@ -135,15 +135,23 @@ export function listAppModels(modelsDir: string, jobsDb: Db): AppModelStatus[] {
   return [...ready, ...converting];
 }
 
-/** Queues the conversion; the model lists as converting until the job has installed it. */
-export function addAppModel(jobsDb: Db, modelsDir: string, raw: string): { name: string; job_id: string } {
+/**
+ * Queues the conversion; the model lists as converting until the job has installed it. `opts.name`
+ * installs it under a name of Fixer's choosing, used as is.
+ */
+export function addAppModel(
+  jobsDb: Db,
+  modelsDir: string,
+  raw: string,
+  opts: { name?: string } = {},
+): { name: string; job_id: string } {
   const src = parseModelSource(raw);
   const active = installJobs(getActiveJobs(jobsDb));
   const same = active.find((j) => j.metadata.source === src.source);
   if (same) throw new AppModelSourceError(`Already converting as ${same.metadata.name}`, 409);
   const taken = new Set<string>(active.map((j) => j.metadata.name).filter((n): n is string => Boolean(n)));
   if (existsSync(modelsDir)) for (const d of readdirSync(modelsDir)) taken.add(d.replace(/^\.install-/, ''));
-  const name = modelNameFor(src, taken);
+  const name = opts.name ?? modelNameFor(src, taken);
   const metadata: InstallJobMetadata = { source: src.source, name };
   return { name, job_id: createJob(jobsDb, APP_MODEL_INSTALL_JOB_TYPE, metadata) };
 }

@@ -165,6 +165,11 @@ export interface LibraryConfig {
   appModelsDir: string;
   /** The System One endpoint and model each culling stage calls (`culling_models`). */
   cullingModels: CullingModelsConfig;
+  /**
+   * Whether setup offers laya-base as the culling model (`offer_laya_base`). Off unless set: its
+   * licence is non-commercial and offering it needs legal approval.
+   */
+  offerLayaBase: boolean;
 }
 
 /** One stage's endpoint: `this_app` or a System One provider id, and the model (`''` for none). */
@@ -264,6 +269,7 @@ export function loadLibraryConfig(configPath = defaultConfigYamlPath()): Library
       pathField('app_models_dir') ??
       resolveDataPath(CONFIG_DEFAULTS.appModelsDir, CONFIG_DEFAULTS.appModelsDir),
     cullingModels: cullingModelsField(raw.culling_models),
+    offerLayaBase: raw.offer_laya_base === true,
   };
 }
 
