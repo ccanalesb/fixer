@@ -24,6 +24,9 @@ export function ReadinessNote({ readiness, checking, onOpen, onRepaired }: Readi
   const [error, setError] = useState<string | null>(null)
 
   if (readiness.ready) {
+    if (readiness.message && !checking) {
+      return <p className="text-sm text-text-secondary" data-testid="readiness-waits">{readiness.message}</p>
+    }
     return <span className="text-sm text-success">{checking ? RS_CHECKING : RS_READY}</span>
   }
 

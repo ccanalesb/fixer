@@ -1295,6 +1295,28 @@ export const ReviewAndStartAPI = {
     request<WorkRequestResponse>('/review-and-start/draft/criteria', { method: 'POST', body: JSON.stringify(body) }),
 }
 
+export type OnboardingView = components['schemas']['OnboardingResponse']
+export type OnboardingState = components['schemas']['OnboardingState']
+export type OnboardingStep = components['schemas']['OnboardingStep']
+export type OnboardingCapabilities = components['schemas']['OnboardingCapabilities']
+export type OnboardingUpdate = components['schemas']['OnboardingUpdate']
+export type LayaBaseOffer = components['schemas']['LayaBaseOffer']
+export type StartingScope = components['schemas']['StartingScope']
+
+/** Setup on Home: its step and choices, laya-base's offer, and the scopes to start with. */
+export const OnboardingAPI = {
+  get: () => request<OnboardingView>('/onboarding'),
+  update: (body: OnboardingUpdate) =>
+    request<OnboardingView>('/onboarding', { method: 'PUT', body: JSON.stringify(body) }),
+  /** Add laya-base and set aside frames with it; it downloads and is prepared in the background. */
+  acceptLayaBase: () => request<OnboardingView>('/onboarding/laya-base', { method: 'POST' }),
+  scopes: () => request<{ scopes: StartingScope[] }>('/onboarding/scopes'),
+  reopen: (at: 'capabilities' | 'ai' = 'capabilities') =>
+    request<OnboardingView>('/onboarding/reopen', { method: 'POST', body: JSON.stringify({ at }) }),
+  close: () => request<OnboardingView>('/onboarding/close', { method: 'POST' }),
+  start: () => request<{ job: Job }>('/onboarding/start', { method: 'POST' }, 30_000),
+}
+
 export type CriteriaOverview = components['schemas']['CriteriaOverview']
 export type CriteriaProfile = CriteriaOverview['profiles'][number]
 export type CriteriaForecast = CriteriaOverview['forecast']

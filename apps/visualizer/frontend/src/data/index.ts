@@ -9,6 +9,7 @@ export {
   criteriaChanged,
   cullingChanged,
   cullingModelsChanged,
+  onboardingChanged,
   cullingProfilesChanged,
   imageDetailChanged,
   keys,

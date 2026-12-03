@@ -6,6 +6,7 @@ import { PathSummary } from '../processing/SettingRow'
 import { CatalogChangeModal } from '../processing/CatalogChangeModal'
 import { CatalogManualPath } from '../processing/CatalogManualPath'
 import { CatalogImportStageChecklist } from './CatalogImportStageChecklist'
+import { StepShell, type StepStatus } from './StepCard'
 import { ClipModelDownloadConfirm } from './ClipModelDownloadConfirm'
 import type { useFirstRunSetup } from '../../hooks/useFirstRunSetup'
 import { useClipModelStatus } from '../../hooks/useClipModelStatus'
@@ -56,46 +57,11 @@ import type { CatalogKind } from '../../types/config'
 
 type SetupState = ReturnType<typeof useFirstRunSetup>
 
-function stepShell(
-  step: 1 | 2,
-  variant: 'active' | 'done' | 'locked' | 'error',
-  body: ReactNode,
-) {
-  const num =
-    variant === 'done' ? (
-      <span className="text-white">✓</span>
-    ) : variant === 'error' ? (
-      <span className="text-white">!</span>
-    ) : (
-      step
-    )
+function stepShell(step: 1 | 2, variant: StepStatus, body: ReactNode) {
   return (
-    <div
-      className={`flex gap-4 rounded-card border p-5 ${
-        variant === 'active'
-          ? 'border-accent shadow-[0_0_0_3px_var(--color-accent-light)]'
-          : variant === 'error'
-            ? 'border-error shadow-[0_0_0_3px_rgba(224,62,62,0.10)]'
-            : variant === 'locked'
-              ? 'border-border opacity-50'
-              : 'border-border'
-      }`}
-    >
-      <div
-        className={`flex h-7 w-7 flex-none items-center justify-center rounded-full text-sm font-bold ${
-          variant === 'active'
-            ? 'bg-accent text-white'
-            : variant === 'error'
-              ? 'bg-error text-white'
-              : variant === 'done'
-                ? 'bg-success text-white'
-                : 'bg-surface text-text'
-        }`}
-      >
-        {num}
-      </div>
-      <div className="min-w-0 flex-1 space-y-3">{body}</div>
-    </div>
+    <StepShell n={step} status={variant}>
+      {body}
+    </StepShell>
   )
 }
 

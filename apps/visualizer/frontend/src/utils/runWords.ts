@@ -149,6 +149,7 @@ export function pausedSentence(pause: Run['pause']): string {
 /** What a waiting run waits for: "Waiting for OpenRouter’s limit to reset, about 4 min". */
 export function waitingSentence(wait: Run['wait'], nowMs: number = Date.now()): string {
   if (wait?.reason === 'ai_helper') return 'Waiting for an AI helper that can read photos'
+  if (wait?.reason === 'culling_model') return `Waiting for ${wait.model ?? 'the culling model'} to finish preparing on this Mac`
   const name = wait?.provider_name ?? 'the AI service'
   return `Waiting for ${possessive(name)} limit to reset, about ${minutesLeft(wait?.until, nowMs)} min`
 }

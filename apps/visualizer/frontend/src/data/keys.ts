@@ -37,6 +37,10 @@ export const keys = {
   cullingModelsUsable: () => ['culling-models', 'usable'] as const,
   frameSubstance: (imageKey: string) => ['frameSubstance', imageKey] as const,
   dashboard: () => ['dashboard'] as const,
+  onboarding: {
+    view: () => ['onboarding'] as const,
+    scopes: () => ['onboarding', 'scopes'] as const,
+  },
   newShoot: () => ['review-and-start.new-shoot'] as const,
   identity: {
     mirror: () => ['identity', 'mirror'] as const,
@@ -243,6 +247,11 @@ const CULLING_PROFILES_CHANGED_PREFIXES: readonly (readonly unknown[])[] = [
   keys.scoreForecastQuestions(),
   keys.cullingModels(),
 ]
+
+/** Invalidate setup's step, choices and offer, and the scopes it starts with. */
+export function onboardingChanged(): void {
+  invalidateAll(keys.onboarding.view())
+}
 
 /** Invalidate cached culling stage models (endpoint, model, and usable problems). */
 export function cullingModelsChanged(): void {

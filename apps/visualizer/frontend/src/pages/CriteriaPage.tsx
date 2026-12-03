@@ -150,7 +150,7 @@ function ActionLink({ onClick, children }: { onClick: () => void; children: Reac
   )
 }
 
-function CriteriaPageInner() {
+function CriteriaPageInner({ embedded }: { embedded: boolean }) {
   const overview = useQuery(keys.criteria.overview(), () => CriteriaAPI.overview())
   const location = useLocation()
   const [params, setParams] = useSearchParams()
@@ -341,11 +341,15 @@ function CriteriaPageInner() {
 
   return (
     <div>
-      <div className="mb-6">
-        <h1 className="text-section text-text mb-2">{CRITERIA_TITLE}</h1>
-        <p className="text-text-secondary">{CRITERIA_LEAD}</p>
-      </div>
-      <ReviewAndStartReturnNotice />
+      {embedded ? null : (
+        <>
+          <div className="mb-6">
+            <h1 className="text-section text-text mb-2">{CRITERIA_TITLE}</h1>
+            <p className="text-text-secondary">{CRITERIA_LEAD}</p>
+          </div>
+          <ReviewAndStartReturnNotice />
+        </>
+      )}
       {saved ? (
         <div
           className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-card border border-success/25 bg-success/[0.06] p-4"
@@ -653,12 +657,15 @@ function CriteriaPageInner() {
   )
 }
 
-/** Criteria: culling profiles, the Forecast and perspectives on one page, all saved the same way. */
-export function CriteriaPage() {
+/**
+ * Criteria: culling profiles, the Forecast and perspectives on one page, all saved the same way.
+ * `embedded` leaves out the page's title, for setup's criteria step.
+ */
+export function CriteriaPage({ embedded = false }: { embedded?: boolean }) {
   return (
     <ErrorBoundary fallback={({ error, reset }) => <ErrorState error={error} reset={() => { criteriaChanged(); reset() }} />}>
       <Suspense fallback={<p className="text-sm text-text-secondary p-6">{CRITERIA_TITLE}…</p>}>
-        <CriteriaPageInner />
+        <CriteriaPageInner embedded={embedded} />
       </Suspense>
     </ErrorBoundary>
   )

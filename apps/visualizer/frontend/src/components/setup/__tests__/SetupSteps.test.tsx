@@ -1,0 +1,228 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { Suspense } from 'react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { SetupSteps } from '../SetupSteps'
+import { deleteMatching } from '../../../data/cache'
+import {
+  AiHelpersAPI,
+  CullingModelsAPI,
+  OnboardingAPI,
+  ReviewAndStartAPI,
+  type OnboardingView,
+  type WorkPlan,
+} from '../../../services/api'
+import type { useFirstRunSetup } from '../../../hooks/useFirstRunSetup'
+import {
+  SETUP_AI_ADD_OWN,
+  SETUP_AI_LAYA_ADD,
+  SETUP_AI_NO_CULL_MODEL,
+  SETUP_AI_WITHOUT_CULL,
+  SETUP_ARCHIVE_TITLE,
+  SETUP_EXAMPLE_FROM_YOUR_MODEL,
+  SETUP_REVIEW_CHANGED,
+  SETUP_SAVE_WITHOUT_RUNNING,
+  SETUP_START,
+  SETUP_STARTING_CRITERIA,
+} from '../../../constants/strings'
+
+vi.mock('../../ai-helpers/DescribeHelperCard', () => ({ DescribeHelperCard: () => <div>describe helper</div> }))
+vi.mock('../../ai-helpers/OnlineConsentCard', () => ({ OnlineConsentCard: () => <div>consent</div> }))
+vi.mock('../welcomeBack', () => ({ welcomeBackPending: () => true, markWelcomeBackSaid: () => {} }))
+vi.mock('../../../pages/CriteriaPage', () => ({ CriteriaPage: () => <div>criteria editor</div> }))
+
+const LAYA = {
+  offered: true,
+  status: 'not_added' as const,
+  job_id: null,
+  last_error: null,
+  name: 'laya-base',
+  repository: 'thaitea/laya-vision',
+  source_url: 'https://huggingface.co/thaitea/laya-vision',
+  licence: 'CC BY-NC-SA 4.0',
+  licence_url: 'https://creativecommons.org/licenses/by-nc-sa/4.0/',
+  licence_terms: 'Non-commercial use, with attribution; shared alike.',
+  download_mb: 800,
+  tools: 'several GB of tools to prepare it, once',
+}
+
+function view(over: Partial<NonNullable<OnboardingView['state']>> = {}, rest: Partial<OnboardingView> = {}): OnboardingView {
+  return {
+    state: {
+      step: 'capabilities',
+      capabilities: { cull: true, describe: true, score: true, rediscover: true },
+      scope_choice: null,
+      first_run_id: null,
+      reopened: false,
+      ...over,
+    },
+    active: true,
+    laya_base: LAYA,
+    changes: null,
+    ...rest,
+  }
+}
+
+const firstRun = {
+  importRunning: true,
+  importJob: { id: 'build', progress: 40, metadata: {} },
+  catalog: { status: { catalogKind: 'folder', path: '/Photos', resolvedPath: '/Photos', photoCount: 20000 } },
+} as unknown as ReturnType<typeof useFirstRunSetup>
+
+const READY = { ready: true, message: null, repair: null, provider_id: null }
+const plan = {
+  photos: 120,
+  ready: true,
+  cull: { on: true, model: 'laya-base', profiles: [{ name: 'Default', version: 1 }], forecast: true, readiness: READY },
+  describe: { chosen: true, model: { model: 'qwen2.5vl', provider_name: 'Ollama' }, readiness: READY },
+  score: { chosen: true, perspectives: [{ name: 'Street' }], readiness: READY },
+  estimate: { seconds: 600, basis: 'typical' },
+} as unknown as WorkPlan
+
+function renderSetup(v: OnboardingView) {
+  return render(
+    <MemoryRouter initialEntries={['/']}>
+      <Suspense fallback="loading">
+        <Routes>
+          <Route path="/" element={<SetupSteps view={v} firstRun={firstRun} />} />
+          <Route path="/activity/:id" element={<p>results page</p>} />
+        </Routes>
+      </Suspense>
+    </MemoryRouter>,
+  )
+}
+
+beforeEach(() => {
+  vi.restoreAllMocks()
+  deleteMatching(() => true)
+  vi.spyOn(AiHelpersAPI, 'status').mockResolvedValue({
+    describe: {
+      provider_id: null,
+      provider_name: null,
+      model: null,
+      where: null,
+      enabled: true,
+      needs_consent: false,
+      reads_photos: true,
+      last_test: null,
+    },
+    online_providers: [],
+  } as never)
+  vi.spyOn(CullingModelsAPI, 'usable').mockResolvedValue({
+    culling_profile: { on: false, problem: null, model: null, endpoint: 'this_app', job_id: null, provider_name: null },
+    score_forecast: { on: false, problem: null, model: null, endpoint: 'this_app', job_id: null, provider_name: null },
+    culling_profile_filter: false,
+  } as never)
+  vi.spyOn(OnboardingAPI, 'scopes').mockResolvedValue({
+    scopes: [
+      { id: 'last_week', label: 'The last week', detail: 'Photos taken in the last seven days', photos: 120, scope: { kind: 'selection' } },
+      { id: 'last_year', label: 'The last 12 months', detail: 'Photos taken in the last year', photos: 4000, scope: { kind: 'dates' } },
+    ],
+  } as never)
+  vi.spyOn(OnboardingAPI, 'update').mockResolvedValue(view())
+  vi.spyOn(ReviewAndStartAPI, 'current').mockResolvedValue({ request: {} as never, source: 'draft' } as never)
+  vi.spyOn(ReviewAndStartAPI, 'plan').mockResolvedValue(plan)
+})
+
+describe('setup on Home', () => {
+  it('shows each capability with an example, and the model’s own answer once it answered', async () => {
+    vi.mocked(AiHelpersAPI.status).mockResolvedValue({
+      describe: {
+        provider_id: 'ollama',
+        provider_name: 'Ollama',
+        model: 'qwen2.5vl',
+        where: 'local',
+        enabled: true,
+        needs_consent: false,
+        reads_photos: true,
+        last_test: { ok: true, layer: null, message: null, answer: 'A man walks past a lit mural at night.', image_key: 'k', tested_at: 'now' },
+      },
+      online_providers: [],
+    } as never)
+    renderSetup(view())
+
+    expect(screen.getByText(SETUP_ARCHIVE_TITLE)).toBeInTheDocument()
+    expect(screen.getByTestId('setup-example-score')).toHaveTextContent('Street · 8/10')
+    await waitFor(() =>
+      expect(screen.getByTestId('setup-example-describe')).toHaveTextContent('A man walks past a lit mural at night.'),
+    )
+    expect(screen.getByTestId('setup-example-describe')).toHaveTextContent(SETUP_EXAMPLE_FROM_YOUR_MODEL)
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Describe' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(OnboardingAPI.update).toHaveBeenCalledWith({
+      capabilities: { cull: true, describe: false, score: true, rediscover: true },
+      step: 'ai',
+    })
+  })
+
+  it('offers laya-base with its size, source and licence before anything downloads', async () => {
+    const accept = vi.spyOn(OnboardingAPI, 'acceptLayaBase').mockResolvedValue(view({ step: 'ai' }))
+    renderSetup(view({ step: 'ai' }))
+
+    const offer = screen.getByTestId('setup-laya-base')
+    expect(offer).toHaveTextContent('About 800 MB, plus several GB of tools to prepare it, once')
+    expect(within(offer).getByRole('link', { name: 'From thaitea/laya-vision on Hugging Face.' })).toHaveAttribute(
+      'href',
+      'https://huggingface.co/thaitea/laya-vision',
+    )
+    expect(offer).toHaveTextContent('Licence CC BY-NC-SA 4.0')
+    expect(accept).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: SETUP_AI_LAYA_ADD }))
+    expect(accept).toHaveBeenCalledTimes(1)
+  })
+
+  it('says there is no culling model Fixer can offer yet, and offers adding one’s own', async () => {
+    renderSetup(view({ step: 'ai' }, { laya_base: { ...LAYA, offered: false } }))
+
+    const card = screen.getByTestId('setup-no-cull-model')
+    expect(card).toHaveTextContent(SETUP_AI_NO_CULL_MODEL)
+    expect(within(card).getByRole('link', { name: SETUP_AI_ADD_OWN })).toHaveAttribute('href', '/ai-helpers#this-app')
+    expect(screen.queryByTestId('setup-laya-base')).toBeNull()
+
+    fireEvent.click(within(card).getByRole('button', { name: SETUP_AI_WITHOUT_CULL }))
+    expect(OnboardingAPI.update).toHaveBeenCalledWith({
+      capabilities: { cull: false, describe: true, score: true, rediscover: true },
+    })
+  })
+
+  it('opens on the criteria step with the choices kept, says so, and that preparation continues', () => {
+    renderSetup(view({ step: 'criteria', capabilities: { cull: true, describe: true, score: false, rediscover: false } }))
+
+    expect(screen.getByText(/Welcome back\. Your choices are kept and you are on step 4\./)).toHaveTextContent(
+      'Preparation is continuing from where it stopped',
+    )
+    expect(screen.getByText(SETUP_STARTING_CRITERIA)).toBeInTheDocument()
+    expect(screen.getByText('criteria editor')).toBeInTheDocument()
+    expect(screen.getByText('Set aside frames not worth your time · Describe')).toBeInTheDocument()
+  })
+
+  it('starts the run from Review and start and opens its results page', async () => {
+    vi.spyOn(OnboardingAPI, 'start').mockResolvedValue({ job: { id: 'run-7' } } as never)
+    renderSetup(view({ step: 'review', scope_choice: 'last_week' }, { laya_base: { ...LAYA, status: 'preparing' } }))
+
+    await waitFor(() => expect(screen.getByTestId('setup-review-photos')).toHaveTextContent('The last week · 120 photos'))
+    expect(screen.getByTestId('setup-review-preparing')).toHaveTextContent('these 120 come first')
+    expect(screen.getByTestId('setup-review-preparing')).toHaveTextContent('laya-base (setting aside waits for it')
+    fireEvent.click(screen.getByRole('button', { name: SETUP_START }))
+    expect(await screen.findByText('results page')).toBeInTheDocument()
+  })
+
+  it('reopened, leaves out the archive and marks what changed on Review and start', async () => {
+    renderSetup(
+      view(
+        { step: 'review', scope_choice: 'last_week', reopened: true },
+        { changes: { capabilities: false, ai: true, criteria: false, scope: false } },
+      ),
+    )
+
+    expect(screen.queryByText(SETUP_ARCHIVE_TITLE)).toBeNull()
+    expect(screen.queryByText(/Welcome back/)).toBeNull()
+    await waitFor(() => expect(screen.getByTestId('setup-review-photos')).toHaveTextContent('120 photos'))
+    const changed = screen.getAllByText(SETUP_REVIEW_CHANGED)
+    expect(changed).toHaveLength(1)
+    expect(changed[0]!.closest('dt')).toHaveTextContent('AI')
+    expect(screen.getByRole('button', { name: SETUP_SAVE_WITHOUT_RUNNING })).toBeInTheDocument()
+  })
+})
