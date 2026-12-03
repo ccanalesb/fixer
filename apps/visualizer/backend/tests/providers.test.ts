@@ -9,6 +9,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import Database from 'better-sqlite3';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -505,6 +507,43 @@ describe('GET /api/providers/{id}/health', () => {
     const res = await send('GET', '/api/providers/nope/health');
     expect(res.status).toBe(404);
     expect(await json(res)).toEqual({ error: 'Unknown provider' });
+  });
+});
+
+describe('GET /api/providers/{id}/models/offered', () => {
+  it('lists the models the server offers at a host-only Ollama address', async () => {
+    const server = createServer((req, res) => {
+      if (req.url !== '/v1/models') {
+        res.writeHead(404).end();
+        return;
+      }
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ object: 'list', data: [{ id: 'llava:7b' }, { id: 'qwen2.5vl:7b' }] }));
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    try {
+      const port = (server.address() as AddressInfo).port;
+      writeProviders({
+        providers: { local: { ...LOCAL_PROVIDER, base_url: { from: 'literal', value: `http://127.0.0.1:${port}` } } },
+      });
+      const res = await send('GET', '/api/providers/local/models/offered');
+      expect(res.status).toBe(200);
+      expect(await json(res)).toEqual({ answers: true, models: ['llava:7b', 'qwen2.5vl:7b'], error: null });
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  it('says the server is not answering, with no models', async () => {
+    const body = await json<{ answers: boolean; models: string[]; error: string | null }>(
+      await send('GET', '/api/providers/local/models/offered'),
+    );
+    expect(body).toMatchObject({ answers: false, models: [] });
+    expect(body.error).toBeTruthy();
+  });
+
+  it('404s for an unknown provider', async () => {
+    expect((await send('GET', '/api/providers/nope/models/offered')).status).toBe(404);
   });
 });
 

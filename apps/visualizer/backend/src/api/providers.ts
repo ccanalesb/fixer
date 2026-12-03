@@ -44,6 +44,7 @@ import {
   ProviderModel,
   ProviderModelsListResponse,
   ProviderMutationResponse,
+  ProviderOfferedModelsResponse,
   ProviderReorderSuccessResponse,
   ProviderUpdateBody,
 } from './schemas/providers.js';
@@ -501,6 +502,26 @@ providersRoutes.openapi(modelsListRoute, async (c) => {
 
   const modelsList = await registry.listModels(providerId);
   return c.json(modelsList as z.infer<typeof ProviderModelsListResponse>, 200);
+});
+
+const offeredModelsRoute = createRoute({
+  method: 'get',
+  path: '/providers/{provider_id}/models/offered',
+  tags: ['providers'],
+  request: { params: z.object({ provider_id: z.string() }) },
+  responses: withValidationError({
+    200: { description: 'The models the provider\'s server lists, asked now', content: jsonBody(ProviderOfferedModelsResponse) },
+    404: { description: 'Not Found', content: jsonBody(ErrorBody) },
+  }),
+});
+
+providersRoutes.openapi(offeredModelsRoute, async (c) => {
+  const registry = new ProviderRegistry();
+  const providerId = c.req.valid('param').provider_id;
+  if (!registry.hasProvider(providerId)) {
+    return c.json({ error: `Unknown provider: ${providerId}` }, 404);
+  }
+  return c.json(await registry.listOfferedModels(providerId), 200);
 });
 
 const modelsCreateRoute = createRoute({

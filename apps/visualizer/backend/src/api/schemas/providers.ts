@@ -181,4 +181,14 @@ export const ProviderModelsListResponse = z
   .array(ProviderModel)
   .openapi('ProviderModelsListResponse');
 
+export const ProviderOfferedModelsResponse = z
+  .object({
+    /** The server answered its models listing. */
+    answers: z.boolean(),
+    /** Model ids the server lists, in its order. */
+    models: z.array(z.string()),
+    error: z.string().nullable(),
+  })
+  .openapi('ProviderOfferedModelsResponse');
+
 export type ProviderModel = z.infer<typeof ProviderModel>;

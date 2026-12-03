@@ -995,6 +995,11 @@ export const ProvidersAPI = {
     ),
   listModels: (providerId: string) =>
     request<ProviderModel[]>(`/providers/${providerId}/models`),
+  /** The models the provider's server lists, asked now. */
+  offeredModels: (providerId: string) =>
+    request<components['schemas']['ProviderOfferedModelsResponse']>(
+      `/providers/${encodeURIComponent(providerId)}/models/offered`,
+    ),
   getFallbackOrder: () =>
     request<{ order: string[] }>('/providers/fallback-order'),
   getDefaults: () =>
