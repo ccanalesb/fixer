@@ -47,7 +47,7 @@ describe('usePageTab', () => {
   beforeEach(() => {
     usePageUiStore.setState({
       imagesTab: 'catalog',
-      processingTab: 'analyze',
+      processingTab: 'cull',
       filterStates: {},
     })
   })
@@ -57,7 +57,7 @@ describe('usePageTab', () => {
     deleteMatching(() => true)
     usePageUiStore.setState({
       imagesTab: 'catalog',
-      processingTab: 'analyze',
+      processingTab: 'cull',
       filterStates: {},
     })
   })

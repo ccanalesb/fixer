@@ -33,6 +33,7 @@ import {
   mapPassProgress,
   readIntOrNull,
   resolveDateWindow,
+  resolveFolderScope,
   selectCatalogKeys,
   type PassContext,
 } from './common.js';
@@ -97,7 +98,14 @@ export async function runCullPass(
   const { months, year } = resolveDateWindow(metadata);
   const minRating = readIntOrNull(metadata['min_rating']);
   const scopeKeys = opts.imageKeys ?? readImageKeys(metadata['image_keys']);
-  let keys = selectCatalogKeys(db, { months, year, minRating, undescribedOnly: false, excludeVoidSubstance: true }).map(
+  let keys = selectCatalogKeys(db, {
+    months,
+    year,
+    minRating,
+    folder: resolveFolderScope(metadata),
+    undescribedOnly: false,
+    excludeVoidSubstance: true,
+  }).map(
     ([k]) => k,
   );
   if (scopeKeys) {

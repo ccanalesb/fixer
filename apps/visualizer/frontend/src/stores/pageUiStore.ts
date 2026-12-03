@@ -4,7 +4,6 @@ export const IMAGES_TAB_IDS = ['catalog', 'cull-catalog'] as const
 export type ImagesTabId = (typeof IMAGES_TAB_IDS)[number]
 
 export const PROCESSING_TAB_IDS = [
-  'analyze',
   'cull',
   'perspectives',
   'cache',
@@ -36,7 +35,7 @@ type PageUiState = {
 
 export const usePageUiStore = create<PageUiState>((set, get) => ({
   imagesTab: 'catalog',
-  processingTab: 'analyze',
+  processingTab: 'cull',
   filterStates: {},
   setImagesTab: (tab) => set({ imagesTab: tab }),
   setProcessingTab: (tab) => set({ processingTab: tab }),

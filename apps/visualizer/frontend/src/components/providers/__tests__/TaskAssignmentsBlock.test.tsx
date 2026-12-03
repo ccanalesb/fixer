@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { TaskAssignmentsBlock } from '../TaskAssignmentsBlock'
 import {
@@ -36,6 +36,7 @@ import {
   TASK_TURN_ON_IN_SETTINGS,
   THIS_APP_SECTION_ID,
   PROCESSING_PROVIDERS_SYSTEM_ONE_ROUTE,
+  REVIEW_AND_START_ROUTE,
 } from '../../../constants/strings'
 import type { Job } from '../../../types/job'
 import { deleteMatching } from '../../../data/cache'
@@ -156,9 +157,14 @@ beforeEach(() => {
   vi.spyOn(ScoreForecastQuestionsAPI, 'get').mockResolvedValue({ questions: [], version: 0, perspectives: [] })
 })
 
+function Where() {
+  return <span data-testid="where">{useLocation().pathname}</span>
+}
+
 function renderBlock(initial = '/processing?tab=providers') {
   return render(
     <MemoryRouter initialEntries={[initial]}>
+      <Where />
       <TaskAssignmentsBlock
         openAiProviders={[]}
         fallbackOrder={['ollama']}
@@ -188,7 +194,7 @@ describe('TaskAssignmentsBlock', () => {
     expect(screen.getByText(SCORE_FORECAST_STAGE)).toBeInTheDocument()
   })
 
-  it('choosing a model saves it once and offers to process the photos the previous model answered', async () => {
+  it('choosing a model saves it once and offers Review and start to check the photos again', async () => {
     stages.culling_profile = stage({
       model: 'culling-model',
       answered: { photos: 100, model: 'culling-model' },
@@ -202,8 +208,8 @@ describe('TaskAssignmentsBlock', () => {
     expect(await within(cull).findByText('Culling profile now uses my-run-best.')).toBeInTheDocument()
     expect(CullingModelsAPI.save).toHaveBeenCalledWith('culling_profile', { model: 'my-run-best' })
     fireEvent.click(within(cull).getByRole('button', { name: MODEL_CHANGE_PROCESS }))
-    expect(await within(cull).findByText('Job queued ·', { exact: false })).toBeInTheDocument()
-    expect(JobsAPI.create).toHaveBeenCalledWith('batch_cull_photos_before_scoring', {})
+    expect(screen.getByTestId('where')).toHaveTextContent(REVIEW_AND_START_ROUTE)
+    expect(JobsAPI.create).not.toHaveBeenCalled()
   })
 
   it('arriving from Fix in Providers scrolls to that stage row', async () => {
@@ -341,46 +347,5 @@ describe('TaskAssignmentsBlock', () => {
     await waitFor(() =>
       expect(desc(cull)).toContain(STAGE_PARKED('Ollama', 'the culling profile')),
     )
-  })
-
-  it('opens the gate dialog when process photos and a stage that is on cannot run', async () => {
-    usable = {
-      culling_profile: usableStage({ model: null, problem: 'no_model' }),
-      score_forecast: usableStage({ model: 'forecast-model' }),
-      culling_profile_filter: true,
-    }
-    stages.culling_profile = stage({
-      model: 'culling-model',
-      answered: { photos: 100, model: 'culling-model' },
-      usable: { problem: null, job_id: null, provider_name: null },
-    })
-    appModels = [ready('culling-model'), ready('my-run-best')]
-    renderBlock()
-    const cull = await row('culling_profile')
-    await waitFor(() => expect(within(cull).getByRole('option', { name: 'my-run-best' })).toBeInTheDocument())
-    fireEvent.change(within(cull).getByRole('combobox', { name: 'Model' }), { target: { value: 'my-run-best' } })
-    expect(await within(cull).findByText('Culling profile now uses my-run-best.')).toBeInTheDocument()
-    fireEvent.click(within(cull).getByRole('button', { name: MODEL_CHANGE_PROCESS }))
-    expect(await screen.findByRole('dialog', { name: 'Culling profile has no model' })).toBeInTheDocument()
-    expect(JobsAPI.create).not.toHaveBeenCalled()
-  })
-
-  it('process photos queues the culling job when every stage that is on can run', async () => {
-    stages.culling_profile = stage({
-      model: 'culling-model',
-      answered: { photos: 100, model: 'culling-model' },
-      usable: { problem: null, job_id: null, provider_name: null },
-    })
-    appModels = [ready('culling-model'), ready('my-run-best')]
-    renderBlock()
-    const cull = await row('culling_profile')
-    await waitFor(() => expect(within(cull).getByRole('option', { name: 'my-run-best' })).toBeInTheDocument())
-    fireEvent.change(within(cull).getByRole('combobox', { name: 'Model' }), { target: { value: 'my-run-best' } })
-    fireEvent.click(await within(cull).findByRole('button', { name: MODEL_CHANGE_PROCESS }))
-    expect(await within(cull).findByText('Job queued ·', { exact: false })).toBeInTheDocument()
-    expect(CullingModelsAPI.usable).toHaveBeenCalled()
-    expect(JobsAPI.create).toHaveBeenCalledTimes(1)
-    expect(JobsAPI.create).toHaveBeenCalledWith('batch_cull_photos_before_scoring', {})
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })

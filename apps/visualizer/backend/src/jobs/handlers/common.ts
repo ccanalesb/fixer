@@ -333,6 +333,23 @@ export interface CatalogSelectionOptions {
   undescribedOnly: boolean;
   /** Skip frames the detector called void, unless the user overrode it. */
   excludeVoidSubstance?: boolean;
+  /** Only photos stored under this folder, at any depth. */
+  folder?: string | null;
+}
+
+/** The folder a job is scoped to (`metadata.folder`), or null for the whole catalog. */
+export function resolveFolderScope(metadata: Record<string, unknown>): string | null {
+  const raw = metadata['folder'];
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim().replace(/[\\/]+$/, '');
+  return trimmed === '' ? null : trimmed;
+}
+
+/** SQL and params narrowing `i.filepath` to `folder` and everything below it. */
+function folderCondition(folder: string): { sql: string; params: unknown[] } {
+  const sep = folder.includes('\\') && !folder.includes('/') ? '\\' : '/';
+  const prefix = `${folder}${sep}`;
+  return { sql: 'substr(i.filepath, 1, ?) = ?', params: [prefix.length, prefix] };
 }
 
 /** Newest first, undated last — the order the UI lists the catalog in. */
@@ -367,6 +384,11 @@ export function selectCatalogKeys(
   if (opts.minRating !== null) {
     conditions.push('i.rating >= ?');
     params.push(opts.minRating);
+  }
+  if (opts.folder) {
+    const f = folderCondition(opts.folder);
+    conditions.push(f.sql);
+    params.push(...f.params);
   }
 
   sql += ` AND ${conditions.join(' AND ')}${CATALOG_SELECTION_ORDER}`;
@@ -415,6 +437,11 @@ export function selectCatalogKeysMissingVisualTags(
   if (opts.minRating !== null) {
     conditions.push('i.rating >= ?');
     params.push(opts.minRating);
+  }
+  if (opts.folder) {
+    const f = folderCondition(opts.folder);
+    conditions.push(f.sql);
+    params.push(...f.params);
   }
 
   const sql =

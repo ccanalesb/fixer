@@ -1207,6 +1207,32 @@ export const CullingModelsAPI = {
   usable: () => request<CullingModelsUsable>('/culling-models/usable'),
 }
 
+export type WorkRequest = components['schemas']['WorkRequest']
+export type WorkScope = components['schemas']['WorkScope']
+export type WorkPlan = components['schemas']['WorkPlan']
+export type PlanReadiness = components['schemas']['PlanReadiness']
+export type WorkRequestResponse = components['schemas']['WorkRequestResponse']
+export type PhotoFolder = components['schemas']['PhotoFoldersResponse']['folders'][number]
+export type RunStage = 'all' | 'cull' | 'describe' | 'score'
+
+/** Review and start: the one way to start work on many photos. */
+export const ReviewAndStartAPI = {
+  /** The draft, else the last run's choices, else Fixer's defaults. */
+  current: () => request<WorkRequestResponse>('/review-and-start'),
+  saveDraft: (body: WorkRequest) =>
+    request<WorkRequestResponse>('/review-and-start/draft', { method: 'PUT', body: JSON.stringify(body) }),
+  discardDraft: () => request<WorkRequestResponse>('/review-and-start/draft', { method: 'DELETE' }),
+  /** Counts, models, readiness and estimate; probes the describe model, so it can take a few seconds. */
+  plan: (body: WorkRequest) =>
+    request<WorkPlan>('/review-and-start/plan', { method: 'POST', body: JSON.stringify(body) }, 30_000),
+  start: (body: WorkRequest, stage: RunStage = 'all') =>
+    request<{ job: Job }>('/review-and-start/start', {
+      method: 'POST',
+      body: JSON.stringify({ request: body, stage }),
+    }, 30_000),
+  folders: () => request<{ folders: PhotoFolder[] }>('/review-and-start/folders'),
+}
+
 export type LrWritebackSettingsResponse = components['schemas']['LrWritebackSettingsResponse']
 export type LrWritebackPhotoDetailResponse = components['schemas']['LrWritebackPhotoDetailResponse']
 export type FolderXmpDetailResponse = components['schemas']['FolderXmpDetailResponse']

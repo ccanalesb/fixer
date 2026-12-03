@@ -5,7 +5,7 @@ describe('pageUiStore', () => {
   beforeEach(() => {
     usePageUiStore.setState({
       imagesTab: 'catalog',
-      processingTab: 'analyze',
+      processingTab: 'cull',
       filterStates: {},
     })
   })
