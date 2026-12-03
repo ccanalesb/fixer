@@ -55,6 +55,7 @@ export type {
   FrameSubstanceResponse,
 } from '../types/frameSubstance'
 import type { Job, JobsGetOptions, JobsHealth, JobsListResponse } from '../types/job'
+import type { Run, RunDecision, RunsListResponse } from '../types/run'
 import type {
   PerspectiveDetail,
   PerspectiveScore,
@@ -333,6 +334,18 @@ export const PerspectivesAPI = {
 
 export const CULLING_JOB_TYPE = 'batch_cull_photos_before_scoring' as const
 
+/** Runs: what Fixer is doing and has done. Stop and Resume are `JobsAPI.cancel` and `JobsAPI.retry`. */
+export const RunsAPI = {
+  list: (params: { state: 'active' | 'past'; limit?: number; offset?: number }) => {
+    const sp = new URLSearchParams({ state: params.state })
+    if (params.limit !== undefined) sp.set('limit', String(params.limit))
+    if (params.offset !== undefined) sp.set('offset', String(params.offset))
+    return request<RunsListResponse>(`/runs/?${sp.toString()}`)
+  },
+
+  get: (id: string) => request<Run>(`/runs/${encodeURIComponent(id)}`),
+}
+
 export const JobsAPI = {
   list: (params?: { status?: string; limit?: number; offset?: number }) => {
     const sp = new URLSearchParams()
@@ -479,6 +492,9 @@ export type CatalogListQueryParams = {
   limit?: number
   offset?: number
   cull_catalog?: boolean
+  /** A run's id: only the photos it works on. */
+  run?: string
+  run_decision?: RunDecision
 } & Pick<CatalogListQueryFromOpenApi, 'catalog_presence'>
 
 function appendCatalogListSearchParams(
@@ -520,6 +536,8 @@ function appendCatalogListSearchParams(
   if (params.offset !== undefined) searchParams.set('offset', String(params.offset))
   if (params.cull_catalog === true) searchParams.set('cull_catalog', 'true')
   if (params.catalog_presence) searchParams.set('catalog_presence', params.catalog_presence)
+  if (params.run) searchParams.set('run', params.run)
+  if (params.run_decision) searchParams.set('run_decision', params.run_decision)
 }
 
 export const SystemAPI = {

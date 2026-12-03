@@ -11,9 +11,9 @@ describe('pageUiStore', () => {
   })
 
   it('stores and restores tab selections', () => {
-    usePageUiStore.getState().setProcessingTab('jobs')
+    usePageUiStore.getState().setProcessingTab('cache')
     expect(usePageUiStore.getState().imagesTab).toBe('catalog')
-    expect(usePageUiStore.getState().processingTab).toBe('jobs')
+    expect(usePageUiStore.getState().processingTab).toBe('cache')
   })
 
   it('stores and clears filter state by key', () => {

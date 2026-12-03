@@ -1,0 +1,57 @@
+/**
+ * Runs API models: a run is a top-level job as the photographer follows it.
+ */
+import { z } from '@hono/zod-openapi';
+import { PaginationMeta } from './pagination.js';
+
+export const RunStatus = z.enum(['queued', 'running', 'stopped', 'failed', 'finished']).openapi('RunStatus');
+
+export const RunSummary = z
+  .object({
+    photos: z.int(),
+    kept: z.int(),
+    set_aside: z.int(),
+    /** Null when not worked out: a finished run in a list. */
+    to_do: z.int().nullable(),
+  })
+  .openapi('RunSummary');
+
+export const RunFollowUp = z
+  .object({ id: z.string(), type: z.string(), status: RunStatus })
+  .openapi('RunFollowUp');
+
+export const Run = z
+  .object({
+    id: z.string(),
+    type: z.string(),
+    name: z.string().nullable(),
+    status: RunStatus,
+    progress: z.int(),
+    current_step: z.string().nullable(),
+    error: z.string().nullable(),
+    created_at: z.string(),
+    started_at: z.string().nullable(),
+    completed_at: z.string().nullable(),
+    resumed_after_restart_at: z.string().nullable(),
+    source_unavailable_path: z.string().nullable(),
+    provider_id: z.string().nullable(),
+    provider_model: z.string().nullable(),
+    photo_run: z.boolean(),
+    summary: RunSummary.nullable(),
+    follow_ups: z.array(RunFollowUp),
+  })
+  .openapi('Run');
+
+export const RunsListResponse = z
+  .object({
+    total: z.int(),
+    data: z.array(Run),
+    pagination: PaginationMeta,
+  })
+  .openapi('RunsListResponse');
+
+export const RunsListQuery = z.object({
+  state: z.enum(['active', 'past']).optional(),
+  limit: z.string().optional(),
+  offset: z.string().optional(),
+});

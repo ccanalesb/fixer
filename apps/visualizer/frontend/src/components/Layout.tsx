@@ -1,6 +1,8 @@
 import { Outlet, NavLink } from 'react-router-dom';
 import { BackendConnectivityBanner } from './BackendConnectivityBanner';
 import { ThemeToggle } from './ui/ThemeToggle';
+import { ActivityIndicator } from './activity/ActivityIndicator';
+import { RunFinishNotice } from './activity/RunFinishNotice';
 import { useBackendSocket } from '../hooks/useBackendSocket';
 import {
   APP_TITLE,
@@ -50,7 +52,10 @@ export function Layout() {
               </nav>
             </div>
 
-            <ThemeToggle />
+            <div className="flex items-center gap-3">
+              <ActivityIndicator />
+              <ThemeToggle />
+            </div>
           </div>
         </div>
 
@@ -81,6 +86,7 @@ export function Layout() {
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <Outlet />
       </main>
+      <RunFinishNotice />
     </div>
   );
 }

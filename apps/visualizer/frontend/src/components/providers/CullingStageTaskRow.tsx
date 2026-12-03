@@ -10,7 +10,7 @@ import {
   MODEL_CHANGE_QUEUED,
   MODEL_CHANGE_TITLE,
   MODEL_CHANGE_UNANSWERED,
-  PROCESSING_JOB_QUEUE_ROUTE,
+  ACTIVITY_ROUTE,
   SCORE_FORECAST_STAGE,
   STAGE_IN_SENTENCE,
   TASK_CULLING_STAGE_SUB,
@@ -92,7 +92,7 @@ export function CullingStageTaskRow({
       return (
         <p className="text-sm text-success">
           {MODEL_CHANGE_QUEUED}{' '}
-          <Link to={PROCESSING_JOB_QUEUE_ROUTE} className="text-accent underline">
+          <Link to={ACTIVITY_ROUTE} className="text-accent underline">
             {CULLING_MODELS_VIEW_QUEUE}
           </Link>
         </p>

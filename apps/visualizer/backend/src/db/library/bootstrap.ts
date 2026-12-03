@@ -20,6 +20,7 @@ import { syncCurrentStagesAfterLibraryWrite } from './cull-sync-stages.js';
 import { seedCullingDefaults } from './cull-profiles.js';
 import { markdownMarksOptional } from './scores.js';
 import { SCORE_FORECAST_QUESTIONS_SQL } from './score-forecast-questions.js';
+import { RUN_PHOTOS_SQL } from './run-photos.js';
 import { libraryWrite } from './write.js';
 
 /** `PRAGMA user_version` for a database created by this module. */
@@ -438,6 +439,8 @@ ${CULL_SQL}
 ${LR_WRITEBACK_SQL}
 
 ${SCORE_FORECAST_QUESTIONS_SQL}
+
+${RUN_PHOTOS_SQL}
 `;
 
 /**

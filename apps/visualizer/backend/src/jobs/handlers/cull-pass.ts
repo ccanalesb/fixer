@@ -36,6 +36,7 @@ import {
   selectCatalogKeys,
   type PassContext,
 } from './common.js';
+import { noteRunPhotos } from './run-scope.js';
 
 export const BATCH_CULL_CHECKPOINT_MISMATCH =
   'checkpoint mismatch: batch_cull_photos_before_scoring stage or pipeline-setting version changed, starting fresh';
@@ -140,6 +141,7 @@ export async function runCullPass(
   const candidates = selected.keys;
   const totalAtStart = resume.totalAtStart ?? candidates.length;
   const work = candidates.filter((k) => !resume.failed.has(k));
+  if (ctx.settle === 'job') noteRunPhotos(runner, jobId, db, scopeKeys ? keys : candidates);
   const selectS = seconds(tSelect);
   progress(3, `Found ${work.length} photos to cull of ${keys.length}`);
 
@@ -273,7 +275,7 @@ export async function runCullPass(
   if (ctx.settle === 'stage') return result;
   try {
     const { enqueueLrWritebackIfEnabled } = await import('./lr-writeback.js');
-    enqueueLrWritebackIfEnabled(db);
+    enqueueLrWritebackIfEnabled(db, { partOfRun: jobId });
   } catch (e) {
     log(`lightroom write-back after cull: ${e instanceof Error ? e.message : String(e)}`, 'warning');
   }

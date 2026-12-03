@@ -1,0 +1,215 @@
+import { Suspense, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { Card } from '../components/ui/Card'
+import { Badge } from '../components/ui/badges'
+import { Button } from '../components/ui/Button'
+import { TabNav } from '../components/ui/Tabs'
+import { SkeletonGrid } from '../components/ui/page-states'
+import { ErrorBoundary, ErrorState } from '../data'
+import { RunPhotosGrid } from '../components/activity/RunPhotosGrid'
+import { RunProgressBar } from '../components/activity/RunCard'
+import { RunTechnicalDetails } from '../components/activity/RunTechnicalDetails'
+import { canResume, canStop, useRunControls } from '../hooks/useRunControls'
+import { useLiveRun } from '../hooks/useRuns'
+import type { Run, RunDecision } from '../types/run'
+import {
+  runBadge,
+  runChecked,
+  runCulls,
+  runModels,
+  runPhotosLine,
+  runStatusSentence,
+  runTitle,
+  runWhen,
+} from '../utils/runWords'
+import {
+  ACTIVITY_ROUTE,
+  RUN_BACK_TO_ACTIVITY,
+  RUN_DISAGREE_HINT,
+  RUN_DONE_OF,
+  RUN_NO_PHOTOS,
+  RUN_NOT_FOUND,
+  RUN_RESUME,
+  RUN_RUNNING_NOW,
+  RUN_STILL_TO_DO,
+  RUN_STOP,
+  RUN_STOPPED_KEEPS,
+  countOf,
+  RUN_TAB_ALL,
+  RUN_TAB_KEPT,
+  RUN_TAB_SET_ASIDE,
+  RUN_TAB_TO_DO,
+} from '../constants/strings'
+
+type Tab = 'all' | RunDecision
+
+const fmt = (n: number) => n.toLocaleString('en-US')
+
+/** A number in the summary that opens those photos. */
+function Num({ value, onClick, label }: { value: number; onClick: () => void; label: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      className="font-semibold text-accent hover:underline tabular-nums"
+    >
+      {fmt(value)}
+    </button>
+  )
+}
+
+function Summary({ run, onPick }: { run: Run; onPick: (t: Tab) => void }) {
+  const s = run.summary!
+  const toDo = s.to_do ?? 0
+  const partial = toDo > 0
+  return (
+    <Card className="mb-6">
+      {runCulls(run) ? (
+        <p className="text-text-secondary">
+          Fixer checked <b className="text-text">{fmt(runChecked(run))}</b>
+          {runChecked(run) < s.photos ? ` of ${fmt(s.photos)}` : ''} photos. It kept{' '}
+          <Num value={s.kept} onClick={() => onPick('kept')} label={`${fmt(s.kept)} kept`} /> and set aside{' '}
+          <Num value={s.set_aside} onClick={() => onPick('set_aside')} label={`${fmt(s.set_aside)} set aside`} />.
+          {partial && (
+            <>
+              {' '}
+              <Num value={toDo} onClick={() => onPick('to_do')} label={RUN_STILL_TO_DO(toDo)} /> still to do.
+            </>
+          )}
+        </p>
+      ) : (
+        <p className="text-text-secondary">
+          Fixer worked on <b className="text-text">{fmt(s.photos)}</b> photos
+          {partial ? (
+            <>
+              ; <Num value={toDo} onClick={() => onPick('to_do')} label={RUN_STILL_TO_DO(toDo)} /> still to do.
+            </>
+          ) : (
+            '.'
+          )}
+        </p>
+      )}
+      {runCulls(run) && <p className="mt-1 text-sm text-text-tertiary">{RUN_DISAGREE_HINT}</p>}
+    </Card>
+  )
+}
+
+function ProgressNotice({ run, onChanged }: { run: Run; onChanged: () => void }) {
+  const { busy, error, stop, resume } = useRunControls(run, onChanged)
+  const s = run.summary
+  const toDo = s?.to_do ?? 0
+  const active = canStop(run)
+  if (!active && !(canResume(run) && toDo > 0) && run.status !== 'failed') return null
+  const done = s ? s.photos - toDo : 0
+  return (
+    <div
+      role="status"
+      className={`mb-4 rounded-card border p-4 ${
+        active ? 'border-accent/25 bg-accent-light' : 'border-warning/30 bg-warning/[0.06]'
+      }`}
+    >
+      <p className="font-semibold text-text">{runStatusSentence(run)}</p>
+      {s && (
+        <p className="mt-1 text-sm text-text-secondary">
+          {RUN_DONE_OF(done, s.photos)} <b className="text-text">{RUN_STILL_TO_DO(toDo)}</b>
+          {run.status === 'running' ? ` · ${RUN_RUNNING_NOW}` : ''}
+        </p>
+      )}
+      {canResume(run) && s && done > 0 && (
+        <p className="mt-1 text-sm text-text-secondary">{RUN_STOPPED_KEEPS(countOf(done, 'photo', 'photos'))}</p>
+      )}
+      {active && <RunProgressBar value={run.progress} />}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {canResume(run) && (
+          <Button size="sm" variant="primary" disabled={busy} onClick={() => void resume()}>
+            {RUN_RESUME}
+          </Button>
+        )}
+        {active && (
+          <Button size="sm" disabled={busy} onClick={() => void stop()}>
+            {RUN_STOP}
+          </Button>
+        )}
+        {error && <span className="text-sm text-error">{error}</span>}
+      </div>
+    </div>
+  )
+}
+
+/** What one run produced: a summary whose numbers filter the Photos grid below it. */
+export function RunResultPage() {
+  const { runId = '' } = useParams()
+  const { run, error, refresh, revision } = useLiveRun(runId)
+  const [tab, setTab] = useState<Tab>('all')
+
+  if (error && !run) {
+    return (
+      <div>
+        <Link to={ACTIVITY_ROUTE} className="text-sm text-accent hover:underline">
+          {RUN_BACK_TO_ACTIVITY}
+        </Link>
+        <p className="mt-4 text-text-secondary">{RUN_NOT_FOUND}</p>
+      </div>
+    )
+  }
+  if (!run) return <SkeletonGrid count={12} />
+
+  const badge = runBadge(run)
+  const s = run.summary
+  const toDo = s?.to_do ?? 0
+  const tabs = [
+    { id: 'all', label: RUN_TAB_ALL },
+    ...(runCulls(run)
+      ? [
+          { id: 'kept', label: RUN_TAB_KEPT },
+          { id: 'set_aside', label: RUN_TAB_SET_ASIDE },
+        ]
+      : []),
+    ...(toDo > 0 ? [{ id: 'to_do', label: RUN_TAB_TO_DO }] : []),
+  ]
+  const activeTab = tabs.some((t) => t.id === tab) ? tab : 'all'
+
+  return (
+    <div>
+      <div className="mb-6 flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-section text-text mb-2">
+            {runTitle(run)} <Badge variant={badge.variant}>{badge.label}</Badge>
+          </h1>
+          <p className="text-text-secondary">
+            {[runWhen(run), runPhotosLine(run), runModels(run)].filter(Boolean).join(' · ')}
+          </p>
+        </div>
+        <Link to={ACTIVITY_ROUTE} className="shrink-0 text-sm font-medium text-accent hover:underline">
+          {RUN_BACK_TO_ACTIVITY}
+        </Link>
+      </div>
+
+      <ProgressNotice run={run} onChanged={() => void refresh()} />
+
+      {s ? (
+        <>
+          <Summary run={run} onPick={setTab} />
+          <TabNav tabs={tabs} activeTab={activeTab} onTabChange={(t) => setTab(t as Tab)} />
+          <div className="mt-6">
+            <ErrorBoundary fallback={({ error: e, reset }) => <ErrorState error={e} reset={reset} />}>
+              <Suspense fallback={<SkeletonGrid count={12} />}>
+                <RunPhotosGrid
+                  runId={run.id}
+                  decision={activeTab === 'all' ? null : activeTab}
+                  revision={revision}
+                />
+              </Suspense>
+            </ErrorBoundary>
+          </div>
+        </>
+      ) : (
+        <Card className="mb-6">
+          <p className="text-text-secondary">{RUN_NO_PHOTOS}</p>
+        </Card>
+      )}
+      <RunTechnicalDetails run={run} />
+    </div>
+  )
+}

@@ -110,6 +110,10 @@ function commonFilters(q: QuerySource): {
 
 export interface CatalogListParams {
   filters: CatalogImageFilters;
+  /** `run`: a run's id, whose photos the list is limited to. */
+  runId: string | null;
+  /** `run_decision`: one number of the run's summary. */
+  runDecision: 'kept' | 'set_aside' | 'to_do' | null;
   scorePerspectiveRaw: string;
   sortByScore: SortByScore | null;
   sortByDate: SortByDate | null;
@@ -144,9 +148,22 @@ export function parseCatalogListParams(q: QuerySource): Parsed<CatalogListParams
   const minScoreOnActive = scoreBound(q.query('min_score_on_active'), 'min_score_on_active');
   if (!minScoreOnActive.ok) return minScoreOnActive;
 
+  const runId = (q.query('run') ?? '').trim() || null;
+  const runDecisionRaw = (q.query('run_decision') ?? '').trim();
+  let runDecision: CatalogListParams['runDecision'] = null;
+  if (runDecisionRaw) {
+    if (runDecisionRaw !== 'kept' && runDecisionRaw !== 'set_aside' && runDecisionRaw !== 'to_do') {
+      return { ok: false, error: 'run_decision must be kept, set_aside or to_do' };
+    }
+    if (!runId) return { ok: false, error: 'run_decision requires run' };
+    runDecision = runDecisionRaw;
+  }
+
   return {
     ok: true,
     value: {
+      runId,
+      runDecision,
       filters: {
         ...filters,
         cullCatalog: boolTriState(q.query('cull_catalog')),
