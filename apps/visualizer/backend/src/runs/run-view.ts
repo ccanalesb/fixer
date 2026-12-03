@@ -25,7 +25,7 @@ import { RESUMED_AFTER_RESTART_META_KEY } from '../jobs/processor.js';
 import { runScopeCatalogKeys, SOURCE_UNAVAILABLE_META_KEY } from '../jobs/handlers/catalog-cache.js';
 import { firstCatalogImportCompleted } from '../db/library/bootstrap.js';
 import { embeddedImageKeys, listCatalogKeysForClipEmbedForce } from '../db/library/embeddings.js';
-import { readAiPause, readAiWait, type AiPause, type AiWait } from '../jobs/interruption.js';
+import { readAiPause, readAiProblem, readAiWait, type AiPause, type AiWait } from '../jobs/interruption.js';
 import {
   RUN_CHECKED_COUNT_META_KEY,
   RUN_DECIDES_META_KEY,
@@ -176,6 +176,8 @@ export interface RunView {
   pause: AiPause | null;
   /** What a waiting run waits for. */
   wait: AiWait | null;
+  /** Which AI layer a run that stopped on a problem failed at, when it was one. */
+  problem: AiPause | null;
   /** On a run's own page while the archive is first prepared: how far its photos, and the archive, are. */
   preparation: RunPreparation | null;
 }
@@ -314,6 +316,7 @@ export function buildRunView(
     follow_ups: (opts.followUps ?? []).map((f) => ({ id: f.id, type: f.type, status: runStatusOf(f) })),
     pause: status === 'paused' ? readAiPause(meta) : null,
     wait: status === 'waiting' ? readAiWait(meta) : null,
+    problem: status === 'failed' ? readAiProblem(meta) : null,
     preparation: opts.detail && photoRun && opts.libraryDb ? runPreparation(opts.libraryDb, job) : null,
   };
 }

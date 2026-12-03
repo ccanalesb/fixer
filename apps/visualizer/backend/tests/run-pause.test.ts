@@ -51,12 +51,16 @@ const OPENROUTER = 'https://openrouter.ai/api/v1';
 const OLLAMA = 'http://localhost:11434/v1';
 const BACKUP = 'http://127.0.0.1:9999/v1';
 
-function writeProviders(providers: Record<string, { name: string; base_url: string; model: string }>, primary: string): void {
+function writeProviders(
+  providers: Record<string, { name: string; base_url: string; model: string }>,
+  primary: string,
+  fallbackOrder: string[] = [primary],
+): void {
   writeFileSync(
     join(dir, 'providers.json'),
     JSON.stringify({
       retry_defaults: { max_retries: 0, backoff_seconds: [0] },
-      fallback_order: [primary],
+      fallback_order: fallbackOrder,
       defaults: { description: { provider: primary, model: providers[primary]!.model } },
       providers: Object.fromEntries(
         Object.entries(providers).map(([id, p]) => [
@@ -240,6 +244,96 @@ describe('a run whose AI stops answering', () => {
     replies.set(OLLAMA, () => new Response('{"error":"invalid api key"}', { status: 401 }));
     const runId = await startRun();
     expect((await getRun(runId)).pause).toMatchObject({ layer: 'key', message: 'Ollama refused the key.' });
+  });
+});
+
+describe('a run whose fallback model cannot do the task', () => {
+  const cannotChat = () =>
+    new Response(JSON.stringify({ error: '"clef-flash:latest" does not support chat' }), { status: 400 });
+
+  beforeEach(() => {
+    writeProviders(
+      {
+        ollama: { name: 'Ollama', base_url: OLLAMA, model: 'clef-flash:latest' },
+        stub: { name: 'Stub vision', base_url: BACKUP, model: 'stub-vision' },
+      },
+      'stub',
+      ['ollama', 'stub'],
+    );
+  });
+
+  it('pauses on the failure of the model it uses, and keeps the photos still to do', async () => {
+    await seedPhotos('a', 'b', 'c');
+    replies.set(BACKUP, (n) => {
+      if (n === 1) return describedAs('A street at night')();
+      throw new TypeError('fetch failed: connect ECONNREFUSED 127.0.0.1:9999');
+    });
+    replies.set(OLLAMA, cannotChat);
+
+    const runId = await startRun();
+
+    const run = await getRun(runId);
+    expect(run.status).toBe('paused');
+    expect(run.pause).toMatchObject({ layer: 'address', provider_name: 'Stub vision' });
+    expect(describedKeys()).toHaveLength(1);
+  });
+
+  it('does not offer the model that cannot chat again', async () => {
+    await seedPhotos('a', 'b');
+    replies.set(BACKUP, () => {
+      throw new TypeError('fetch failed');
+    });
+    replies.set(OLLAMA, cannotChat);
+    const runId = await startRun();
+    expect((await getRun(runId)).status).toBe('paused');
+
+    expect((await app.request(`/api/jobs/${runId}/retry`, { method: 'POST' })).status).toBe(200);
+    await runOnce();
+
+    expect((await getRun(runId)).status).toBe('paused');
+    expect(calls.get(OLLAMA)).toBe(1);
+  });
+});
+
+describe('a run whose AI answers with what Fixer cannot use', () => {
+  const scored = (slug: string) => () =>
+    new Response(
+      JSON.stringify({ choices: [{ message: { content: JSON.stringify({ perspective_slug: slug, score: 6, rationale: 'ok' }) } }] }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    );
+
+  beforeEach(() => {
+    writeProviders({ ollama: { name: 'Ollama', base_url: OLLAMA, model: 'qwen-vl' } }, 'ollama');
+    fx.addPerspectives({ slug: 'street', prompt_markdown: '# street\nRUBRIC' });
+  });
+
+  it('pauses naming the answer, never finished with photos still to do', async () => {
+    const keys = Array.from({ length: 14 }, (_, i) => `p${String(i).padStart(2, '0')}`);
+    await seedPhotos(...keys);
+    replies.set(OLLAMA, (n) => (n === 1 ? scored('street')() : describedAs('A street at night')()));
+
+    const runId = await withJobsDb((db) => createJob(db, 'batch_score', { max_workers: 1 }));
+    await runOnce();
+
+    const job = await withJobsDb((db) => getJob(db, runId)!);
+    expect(job.status).toBe('paused');
+    const run = await getRun(runId);
+    expect(run.pause).toMatchObject({
+      layer: 'answer',
+      provider_name: 'Ollama',
+      message: "Ollama answered, but Fixer can't use its answers.",
+    });
+  });
+
+  it('pauses the same way when no answer was ever usable', async () => {
+    const keys = Array.from({ length: 12 }, (_, i) => `p${String(i).padStart(2, '0')}`);
+    await seedPhotos(...keys);
+    replies.set(OLLAMA, describedAs('A street at night'));
+
+    const runId = await withJobsDb((db) => createJob(db, 'batch_score', { max_workers: 1 }));
+    await runOnce();
+
+    expect((await getRun(runId)).pause).toMatchObject({ layer: 'answer' });
   });
 });
 

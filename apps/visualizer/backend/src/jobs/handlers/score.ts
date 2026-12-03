@@ -5,8 +5,8 @@
  * on what a failure means. `single_score` stops at the first one, because a
  * partially-scored image is worse than an unscored one: the identity aggregate
  * would then average a subset of the rubric without saying so. `batch_score`
- * counts it and moves on, and only gives up after ten in a row — over a catalog,
- * one unreadable file is not evidence that the provider is down.
+ * counts it and moves on, and only pauses after ten in a row — over a catalog,
+ * one unreadable file is not evidence that the provider's answers are unusable.
  */
 import type { JobLogLevel } from '../../db/jobs/jobs.js';
 import { getPerspectiveBySlug, listPerspectives } from '../../db/library/scores.js';
@@ -25,7 +25,7 @@ import {
 } from '../checkpoint.js';
 import type { JobRunner } from '../runner.js';
 import { RunInterruptedError } from '../interruption.js';
-import { aiFailureOf, type AiFailure } from '../../providers/ai-failure.js';
+import { aiFailureOf, unusableAnswersFailure, type AiFailure } from '../../providers/ai-failure.js';
 import { performance } from 'node:perf_hooks';
 import {
   asMetadata,
@@ -172,7 +172,7 @@ export async function handleSingleScore(
 export const BATCH_SCORE_CHECKPOINT_MISMATCH =
   'checkpoint mismatch: batch_score fingerprint changed, starting fresh';
 
-/** Give up once this many scores fail back to back; the provider is down. */
+/** Pause once this many scores fail back to back: the AI's answers are not usable. */
 const CONSECUTIVE_FAILURE_LIMIT = 10;
 
 export interface BatchScoreResult {
@@ -371,6 +371,7 @@ export async function runScorePass(
   let skipped = 0;
   let failed = 0;
   let consecutiveFailures = 0;
+  let lastFailure = '';
   let completed = 0;
   let stop = false;
   let interruption: AiFailure | null = null;
@@ -468,6 +469,7 @@ export async function runScorePass(
       } else {
         failed += 1;
         consecutiveFailures += 1;
+        lastFailure = outcome.reason ?? '';
         log('warning', `${key}|${slug}: ${outcome.reason}`);
       }
 
@@ -488,14 +490,10 @@ export async function runScorePass(
   // `recordDone` may already have failed the job; do not overwrite that outcome.
   if (runner.hasFailed(jobId)) return null;
   if (interruption) throw new RunInterruptedError(interruption);
-
-  if (scored === 0 && consecutiveFailures >= CONSECUTIVE_FAILURE_LIMIT) {
-    runner.failJob(
-      jobId,
-      `Aborted after ${consecutiveFailures} consecutive failures with 0 successful ` +
-        'scores — check file paths and provider connectivity',
+  if (consecutiveFailures >= CONSECUTIVE_FAILURE_LIMIT) {
+    throw new RunInterruptedError(
+      await unusableAnswersFailure({ detail: lastFailure, providerId, model: providerModel }),
     );
-    return null;
   }
 
   const summary: BatchScoreResult = {

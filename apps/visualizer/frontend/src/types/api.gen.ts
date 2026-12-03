@@ -7859,6 +7859,7 @@ export interface components {
             follow_ups: components["schemas"]["RunFollowUp"][];
             pause: components["schemas"]["RunPause"];
             wait: components["schemas"]["RunWait"];
+            problem: components["schemas"]["RunPause"];
             /** @description On a run's own page while the archive is first prepared: how many of its photos, and of the archive, are prepared */
             preparation: {
                 prepared: number;
@@ -7909,9 +7910,11 @@ export interface components {
             detail: string;
             resets_at: string | null;
             paused_at: string;
+            /** @enum {string|null} */
+            stage?: "culling_profile" | "score_forecast" | null;
         } | null;
         /** @enum {string} */
-        AiFailureLayer: "address" | "not_answering" | "key" | "billing" | "model" | "limit" | "consent";
+        AiFailureLayer: "address" | "not_answering" | "key" | "billing" | "model" | "limit" | "consent" | "answer";
         RunWait: {
             /** @enum {string} */
             reason: "limit" | "ai_helper" | "culling_model";

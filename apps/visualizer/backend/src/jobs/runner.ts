@@ -18,7 +18,14 @@ import {
 } from '../db/jobs/jobs.js';
 import { CHECKPOINT_VERSION } from './checkpoint.js';
 import type { AiFailure } from '../providers/ai-failure.js';
-import { AI_PAUSE_META_KEY, AI_WAIT_META_KEY, cullingModelWait, interruptionFor } from './interruption.js';
+import {
+  AI_PAUSE_META_KEY,
+  AI_PROBLEM_META_KEY,
+  AI_WAIT_META_KEY,
+  aiProblemFor,
+  cullingModelWait,
+  interruptionFor,
+} from './interruption.js';
 import { PHOTO_RUN_TYPES } from './photo-runs.js';
 
 export type EmitProgress = (jobId: string, progress: number, currentStep: string) => void;
@@ -213,6 +220,13 @@ export class JobRunner {
     this.progressFloor.delete(jobId);
     this.progressShownBefore.delete(jobId);
     this.clearCancelRegistration(jobId);
+  }
+
+  /** Fail the job, recording which AI layer failed so the run can name it. */
+  failJobOnAiFailure(jobId: string, failure: AiFailure, error: string, severity: ErrorSeverity = 'error'): void {
+    const row = getJob(this.db, jobId, { logsLimit: 0 });
+    if (row && row.status !== 'cancelled') this.mergeMetadata(jobId, { [AI_PROBLEM_META_KEY]: aiProblemFor(failure) });
+    this.failJob(jobId, error, severity);
   }
 
   /**

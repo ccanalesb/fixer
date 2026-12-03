@@ -32,7 +32,7 @@ import {
 import { selectKeysWithDescribeWork, selectKeysWithScoreWork } from '../jobs/handlers/work-keys.js';
 import { resolveModel } from '../providers/resolution.js';
 import { ProviderRegistry } from '../providers/registry.js';
-import { THIS_APP_ENDPOINT } from '../systemone/client.js';
+import { listSystemOneModels, SystemOneError, THIS_APP_ENDPOINT } from '../systemone/client.js';
 import { estimateRun, type RunEstimate } from './estimate.js';
 import { scopeMetadata, type WorkRequest } from './request.js';
 
@@ -132,6 +132,27 @@ function stageReadiness(kind: StageKind, s: ResolveStageResult): Readiness {
     default:
       return notReady(`${who} has no model yet.`, 'ai_helpers');
   }
+}
+
+const STAGE_PROBE_TIMEOUT_MS = 3000;
+
+/** A stage on a System One endpoint is ready only when the endpoint answers and offers its model. */
+async function stageAnswers(kind: StageKind, s: ResolveStageResult, registry: ProviderRegistry): Promise<Readiness> {
+  if (!s.on || s.problem !== null || !s.systemOne || s.endpoint === THIS_APP_ENDPOINT) return READY;
+  const name = registry.providerConfig(s.endpoint)?.name ?? s.systemOne.label;
+  const who = STAGE_LABEL[kind].toLowerCase();
+  let listed;
+  try {
+    listed = await listSystemOneModels(s.systemOne, { timeoutMs: STAGE_PROBE_TIMEOUT_MS });
+  } catch (e) {
+    if (!(e instanceof SystemOneError)) throw e;
+    if (e.failure === 'refused') return notReady(`${name} refused the key, so ${who} cannot run.`, 'ai_helpers');
+    return notReady(`${name} is not answering, so ${who} cannot run.`, 'ai_helpers');
+  }
+  if (!listed.some((m) => m.name === s.model)) {
+    return notReady(`${name} does not offer ${s.model}, so ${who} cannot run.`, 'ai_helpers');
+  }
+  return READY;
 }
 
 function stageModelLabel(s: ResolveStageResult, registry: ProviderRegistry): string | null {
@@ -303,8 +324,6 @@ export async function planWorkRequest(db: Db, request: WorkRequest): Promise<Wor
     stageReadiness('culling_profile', resolved.culling_profile),
     stageReadiness('score_forecast', resolved.score_forecast),
   ];
-  const cullReadiness =
-    stageReadinesses.find((r) => !r.ready) ?? stageReadinesses.find((r) => r.message !== null) ?? READY;
   const stageLabels = [
     stageModelLabel(resolved.culling_profile, registry),
     stageModelLabel(resolved.score_forecast, registry),
@@ -316,6 +335,18 @@ export async function planWorkRequest(db: Db, request: WorkRequest): Promise<Wor
   const perspectives = active
     .filter((p) => chosenSlugs === null || chosenSlugs.has(p.slug))
     .map((p) => ({ slug: p.slug, name: p.display_name }));
+
+  // Callers may close `db` once this yields: every read comes before the first await.
+  if (cullOn && !request.redecide_only && stageReadinesses.every((r) => r.ready)) {
+    stageReadinesses.push(
+      ...(await Promise.all([
+        stageAnswers('culling_profile', resolved.culling_profile, registry),
+        stageAnswers('score_forecast', resolved.score_forecast, registry),
+      ])),
+    );
+  }
+  const cullReadiness =
+    stageReadinesses.find((r) => !r.ready) ?? stageReadinesses.find((r) => r.message !== null) ?? READY;
 
   const needsVision = request.describe || request.score;
   const vision = needsVision

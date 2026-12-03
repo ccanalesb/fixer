@@ -84,6 +84,37 @@ describe('ProviderCard park and remove', () => {
   });
 });
 
+describe('ProviderCard status', () => {
+  it('a provider in use that answers but has no key says it needs one', () => {
+    renderCard({
+      provider: {
+        ...baseProvider,
+        available: false,
+        auth: { mode: 'bearer', has_key: false },
+        address_probe: { answered: true, url: 'http://localhost/v1/models', error: null, probed_at: '2026-01-01T00:00:00Z' },
+      },
+    });
+    expect(screen.getByText('Needs a key')).toBeInTheDocument();
+    expect(screen.queryByText('Unavailable')).not.toBeInTheDocument();
+  });
+
+  it('a provider turned off says only that it is not in use', () => {
+    renderCard({ provider: { ...baseProvider, enabled: false, available: false } });
+    expect(screen.getByText('Not in use')).toBeInTheDocument();
+    expect(screen.queryByText('Unavailable')).not.toBeInTheDocument();
+    expect(screen.queryByText('Needs a key')).not.toBeInTheDocument();
+  });
+
+  it('adds a model under its id when no display name is given', async () => {
+    const onAddModel = vi.fn().mockResolvedValue(undefined);
+    renderCard({ expanded: true, onAddModel });
+    fireEvent.change(screen.getByLabelText('Model ID'), { target: { value: 'clef-flash:latest' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add model' }));
+    await vi.waitFor(() => expect(onAddModel).toHaveBeenCalled());
+    expect(onAddModel).toHaveBeenCalledWith({ id: 'clef-flash:latest', name: 'clef-flash:latest', vision: true });
+  });
+});
+
 describe('ProviderRemoveConfirm', () => {
   it('lists jobs, the default, and models', async () => {
     const { ProviderRemoveConfirm } = await import('../ProviderRemoveConfirm');

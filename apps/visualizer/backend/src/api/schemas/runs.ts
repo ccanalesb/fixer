@@ -10,7 +10,7 @@ export const RunStatus = z
   .openapi('RunStatus');
 
 export const AiFailureLayer = z
-  .enum(['address', 'not_answering', 'key', 'billing', 'model', 'limit', 'consent'])
+  .enum(['address', 'not_answering', 'key', 'billing', 'model', 'limit', 'consent', 'answer'])
   .openapi('AiFailureLayer');
 
 /** Why a paused run paused. */
@@ -24,6 +24,8 @@ export const RunPause = z
     detail: z.string(),
     resets_at: z.string().nullable(),
     paused_at: z.string(),
+    /** The culling stage whose model failed; null for the describe and score model. */
+    stage: z.enum(['culling_profile', 'score_forecast']).nullable().optional(),
   })
   .openapi('RunPause');
 
@@ -92,6 +94,8 @@ export const Run = z
     follow_ups: z.array(RunFollowUp),
     pause: RunPause.nullable(),
     wait: RunWait.nullable(),
+    /** For a run that stopped on a problem: the AI layer that failed, when it was one. */
+    problem: RunPause.nullable(),
     preparation: z
       .object({
         prepared: z.int(),

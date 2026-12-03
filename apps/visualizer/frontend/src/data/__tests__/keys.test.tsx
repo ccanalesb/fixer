@@ -397,20 +397,22 @@ function ProvidersProbes({
   const tabBundle = useQuery(keys.providers.tabBundle(), fetches.tabBundle)
   const models = useQuery(keys.providers.models('probe-provider'), fetches.models)
   const defaults = useQuery(keys.providers.defaults(), fetches.defaults)
+  const cullingEndpoints = useQuery(keys.cullingModels(), fetches.cullingEndpoints)
   return (
     <div>
       {String(hookBundle)}
       {String(tabBundle)}
       {String(models)}
       {String(defaults)}
+      {String(cullingEndpoints)}
     </div>
   )
 }
 
-const PROVIDERS_PROBE_IDS = ['hookBundle', 'tabBundle', 'models', 'defaults'] as const
+const PROVIDERS_PROBE_IDS = ['hookBundle', 'tabBundle', 'models', 'defaults', 'cullingEndpoints'] as const
 
 describe('providersChanged', () => {
-  it('refetches every query the group covers, a provider\'s models included', async () => {
+  it('refetches every query the group covers, a provider\'s models and the culling endpoints included', async () => {
     const pending = Object.fromEntries(
       PROVIDERS_PROBE_IDS.map((id) => [id, deferred<unknown>()]),
     ) as Record<(typeof PROVIDERS_PROBE_IDS)[number], Deferred<unknown>>

@@ -107,6 +107,8 @@ export class FallbackDispatcher {
     this.logWhenSkippingNamedProvider(opts.providerId, attempts, opts.operation, logCallback);
     const cancelCheck = opts.cancelCheck ?? null;
     let lastError: unknown = null;
+    // A fallback that cannot take the photo says nothing about why the run's own model failed.
+    let lastServingError: unknown = null;
 
     for (const [index, [pid, mid]] of attempts.entries()) {
       // Checked between providers: without it, a cancel during the primary
@@ -148,6 +150,7 @@ export class FallbackDispatcher {
           // cascades, as do a billing problem and a missing model. `AuthenticationError`
           // and `InvalidRequestError` are global and propagate instead.
           lastError = e;
+          lastServingError = e;
           logCascade(logCallback, opts.operation, pid, mid, e, attempts, index);
           continue;
         }
@@ -163,7 +166,7 @@ export class FallbackDispatcher {
         `No models available for fallback provider(s): ${emptyFallbacks.join(', ')}`,
       );
     }
-    throw lastError;
+    throw lastServingError ?? lastError;
   }
 
   /**
