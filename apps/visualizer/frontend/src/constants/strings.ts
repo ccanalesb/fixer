@@ -281,9 +281,8 @@ export const CLIP_CONFIRM_IMPORT_NEEDS_INTERNET = 'That step needs an internet c
 export const CLIP_CONFIRM_JOB_IF_EMBED =
   'If there are photos to embed, this downloads an image model from huggingface.co — about 350 MB, once.'
 export const CLIP_CONFIRM_JOB_NEEDS_INTERNET = 'That step needs an internet connection.'
-export const INSIGHTS_ACTION_FINISH_PASS = 'Undescribed + unscored'
-export const INSIGHTS_ACTION_FINISH_PASS_DESC =
-  'Images with no current score — run a score pass from Review and start.'
+export const INSIGHTS_ACTION_FINISH_PASS = 'Not scored yet'
+export const INSIGHTS_ACTION_FINISH_PASS_DESC = 'Photos with no score yet, described or not. Score them from Review and start.'
 export const INSIGHTS_COVERAGE_INACTIVE = 'Inactive'
 export const INSIGHTS_LINK_CATALOG = '/photos'
 export const INSIGHTS_LINK_SCORING_9_PLUS = '/photos?min_score_on_active=9'
