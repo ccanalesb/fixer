@@ -160,6 +160,42 @@ describe('maybeUpgradeLegacyCatalogLayout', () => {
     }
   });
 
+  it('rewrites a cached path written with backslashes, as Windows writes them', () => {
+    const lrcat = join(dir, 'legacy.lrcat');
+    writeFileSync(lrcat, '');
+    const legacyDb = join(dir, 'library.db');
+    const legacyCache = join(dir, 'old-cache');
+    writeFileSync(
+      cfgPath,
+      stringifyYaml({ catalog_path: lrcat, db_path: legacyDb, vision_cache_dir: legacyCache }),
+    );
+    initLibraryDb(legacyDb).close();
+    mkdirSync(legacyCache, { recursive: true });
+    const dbw = openLibraryDb(legacyDb);
+    libraryWrite(dbw, () => {
+      const insert = dbw.prepare('INSERT INTO vision_cache (key, compressed_path) VALUES (?, ?)');
+      insert.run('k1', `${legacyCache}\\photo.jpg`);
+      insert.run('k2', `${legacyCache}-other\\photo.jpg`);
+    });
+    dbw.close();
+
+    invalidateOpenLibraryCache();
+    const result = maybeUpgradeLegacyCatalogLayout();
+
+    const upgraded = openLibraryDb(result!.libraryDbPath, { readonly: true });
+    try {
+      const paths = upgraded
+        .prepare('SELECT key, compressed_path FROM vision_cache ORDER BY key')
+        .all() as { key: string; compressed_path: string }[];
+      expect(paths).toEqual([
+        { key: 'k1', compressed_path: `${result!.visionCacheDir}\\photo.jpg` },
+        { key: 'k2', compressed_path: `${legacyCache}-other\\photo.jpg` },
+      ]);
+    } finally {
+      upgraded.close();
+    }
+  });
+
   it('moves library.db-wal and library.db-shm from the legacy location after checkpoint', () => {
     const legacyDb = join(dir, 'sidecar.db');
     const destDb = join(dir, 'dest', 'library.db');

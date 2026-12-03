@@ -9,7 +9,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { extname } from 'node:path';
 import { promisify } from 'node:util';
 import decodeHeic from 'heic-decode';
-import sharp from 'sharp';
+import sharp from './sharp.js';
 
 const execFileAsync = promisify(execFile);
 
