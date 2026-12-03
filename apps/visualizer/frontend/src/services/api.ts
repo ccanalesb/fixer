@@ -1256,6 +1256,34 @@ export const ReviewAndStartAPI = {
   newShoot: () => request<{ shoot: NewShoot | null }>('/review-and-start/new-shoot'),
   /** Keep as the draft the last run's choices with the new shoot as the scope. */
   draftNewShoot: () => request<WorkRequestResponse>('/review-and-start/new-shoot', { method: 'POST' }),
+  /** Keep as the draft photos already checked: decide them again from stored answers, or run again. */
+  draftForCriteria: (body: CriteriaDraftRequest) =>
+    request<WorkRequestResponse>('/review-and-start/draft/criteria', { method: 'POST', body: JSON.stringify(body) }),
+}
+
+export type CriteriaOverview = components['schemas']['CriteriaOverview']
+export type CriteriaProfile = CriteriaOverview['profiles'][number]
+export type CriteriaForecast = CriteriaOverview['forecast']
+export type CriteriaPerspective = CriteriaOverview['perspectives'][number]
+export type CriteriaDraft = components['schemas']['SaveCriteriaRequest']['draft']
+export type CriteriaEffect = components['schemas']['CriteriaEffect']
+export type CriterionHistory = components['schemas']['CriterionHistory']
+export type CriterionVersion = CriterionHistory['versions'][number]
+export type CriteriaMadeUnder = NonNullable<components['schemas']['CriteriaMadeUnder']>
+export type CriterionRef = components['schemas']['CriterionRef']
+export type CriterionKind = components['schemas']['CriterionKind']
+export type CriteriaDraftRequest = components['schemas']['CriteriaDraftRequest']
+
+/** Criteria: culling profiles, the Forecast and perspectives, each saved as a version for the next run. */
+export const CriteriaAPI = {
+  overview: () => request<CriteriaOverview>('/criteria'),
+  history: (kind: CriterionKind, subject: string) =>
+    request<CriterionHistory>(`/criteria/history/${kind}/${encodeURIComponent(subject)}`),
+  /** What the draft would do to the photos checked last; saves nothing. */
+  effect: (draft: CriteriaDraft) =>
+    request<CriteriaEffect>('/criteria/effect', { method: 'POST', body: JSON.stringify({ draft }) }),
+  save: (draft: CriteriaDraft, note?: string) =>
+    request<{ version: number | null }>('/criteria/save', { method: 'POST', body: JSON.stringify({ draft, note }) }),
 }
 
 export type LrWritebackSettingsResponse = components['schemas']['LrWritebackSettingsResponse']

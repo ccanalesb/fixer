@@ -31,6 +31,9 @@ import {
   ADVANCED_DATE_YEAR_2025,
   ADVANCED_DATE_YEAR_2026,
   formatEstimate,
+  RS_REDECIDE_COUNTS,
+  RS_REDECIDE_ONLY,
+  RS_REDECIDE_TAKES,
   REVIEW_AND_START_AI_HELPERS_ROUTE,
   REVIEW_AND_START_CULLING_CRITERIA_ROUTE,
   REVIEW_AND_START_DISCARD,
@@ -278,8 +281,18 @@ export function ReviewAndStartPage() {
           </Row>
 
           <Row label={RS_FIXER_WILL}>
-            <Check id="rs-describe" label={RS_CAP_DESCRIBE} checked={request.describe} onChange={(v) => set((r) => ({ ...r, describe: v }))} />
-            <Check id="rs-score" label={RS_CAP_SCORE} checked={request.score} onChange={(v) => set((r) => ({ ...r, score: v }))} />
+            <Check
+              id="rs-describe"
+              label={RS_CAP_DESCRIBE}
+              checked={request.describe}
+              onChange={(v) => set((r) => ({ ...r, describe: v, ...(v ? { redecide_only: false } : {}) }))}
+            />
+            <Check
+              id="rs-score"
+              label={RS_CAP_SCORE}
+              checked={request.score}
+              onChange={(v) => set((r) => ({ ...r, score: v, ...(v ? { redecide_only: false } : {}) }))}
+            />
           </Row>
 
           <Row label={RS_CAP_CULL}>
@@ -294,8 +307,20 @@ export function ReviewAndStartPage() {
                   <span className="text-text-secondary">{RS_MODEL}: </span>
                   {plan.cull.model}
                 </p>
-                <p>{RS_CULL_COUNTS(plan.cull.reused, plan.cull.new)}</p>
-                <Check id="rs-redo-cull" label={RS_REDO_CULL} checked={request.redo.cull} onChange={(v) => set((r) => ({ ...r, redo: { ...r.redo, cull: v } }))} />
+                {plan.cull.redecide_only ? (
+                  <p data-testid="rs-redecide-counts">{RS_REDECIDE_COUNTS(plan.cull.redecided, plan.cull.answers_needed)}</p>
+                ) : (
+                  <p>{RS_CULL_COUNTS(plan.cull.reused, plan.cull.new)}</p>
+                )}
+                <Check
+                  id="rs-redecide-only"
+                  label={RS_REDECIDE_ONLY}
+                  checked={Boolean(request.redecide_only)}
+                  onChange={(v) => set((r) => ({ ...r, redecide_only: v, ...(v ? { describe: false, score: false } : {}) }))}
+                />
+                {!request.redecide_only ? (
+                  <Check id="rs-redo-cull" label={RS_REDO_CULL} checked={request.redo.cull} onChange={(v) => set((r) => ({ ...r, redo: { ...r.redo, cull: v } }))} />
+                ) : null}
                 {readiness(plan.cull.readiness, 'cull')}
               </div>
             ) : (
@@ -386,9 +411,9 @@ export function ReviewAndStartPage() {
             {plan ? (
               <>
                 <p className="font-semibold" data-testid="rs-estimate">
-                  {work > 0 ? formatEstimate(plan.estimate.seconds) : RS_NOTHING_TO_DO}
+                  {work === 0 ? RS_NOTHING_TO_DO : plan.cull.redecide_only ? RS_REDECIDE_TAKES : formatEstimate(plan.estimate.seconds)}
                 </p>
-                {work > 0 ? (
+                {work > 0 && !plan.cull.redecide_only ? (
                   <p className="text-xs text-text-tertiary">
                     {plan.estimate.basis === 'measured' ? RS_ESTIMATE_MEASURED : RS_ESTIMATE_TYPICAL}
                     {plan.cull.on ? ` ${RS_ESTIMATE_CULL_NOTE}` : ''}
@@ -488,7 +513,7 @@ export function ReviewAndStartPage() {
 /** Photos of new work, all capabilities together; zero means there is nothing to start. */
 function workUnits(plan: WorkPlan): number {
   return (
-    (plan.cull.on ? plan.cull.new : 0) +
+    (plan.cull.on ? (plan.cull.redecide_only ? plan.cull.redecided : plan.cull.new) : 0) +
     (plan.describe.chosen ? plan.describe.new : 0) +
     (plan.score.chosen ? plan.score.new : 0)
   )

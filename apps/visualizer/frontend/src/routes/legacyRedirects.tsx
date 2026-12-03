@@ -1,6 +1,13 @@
 import { Navigate, useLocation } from 'react-router-dom'
-import { PHOTOS_ROUTE, REDISCOVER_ROUTE, REVIEW_AND_START_ROUTE } from '../constants/strings'
-import { ProcessingPage } from '../pages/ProcessingPage'
+import {
+  AI_PROVIDERS_SECTION_ID,
+  CATALOG_CACHE_SECTION_ID,
+  CRITERIA_ROUTE,
+  PHOTOS_ROUTE,
+  REDISCOVER_ROUTE,
+  REVIEW_AND_START_ROUTE,
+  SETTINGS_ROUTE,
+} from '../constants/strings'
 import { photosSearchForImagesLink } from './photosLink'
 
 export function ImagesRedirect() {
@@ -15,15 +22,25 @@ export function IdentityRedirect() {
 }
 
 /**
- * Processing, minus two old tabs: Culling listed the photos Fixer set aside, which are Photos
- * with the Set aside filter; Analyze is Review and start now.
+ * Processing is gone: its criteria are on Criteria, and the rest is in Settings. Culling listed the
+ * photos Fixer set aside, which are Photos with the Set aside filter; Analyze is Review and start.
  */
 export function ProcessingRoute() {
-  const { search } = useLocation()
-  const tab = new URLSearchParams(search).get('tab')
+  const { search, hash } = useLocation()
+  const params = new URLSearchParams(search)
+  const tab = params.get('tab')
   if (tab === 'cull') {
     return <Navigate to={{ pathname: PHOTOS_ROUTE, search: '?decision=set_aside' }} replace />
   }
   if (tab === 'analyze') return <Navigate to={REVIEW_AND_START_ROUTE} replace />
-  return <ProcessingPage />
+  params.delete('tab')
+  const rest = params.toString() ? `?${params.toString()}` : ''
+  if (tab === 'settings') return <Navigate to={{ pathname: SETTINGS_ROUTE, search: rest, hash }} replace />
+  if (tab === 'cache') {
+    return <Navigate to={{ pathname: SETTINGS_ROUTE, search: rest, hash: hash || `#${CATALOG_CACHE_SECTION_ID}` }} replace />
+  }
+  if (tab === 'providers') {
+    return <Navigate to={{ pathname: SETTINGS_ROUTE, search: rest, hash: hash || `#${AI_PROVIDERS_SECTION_ID}` }} replace />
+  }
+  return <Navigate to={{ pathname: CRITERIA_ROUTE, search: rest, hash }} replace />
 }

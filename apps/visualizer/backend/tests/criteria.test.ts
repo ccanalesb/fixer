@@ -155,7 +155,7 @@ describe('the effect of a draft on photos already checked', () => {
     );
     expect(effect.instant).toBeNull();
     expect(effect.answers_needed).toBe(3);
-    expect(effect.estimate.seconds).toBeGreaterThan(0);
+    expect(effect.estimate).toEqual({ seconds: expect.any(Number), basis: expect.stringMatching(/measured|typical/) });
     expect(fakeModels.calls).toHaveLength(0);
   });
 
@@ -206,7 +206,7 @@ describe('saving criteria', () => {
     const versions = history.history.versions;
     expect(versions.map((v) => v.version)).toEqual([3, 2, 1]);
     expect(versions[0]).toMatchObject({ change: 'Went back to v1', current: true });
-    expect(versions[0]!.content.questions).toEqual(history.original);
+    expect((versions[0]!.content as ForecastContent).questions).toEqual(history.original);
     expect(versions[1]!.change).toMatch(/question/i);
   });
 
