@@ -22,6 +22,7 @@ import { seedCullingDefaults } from './cull-profiles.js';
 import { markdownMarksOptional } from './scores.js';
 import { SCORE_FORECAST_QUESTIONS_SQL } from './score-forecast-questions.js';
 import { RUN_PHOTOS_SQL } from './run-photos.js';
+import { LR_WRITEBACK_WRITES_SQL } from './lr-writeback-writes.js';
 import { libraryWrite } from './write.js';
 
 /** `PRAGMA user_version` for a database created by this module. */
@@ -423,6 +424,8 @@ CREATE TABLE IF NOT EXISTS library_meta (
 ${CULL_SQL}
 
 ${LR_WRITEBACK_SQL}
+
+${LR_WRITEBACK_WRITES_SQL}
 
 ${SCORE_FORECAST_QUESTIONS_SQL}
 

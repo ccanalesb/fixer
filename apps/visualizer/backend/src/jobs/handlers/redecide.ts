@@ -32,16 +32,7 @@ export async function handleBatchRedecideCullVerdicts(
             `pending=${result.pending} passed=${result.passed} sent_by_hand_passed=${result.sent_by_hand_passed} ` +
             `duration_s=${result.durations_s.redecide}`,
         );
-        try {
-          const { enqueueLrWritebackIfEnabled } = await import('./lr-writeback.js');
-          enqueueLrWritebackIfEnabled(db, { partOfRun: jobId });
-        } catch (e) {
-          runner.log(
-            jobId,
-            'warning',
-            `lightroom write-back after re-decide: ${e instanceof Error ? e.message : String(e)}`,
-          );
-        }
+        // Nothing is written to Lightroom here: the results page offers the write, after a preview.
         runner.completeJob(jobId, result);
       } catch (e) {
         if (e instanceof RedecideCancelled) {

@@ -9,6 +9,7 @@ import { ErrorBoundary, ErrorState } from '../data'
 import { RunPhotosGrid } from '../components/activity/RunPhotosGrid'
 import { RunProgressBar } from '../components/activity/RunCard'
 import { RunTechnicalDetails } from '../components/activity/RunTechnicalDetails'
+import { RunLightroomMarks } from '../components/lightroom/RunLightroomMarks'
 import { canResume, canStop, useRunControls } from '../hooks/useRunControls'
 import { useLiveRun } from '../hooks/useRuns'
 import type { Run, RunDecision } from '../types/run'
@@ -187,6 +188,7 @@ export function RunResultPage() {
       </div>
 
       <ProgressNotice run={run} onChanged={() => void refresh()} />
+      <RunLightroomMarks run={run} />
 
       {s ? (
         <>

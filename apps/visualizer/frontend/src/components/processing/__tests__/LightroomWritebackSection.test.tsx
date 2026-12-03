@@ -2,12 +2,13 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { LightroomWritebackSection } from '../LightroomWritebackSection'
-import { ConfigAPI, JobsAPI, LrWritebackAPI } from '../../../services/api'
+import { ConfigAPI, JobsAPI, LrWritebackAPI, type LrWritebackPreview } from '../../../services/api'
 import { deleteMatching } from '../../../data/cache'
 import type { CatalogKind } from '../../../types/config'
 import {
   FOLDER_WRITEBACK_LOADING,
   FOLDER_WRITEBACK_STOP_WRITING_TITLE,
+  FOLDER_WRITEBACK_TURN_ON_CONFIRM,
   FOLDER_WRITEBACK_WRITE,
   LR_WRITEBACK_CLOSE_LR,
   LR_WRITEBACK_STARS_SWITCH,
@@ -17,6 +18,8 @@ import {
   LR_WRITEBACK_WRITE_TO_LR,
   LR_WRITEBACK_WRITING_JOB_LINK,
   LR_WRITEBACK_WRITING_PROGRESS,
+  WRITE_PREVIEW_CONFIRM,
+  WRITE_PREVIEW_REJECT,
 } from '../../../constants/strings'
 
 const baseSettings = {
@@ -33,6 +36,25 @@ const baseSettings = {
     stars: { pending: 0, written: 0, skipped: 0 },
     reject: { pending: 0, written: 0, skipped: 0 },
   },
+}
+
+function previewOf(overrides: Partial<LrWritebackPreview> = {}): LrWritebackPreview {
+  return {
+    catalog_kind: 'lightroom',
+    kinds: ['reject'],
+    photos: 3,
+    changed: 0,
+    stars: 0,
+    stars_removed: 0,
+    reject: 0,
+    reject_removed: 0,
+    not_found: 0,
+    protected_count: 0,
+    protected: [],
+    sample: [],
+    live_read_error: null,
+    ...overrides,
+  }
 }
 
 function mockCatalogKind(catalog_kind: CatalogKind) {
@@ -211,15 +233,20 @@ describe('LightroomWritebackSection', () => {
     expect(screen.getByText(LR_WRITEBACK_CLOSE_LR)).toBeInTheDocument()
   })
 
-  it('calls write API when button is clicked', async () => {
+  it('writes what is pending only after its preview is confirmed', async () => {
     vi.spyOn(LrWritebackAPI, 'getSettings').mockResolvedValue({
       ...baseSettings,
       write_reject: true,
     })
+    const preview = vi.spyOn(LrWritebackAPI, 'preview').mockResolvedValue(previewOf({ changed: 3, reject: 3 }))
     const write = vi.spyOn(LrWritebackAPI, 'write').mockResolvedValue({ job_id: 'job-new' })
     renderSection()
     fireEvent.click(await screen.findByRole('button', { name: LR_WRITEBACK_WRITE_TO_LR }))
-    expect(write).toHaveBeenCalled()
+    expect(preview).toHaveBeenCalledWith({})
+    expect(await screen.findByText(WRITE_PREVIEW_REJECT(3))).toBeInTheDocument()
+    expect(write).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: WRITE_PREVIEW_CONFIRM(3) }))
+    expect(write).toHaveBeenCalledWith({})
   })
 
   it('shows write enqueue error for a folder catalog', async () => {
@@ -228,9 +255,11 @@ describe('LightroomWritebackSection', () => {
       catalog_kind: 'folder',
       write_reject: true,
     })
+    vi.spyOn(LrWritebackAPI, 'preview').mockResolvedValue(previewOf({ catalog_kind: 'folder', changed: 1, reject: 1 }))
     vi.spyOn(LrWritebackAPI, 'write').mockRejectedValue(new Error('Catalog unavailable for write-back.'))
     renderSection()
     fireEvent.click(await screen.findByRole('button', { name: FOLDER_WRITEBACK_WRITE }))
+    fireEvent.click(await screen.findByRole('button', { name: WRITE_PREVIEW_CONFIRM(1) }))
     expect(await screen.findByText('Catalog unavailable for write-back.')).toBeInTheDocument()
   })
 
@@ -259,7 +288,7 @@ describe('LightroomWritebackSection', () => {
     expect(screen.getByText('1')).toBeInTheDocument()
     expect(screen.getByText('4')).toBeInTheDocument()
     expect(patch).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: 'Turn on' }))
+    fireEvent.click(screen.getByRole('button', { name: FOLDER_WRITEBACK_TURN_ON_CONFIRM }))
     expect(patch).toHaveBeenCalledWith({ write_stars: true })
   })
 })

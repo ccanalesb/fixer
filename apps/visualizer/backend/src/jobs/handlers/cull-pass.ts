@@ -284,12 +284,7 @@ export async function runCullPass(
       `s_per_photo=${result.seconds_per_photo ?? '-'} duration_s=${result.durations_s.total}`,
   );
   if (ctx.settle === 'stage') return result;
-  try {
-    const { enqueueLrWritebackIfEnabled } = await import('./lr-writeback.js');
-    enqueueLrWritebackIfEnabled(db, { partOfRun: jobId });
-  } catch (e) {
-    log(`lightroom write-back after cull: ${e instanceof Error ? e.message : String(e)}`, 'warning');
-  }
+  // Nothing is written to Lightroom here: the results page offers the write, after a preview.
   runner.clearCheckpoint(jobId);
   runner.completeJob(jobId, result);
   return null;

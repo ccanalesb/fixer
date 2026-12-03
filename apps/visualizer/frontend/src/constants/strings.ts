@@ -9,6 +9,7 @@ export const countOf = (n: number, one: string, many: string): string =>
 export const NAV_INSIGHTS = 'Insights'
 export const NAV_PHOTOS = 'Photos'
 export const NAV_PROCESSING = 'Processing'
+export const NAV_SETTINGS = 'Settings'
 export const NAV_IDENTITY = 'Identity'
 
 // Tab labels
@@ -989,24 +990,24 @@ export const CULL_PROFILE_DEFINITION_CHANGED =
   'Text or levels changed: the model has to answer again. Save them from Dimensions or Levels with “Save only” or “Save and queue culling job”.'
 
 // Lightroom Classic write-back
-export const LR_WRITEBACK_SECTION = 'Lightroom Classic write-back'
+export const LR_WRITEBACK_SECTION = 'Lightroom Classic'
 export const LR_WRITEBACK_SECTION_LEAD =
-  'What culling writes back to your Lightroom Classic catalog. Off until you turn it on. Which level set gives stars is set in each culling profile (Perspectives).'
-export const LR_WRITEBACK_STARS_SWITCH = 'Write stars to Lightroom Classic'
+  'What Fixer may write to your Lightroom Classic catalog. Allowing a kind writes nothing by itself: every write is a step you take from a results page, after a preview, and can be undone. Which level set gives stars is set in each culling profile (Perspectives).'
+export const LR_WRITEBACK_STARS_SWITCH = 'Allow stars in Lightroom Classic'
 export const LR_WRITEBACK_STARS_HELP =
   "Stars from the culling profile's strong dimensions: 1 strong ★, 2 strong ★★, 3 or more ★★★. Only photos with no rating; photos you rated are never touched. Void frames get none. Marked with the keyword lrt-auto-stars."
-export const LR_WRITEBACK_REJECT_SWITCH = 'Write the reject flag to Lightroom Classic'
+export const LR_WRITEBACK_REJECT_SWITCH = 'Allow the reject flag in Lightroom Classic'
 export const LR_WRITEBACK_REJECT_HELP =
   'Photos the culling profile filtered, and void frames, get the reject flag, only when they have no flag; flags you set are never touched. Photos filtered by the Score forecast are not flagged. Marked with the keyword lrt-auto-reject.'
 export const LR_WRITEBACK_STARS_PROFILE = 'Culling profile for stars'
 export const LR_WRITEBACK_STATUS_TITLE = 'Lightroom Classic write-back'
 export const LR_WRITEBACK_STATUS_HELP =
-  'Written automatically when culling ends, if Lightroom Classic is closed. Turning a switch on writes nothing until then, or until you press Write to Lightroom Classic.'
+  'Nothing is written on its own. Write from a run’s results page, or write what is pending here; each time you see what changes first. Lightroom Classic has to be closed while Fixer writes.'
 export const LR_WRITEBACK_PENDING = 'photos pending'
 export const LR_WRITEBACK_WRITTEN = 'photos written'
 export const LR_WRITEBACK_LR_OPEN = 'Lightroom Classic is open'
 export const LR_WRITEBACK_LR_CLOSED = 'Lightroom Classic is closed'
-export const LR_WRITEBACK_WRITE_TO_LR = 'Write to Lightroom Classic'
+export const LR_WRITEBACK_WRITE_TO_LR = 'Write what’s pending…'
 export const LR_WRITEBACK_CLOSE_LR = 'Close Lightroom Classic to write'
 export const LR_WRITEBACK_WRITE_RESULT = (n: number) =>
   `Wrote ${n.toLocaleString('en-US')} photos to Lightroom Classic`
@@ -1050,33 +1051,33 @@ export const XMP_FILE_MISSING =
 export const LABEL_COLOR = 'Label'
 export const LR_WRITEBACK_LOADING = 'Loading Lightroom Classic write-back…'
 
-export const FOLDER_WRITEBACK_SECTION = 'Write-back to your photo files'
+export const FOLDER_WRITEBACK_SECTION = 'Your photo files'
 export const FOLDER_WRITEBACK_SECTION_LEAD =
-  'What culling writes into your photo files, where Lightroom, darktable, digiKam and other editors read it. Off until you turn it on. Which level set gives stars is set in each culling profile (Perspectives).'
-export const FOLDER_WRITEBACK_STARS_SWITCH = 'Write stars into the photo files'
+  'What Fixer may write into your photo files, where Lightroom, darktable, digiKam and other editors read it. Allowing a kind writes nothing by itself: every write is a step you take from a results page, after a preview, and can be undone. Which level set gives stars is set in each culling profile (Perspectives).'
+export const FOLDER_WRITEBACK_STARS_SWITCH = 'Allow stars in the photo files'
 export const FOLDER_WRITEBACK_STARS_HELP =
   "Stars from the culling profile's strong dimensions: 1 strong ★, 2 strong ★★, 3 or more ★★★. Only photos whose file has no rating; ratings you set are never touched. Void frames get none. Marked with the keyword lrt-auto-stars."
-export const FOLDER_WRITEBACK_REJECT_SWITCH = 'Write the reject into the photo files'
+export const FOLDER_WRITEBACK_REJECT_SWITCH = 'Allow the reject in the photo files'
 export const FOLDER_WRITEBACK_REJECT_HELP =
   'Photos the culling profile filtered, and void frames, are marked rejected (rating −1, as Lightroom and darktable read it), only when the file has no rating; ratings and rejects you set are never touched. Photos filtered by the Score forecast are not marked. Marked with the keyword lrt-auto-reject.'
 export const FOLDER_WRITEBACK_STATUS_TITLE = 'Write-back to your photo files'
 export const FOLDER_WRITEBACK_STATUS_HELP =
-  'Written automatically when culling ends. Turning a switch on writes nothing until then, or until you press Write to photo files. A file that is read-only, or that changed while Fixer was writing, is skipped and stays pending.'
-export const FOLDER_WRITEBACK_WRITE = 'Write to photo files'
+  'Nothing is written on its own. Write from a run’s results page, or write what is pending here; each time you see what changes first. A file that is read-only, or that changed while Fixer was writing, is skipped and stays pending.'
+export const FOLDER_WRITEBACK_WRITE = 'Write what’s pending…'
 export const FOLDER_WRITEBACK_WRITE_RESULT = (n: number) =>
   `Wrote ${n.toLocaleString('en-US')} photos to your files`
 export const FOLDER_WRITEBACK_WRITING_PROGRESS = 'Writing to your photo files… ·'
 export const FOLDER_WRITEBACK_LOADING = 'Loading write-back settings…'
 export const FOLDER_WRITEBACK_SKIPPED = 'skipped'
 export const FOLDER_WRITEBACK_TURN_ON_TITLE = (what: 'stars' | 'reject') =>
-  `Write ${what === 'stars' ? 'stars' : 'the reject'} into your photo files?`
+  `Allow ${what === 'stars' ? 'stars' : 'the reject'} in your photo files?`
 export const FOLDER_WRITEBACK_TURN_ON_LEAD = (root: string) =>
-  `Fixer will change files in ${root} when culling ends, or when you press Write to photo files:`
+  `Fixer may then change files in ${root}, each time after you see a preview and confirm it:`
 export const FOLDER_WRITEBACK_STOP_WRITING_TITLE = 'Stop writing to your photo files?'
 export const FOLDER_WRITEBACK_STOP_WRITING_BODY =
   'The running write-back job is cancelled. Photos already written keep their stars or reject; you can undo them from each photo.'
 export const FOLDER_WRITEBACK_TURN_ON_CANCEL = 'Cancel'
-export const FOLDER_WRITEBACK_TURN_ON_CONFIRM = 'Turn on'
+export const FOLDER_WRITEBACK_TURN_ON_CONFIRM = 'Allow'
 
 // Processing → Settings → Culling models
 export const CULLING_MODELS_SECTION = 'Culling'
@@ -1489,3 +1490,74 @@ export const RUN_NOTICE_OPEN_RESULT = 'Open result'
 export const RUN_NOTICE_OPEN_ACTIVITY = 'Open Activity'
 export const RUN_NOTICE_DISMISS = 'Dismiss'
 export const RUN_NOTICE_RECOVERED = 'Fixer reopened and is continuing the work it was doing.'
+
+// Lightroom marks: Settings, the write preview, and what a run wrote
+export const SETTINGS_ROUTE = '/settings'
+export const SETTINGS_TITLE = 'Settings'
+export const SETTINGS_LEAD = 'The archive and the app are still under Processing → Settings.'
+export const LIGHTROOM_MARKS_SECTION = 'Lightroom marks'
+export const LIGHTROOM_MARKS_LEAD =
+  'Nothing changes in Lightroom or your files unless you allow it here, and then only after you see a preview.'
+export const LIGHTROOM_MARKS_OPEN_SETTINGS = 'Settings → Lightroom marks'
+export const WRITE_TO_LIGHTROOM = 'Write to Lightroom…'
+export const WRITE_TO_FILES = 'Write to the files…'
+export const WRITE_PREVIEW_TITLE_LR = 'Write to Lightroom Classic?'
+export const WRITE_PREVIEW_TITLE_FILES = 'Write to your photo files?'
+export const WRITE_PREVIEW_LOADING = 'Reading what Lightroom has now…'
+export const WRITE_PREVIEW_LOADING_FILES = 'Reading what your files have now…'
+export const WRITE_PREVIEW_READ_FAILED_LR = 'Fixer could not read Lightroom Classic, so it cannot tell what would change:'
+export const WRITE_PREVIEW_READ_FAILED_FILES = 'Fixer could not read your photo files, so it cannot tell what would change:'
+export const WRITE_PREVIEW_STARS = (n: number) => `${countOf(n, 'photo gets', 'photos get')} stars`
+export const WRITE_PREVIEW_STARS_REMOVED = (n: number) => `${countOf(n, 'photo loses', 'photos lose')} the stars Fixer wrote`
+export const WRITE_PREVIEW_REJECT = (n: number) => `${countOf(n, 'photo gets', 'photos get')} the reject`
+export const WRITE_PREVIEW_REJECT_REMOVED = (n: number) => `${countOf(n, 'photo loses', 'photos lose')} the reject Fixer wrote`
+export const WRITE_PREVIEW_NOTHING = 'Nothing would change: every photo already has these marks, or has your own.'
+export const WRITE_PREVIEW_OF = (changed: number, photos: number) =>
+  `${countOf(changed, 'photo', 'photos')} of ${photos.toLocaleString('en-US')} change:`
+export const WRITE_PREVIEW_PROTECTED = (n: number) =>
+  `${countOf(n, 'photo is', 'photos are')} protected: you marked ${n === 1 ? 'it' : 'them'} yourself, and Fixer leaves ${n === 1 ? 'it' : 'them'} as ${n === 1 ? 'it is' : 'they are'}.`
+export const WRITE_PREVIEW_PROTECTED_KIND = (kind: 'stars' | 'reject') =>
+  kind === 'stars' ? 'your rating' : 'your flag'
+export const WRITE_PREVIEW_NOT_FOUND = (n: number) => `${countOf(n, 'photo is', 'photos are')} no longer in the catalog.`
+export const WRITE_PREVIEW_UNDO_NOTE = 'Each change can be undone from the photo, or all together from the results page.'
+export const WRITE_PREVIEW_CLOSE_LR = 'Lightroom Classic has to be closed while Fixer writes.'
+export const WRITE_PREVIEW_CONFIRM = (n: number) => `Write ${countOf(n, 'photo', 'photos')}`
+export const WRITE_PREVIEW_CANCEL = 'Cancel'
+export const WRITE_PREVIEW_STARS_SAMPLE = (stars: number) => `gets ${'★'.repeat(Math.max(1, stars))}`
+export const WRITE_PREVIEW_REJECT_SAMPLE = 'gets the reject'
+export const WRITE_PREVIEW_STARS_REMOVED_SAMPLE = 'loses its stars'
+export const WRITE_PREVIEW_REJECT_REMOVED_SAMPLE = 'loses the reject'
+export const RUN_LIGHTROOM_NOT_ALLOWED_LR = 'Nothing is written to Lightroom. To allow it, open'
+export const RUN_LIGHTROOM_NOT_ALLOWED_FILES = 'Nothing is written to your files. To allow it, open'
+export const RUN_LIGHTROOM_NOTHING_YET_LR = 'Nothing written to Lightroom yet.'
+export const RUN_LIGHTROOM_NOTHING_YET_FILES = 'Nothing written to your files yet.'
+export const RUN_LIGHTROOM_WROTE_LR = (n: number, when: string) =>
+  `Written to Lightroom ${when}: ${countOf(n, 'photo', 'photos')} still have what this run wrote.`
+export const RUN_LIGHTROOM_WROTE_FILES = (n: number, when: string) =>
+  `Written to your files ${when}: ${countOf(n, 'photo', 'photos')} still have what this run wrote.`
+export const RUN_LIGHTROOM_UNDONE_LR = 'Undone: Lightroom has what it had before this run wrote to it.'
+export const RUN_LIGHTROOM_UNDONE_FILES = 'Undone: your files have what they had before this run wrote to them.'
+export const RUN_LIGHTROOM_WRITING = 'Writing…'
+export const UNDO_RUN = 'Undo everything this run wrote…'
+export const UNDO_RUN_TITLE = 'Undo everything this run wrote?'
+export const UNDO_RUN_LOADING = 'Reading what is there now…'
+export const UNDO_RUN_LEAD = (n: number) =>
+  `This run wrote to ${countOf(n, 'photo', 'photos')} that still have its marks. Undo puts back what was there before:`
+export const UNDO_RUN_STARS = (n: number) => `${countOf(n, 'photo gets', 'photos get')} its earlier rating back`
+export const UNDO_RUN_REJECT = (n: number) => `${countOf(n, 'photo gets', 'photos get')} its earlier flag back`
+export const UNDO_RUN_CHANGED_SINCE = (n: number) =>
+  `${countOf(n, 'photo was', 'photos were')} changed by you since; Fixer leaves ${n === 1 ? 'it' : 'them'} as you have ${n === 1 ? 'it' : 'them'}.`
+export const UNDO_RUN_FAILED = (n: number) => `${countOf(n, 'photo', 'photos')} could not be undone; try again.`
+export const UNDO_RUN_CONFIRM = (n: number) => `Undo ${countOf(n, 'photo', 'photos')}`
+export const UNDO_RUN_NOTHING = 'Nothing to undo: every photo this run wrote was changed since.'
+export const WRITTEN_BY_FIXER_LR = 'Written to Lightroom'
+export const WRITTEN_BY_FIXER_FILE = 'Written to the file'
+export const WRITTEN_BY_FIXER_NOTHING = 'Fixer has written nothing to this photo. Nothing is written without a preview.'
+export const WRITTEN_BY_FIXER_STARS = 'Stars'
+export const WRITTEN_BY_FIXER_REJECT = 'Reject'
+export const WRITTEN_BY_FIXER_RUN = 'by'
+export const WRITTEN_BY_FIXER_EARLIER_RUN = 'before runs were recorded'
+export const LIGHTROOM_READ_FAILED = 'Fixer could not read Lightroom Classic for this photo:'
+export const KEEP_REMOVE_REJECT_LABEL = 'Fixer wrote a reject on this photo in Lightroom.'
+export const KEEP_REMOVE_REJECT_LABEL_FILES = 'Fixer wrote a reject into this photo’s file.'
+export const KEEP_REMOVE_REJECT = 'Also remove the reject Fixer wrote…'

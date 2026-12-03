@@ -1,7 +1,13 @@
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CullAPI, FrameSubstanceAPI, type CullReviewDetail, type FrameSubstanceResponse } from '../../../services/api'
-import { useQuery } from '../../../data'
+import {
+  CullAPI,
+  FrameSubstanceAPI,
+  LrWritebackAPI,
+  type CullReviewDetail,
+  type FrameSubstanceResponse,
+} from '../../../services/api'
+import { ErrorBoundary, useQuery } from '../../../data'
 import { keys } from '../../../data/keys'
 import { Button } from '../../ui/Button'
 import { levelHighlightClass } from '../../cull/cullHighlight'
@@ -32,10 +38,15 @@ import {
   FRAME_SUBSTANCE_RESTORED,
   FRAME_SUBSTANCE_STALE,
   IMAGE_DETAILS_PROFILE_READINGS,
+  KEEP_REMOVE_REJECT,
+  KEEP_REMOVE_REJECT_LABEL,
+  KEEP_REMOVE_REJECT_LABEL_FILES,
   SCORE_FORECAST_DOES_NOT_APPLY,
   SCORE_FORECAST_QUESTIONS_ROUTE,
 } from '../../../constants/strings'
 import { ActionArea, ActionRow, BlockHeading, StatusBlock } from '../detail-blocks'
+import { WritePreviewDialog } from '../../lightroom/WritePreviewDialog'
+import { fetchWritebackReadout } from './writebackReadout'
 import { frameHeldBack, frameSaysNothing, frameSubstanceQuery, frameVerdictSummary } from './frameSubstance'
 
 function ProfileReadings({ profile }: { profile: CullReviewDetail['profile'] }) {
@@ -170,6 +181,40 @@ function Decision({ detail }: { detail: CullReviewDetail }) {
   )
 }
 
+/**
+ * Kept by you on a photo that still has the reject Fixer wrote: offer to remove it,
+ * through the same preview as every write.
+ */
+function RemoveFixerReject({ imageKey }: { imageKey: string }) {
+  const settings = useQuery(keys.lrWriteback.settings(), () => LrWritebackAPI.getSettings())
+  const readout = useQuery(keys.lrWriteback.readout(imageKey), () => fetchWritebackReadout(imageKey))
+  const [open, setOpen] = useState(false)
+  const [queued, setQueued] = useState(false)
+  const flag = readout.detail?.flag
+  if (!settings.write_reject || !flag?.app_wrote_reject || flag.live_pick !== -1) return null
+  const isFolder = settings.catalog_kind === 'folder'
+  return (
+    <div className="mt-2">
+      <ActionRow label={isFolder ? KEEP_REMOVE_REJECT_LABEL_FILES : KEEP_REMOVE_REJECT_LABEL}>
+        <Button type="button" size="sm" variant="secondary" disabled={queued} onClick={() => setOpen(true)}>
+          {KEEP_REMOVE_REJECT}
+        </Button>
+      </ActionRow>
+      {open ? (
+        <WritePreviewDialog
+          scope={{ image_keys: [imageKey], kinds: ['reject'] }}
+          catalogKind={settings.catalog_kind}
+          onCancel={() => setOpen(false)}
+          onWritten={() => {
+            setOpen(false)
+            setQueued(true)
+          }}
+        />
+      ) : null}
+    </div>
+  )
+}
+
 /** Keep and Set aside, in any AI state. */
 function DecisionActions({ imageKey, detail }: { imageKey: string; detail: CullReviewDetail }) {
   const [busy, setBusy] = useState(false)
@@ -223,6 +268,13 @@ function DecisionActions({ imageKey, detail }: { imageKey: string; detail: CullR
           {DECISION_KEPT_BY_YOU_NOTE}
           {detail.needs_send_work ? <> {queued ? DECISION_DESCRIPTION_QUEUED : DECISION_DESCRIPTION_WAITS}</> : null}
         </p>
+      ) : null}
+      {keptByYou ? (
+        <ErrorBoundary fallback={() => null}>
+          <Suspense fallback={null}>
+            <RemoveFixerReject imageKey={imageKey} />
+          </Suspense>
+        </ErrorBoundary>
       ) : null}
       {setAsideByYou ? <p className="mt-2 text-sm text-text-secondary">{DECISION_SET_ASIDE_BY_YOU_NOTE}</p> : null}
       {error ? (

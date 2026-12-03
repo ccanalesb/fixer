@@ -16,6 +16,10 @@ export type WritebackTrigger =
 export interface ReconcileOptions {
   trigger: WritebackTrigger;
   imageKeys?: readonly string[];
+  /** Only these kinds, among the ones authorized; every authorized kind when absent. */
+  kinds?: readonly WritebackKind[];
+  /** The run each write is recorded under, so it can be shown and undone with that run. */
+  runId?: string;
   catalogPath?: string;
   isCancelled?: () => boolean | Promise<boolean>;
   onProgress?: (pct: number, message: string) => void;
