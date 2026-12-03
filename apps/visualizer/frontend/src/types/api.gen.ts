@@ -518,6 +518,149 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/wait-for-limit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retry when the limit resets */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    run_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The run waits and goes on by itself */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Run"];
+                    };
+                };
+                /** @description Not paused on a limit */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/switch-model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Switch model for this run, and continue it */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    run_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["RunSwitchModelBody"];
+                };
+            };
+            responses: {
+                /** @description The run continues with the model */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Run"];
+                    };
+                };
+                /** @description The run cannot switch model */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                /** @description Photos may not be sent to that provider yet */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/images/catalog/months": {
         parameters: {
             query?: never;
@@ -3055,7 +3198,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             kept: string[];
-                            /** @description The describe and score run for photos missing them */
+                            /** @description The describe and score run for photos missing them; it waits when no AI helper reads photos */
                             job_id: string | null;
                             /** @description Photos whose description or score waits until an AI helper can read photos */
                             waiting_for_ai_helper: number;
@@ -5268,6 +5411,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/providers/{provider_id}/consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Agree to send photos to an online provider, or withdraw it */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    provider_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ProviderConsentBody"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Provider"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/providers/{provider_id}/address-change-impact": {
         parameters: {
             query?: never;
@@ -5741,6 +5944,99 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai-helpers/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiHelpersStatus"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai-helpers/describe/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send one of your photos to the describe model, or to a model being chosen */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["AiHelperTestBody"];
+                };
+            };
+            responses: {
+                /** @description The answer, or the layer that failed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiHelperTestResult"];
                     };
                 };
                 /** @description Unprocessable Content */
@@ -6498,7 +6794,7 @@ export interface components {
             id: string;
             type: string;
             /** @enum {string} */
-            status: "pending" | "running" | "completed" | "failed" | "cancelled";
+            status: "pending" | "running" | "paused" | "waiting" | "completed" | "failed" | "cancelled";
             progress: number;
             current_step?: string | null;
             clip_model_download_loaded_bytes?: number | null;
@@ -6629,9 +6925,11 @@ export interface components {
             photo_run: boolean;
             summary: components["schemas"]["RunSummary"];
             follow_ups: components["schemas"]["RunFollowUp"][];
+            pause: components["schemas"]["RunPause"];
+            wait: components["schemas"]["RunWait"];
         };
         /** @enum {string} */
-        RunStatus: "queued" | "running" | "stopped" | "failed" | "finished";
+        RunStatus: "queued" | "running" | "paused" | "waiting" | "stopped" | "failed" | "finished";
         RunSummary: {
             photos: number;
             kept: number;
@@ -6642,6 +6940,30 @@ export interface components {
             id: string;
             type: string;
             status: components["schemas"]["RunStatus"];
+        };
+        RunPause: {
+            layer: components["schemas"]["AiFailureLayer"];
+            message: string;
+            provider_id: string | null;
+            provider_name: string | null;
+            model: string | null;
+            detail: string;
+            resets_at: string | null;
+            paused_at: string;
+        } | null;
+        /** @enum {string} */
+        AiFailureLayer: "address" | "not_answering" | "key" | "billing" | "model" | "limit" | "consent";
+        RunWait: {
+            /** @enum {string} */
+            reason: "limit" | "ai_helper";
+            until: string | null;
+            provider_id: string | null;
+            provider_name: string | null;
+            since: string;
+        } | null;
+        RunSwitchModelBody: {
+            provider_id: string;
+            model: string;
         };
         CatalogMonthsResponse: {
             months: string[];
@@ -7577,6 +7899,8 @@ export interface components {
             base_url: components["schemas"]["ValueRef"];
             auth: components["schemas"]["ProviderAuthSummary"];
             address_probe?: components["schemas"]["ProviderAddressProbe"];
+            where: components["schemas"]["ProviderWhere"];
+            photo_consent_at: string | null;
         };
         /** @enum {string} */
         ProviderProtocol: "openai" | "system_one";
@@ -7601,6 +7925,8 @@ export interface components {
             probed_at: string;
             error?: string | null;
         } | null;
+        /** @enum {string} */
+        ProviderWhere: "this_mac" | "your_network" | "online";
         ProviderCreateBody: {
             name: string;
             base_url: string;
@@ -7661,6 +7987,9 @@ export interface components {
             deleted: boolean;
             defaults_notice?: string | null;
         };
+        ProviderConsentBody: {
+            given: boolean;
+        };
         ProviderAddressChangeImpact: {
             stages: {
                 kind: string;
@@ -7683,6 +8012,51 @@ export interface components {
             source: "config" | "user";
             vision?: boolean | null;
             image_refused_reason?: string | null;
+        };
+        AiHelpersStatus: {
+            describe: {
+                provider_id: string | null;
+                provider_name: string | null;
+                model: string | null;
+                where: components["schemas"]["ProviderWhere"] & (string | null);
+                enabled: boolean;
+                needs_consent: boolean;
+                reads_photos: boolean;
+                last_test: components["schemas"]["AiHelperLastTest"];
+            };
+            online_providers: {
+                id: string;
+                name: string;
+                photo_consent_at: string | null;
+                describes: boolean;
+            }[];
+        };
+        AiHelperLastTest: {
+            ok: boolean;
+            layer: components["schemas"]["AiHelperTestLayer"];
+            message: string | null;
+            answer: string | null;
+            image_key: string | null;
+            tested_at: string;
+        } | null;
+        /** @enum {string|null} */
+        AiHelperTestLayer: "address" | "not_answering" | "key" | "billing" | "model" | "limit" | "consent" | "photo" | "answer" | null;
+        AiHelperTestResult: {
+            ok: boolean;
+            provider_id: string | null;
+            provider_name: string | null;
+            model: string | null;
+            answer: string | null;
+            image_key: string | null;
+            layer: components["schemas"]["AiHelperTestLayer"];
+            message: string | null;
+            tested_at: string;
+            saved: boolean;
+        };
+        AiHelperTestBody: {
+            provider_id?: string | null;
+            model?: string | null;
+            save?: boolean;
         };
         WorkRequestResponse: {
             request: components["schemas"]["WorkRequest"];
