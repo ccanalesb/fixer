@@ -36,4 +36,19 @@ describe('PrimaryScorePill', () => {
     )
     expect(getByLabelText('street score 8')).toBeInTheDocument()
   })
+
+  it('labels the score with the perspective’s name, not its slug', () => {
+    const { getByLabelText, queryByText } = render(
+      <PrimaryScorePill
+        image={baseImage({
+          catalog_perspective_score: 8,
+          catalog_score_perspective: 'color_theory',
+          catalog_score_perspective_name: 'Color Theory',
+        })}
+        source="catalog"
+      />,
+    )
+    expect(getByLabelText('Color Theory score 8')).toBeInTheDocument()
+    expect(queryByText(/color_theo/)).toBeNull()
+  })
 })
