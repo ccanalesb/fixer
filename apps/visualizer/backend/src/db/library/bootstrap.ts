@@ -16,6 +16,7 @@ import { nowIsoUtc } from '../../utils/datetime.js';
 import { upgradeDefaultProfileSlug } from './cull-default-profile-v18.js';
 import { upgradeFolderCatalogSyncColumns } from './folder-catalog-v19.js';
 import { upgradeFolderCatalogSidecarSigColumn } from './folder-catalog-v20.js';
+import { CULL_USER_ACTIONS_TABLE_SQL, upgradeCullUserActionsSetAside } from './cull-user-actions-v21.js';
 import { syncCurrentStagesAfterLibraryWrite } from './cull-sync-stages.js';
 import { seedCullingDefaults } from './cull-profiles.js';
 import { markdownMarksOptional } from './scores.js';
@@ -23,7 +24,7 @@ import { SCORE_FORECAST_QUESTIONS_SQL } from './score-forecast-questions.js';
 import { libraryWrite } from './write.js';
 
 /** `PRAGMA user_version` for a database created by this module. */
-export const LIBRARY_SCHEMA_VERSION = 20;
+export const LIBRARY_SCHEMA_VERSION = 21;
 
 /** The oldest version `upgradeLibrarySchema` can bring forward. */
 const OLDEST_UPGRADABLE_VERSION = 17;
@@ -159,22 +160,7 @@ CREATE TABLE IF NOT EXISTS cull_verdicts (
 
 CREATE INDEX IF NOT EXISTS idx_cull_verdicts_verdict ON cull_verdicts(verdict, filtered_by);
 
-CREATE TABLE IF NOT EXISTS cull_user_actions (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    image_key TEXT NOT NULL,
-    action TEXT NOT NULL
-        CHECK (action IN ('sent_by_hand','agrees_with_filter','should_have_been_filtered')),
-    acted_at TEXT NOT NULL,
-    -- The summary the action answered; 'none' when the photo had no verdict yet.
-    answered_verdict TEXT NOT NULL,
-    answered_filtered_by TEXT,
-    answered_pipeline_setting_version INTEGER,
-    answered_stage_version_ids TEXT NOT NULL DEFAULT '[]'
-);
-
-CREATE INDEX IF NOT EXISTS idx_cull_user_actions_image
-    ON cull_user_actions(image_key, acted_at);
-
+${CULL_USER_ACTIONS_TABLE_SQL}
 CREATE TABLE IF NOT EXISTS cull_pipeline_settings (
     version INTEGER PRIMARY KEY AUTOINCREMENT,
     config_json TEXT NOT NULL,
@@ -565,6 +551,7 @@ export function upgradeLibrarySchema(db: Db): void {
     if (version < 18) upgradeDefaultProfileSlug(db);
     if (version < 19) upgradeFolderCatalogSyncColumns(db);
     if (version < 20) upgradeFolderCatalogSidecarSigColumn(db);
+    if (version < 21) upgradeCullUserActionsSetAside(db);
     db.pragma(`user_version = ${LIBRARY_SCHEMA_VERSION}`);
     if (version < FIRST_IMPORT_META_SINCE_VERSION) backfillFirstCatalogImportMeta(db);
   }).immediate();

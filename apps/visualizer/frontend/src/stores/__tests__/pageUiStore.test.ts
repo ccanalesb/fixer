@@ -4,15 +4,16 @@ import { usePageUiStore } from '../pageUiStore'
 describe('pageUiStore', () => {
   beforeEach(() => {
     usePageUiStore.setState({
-      imagesTab: 'catalog',
+      photosPage: 1,
       processingTab: 'analyze',
       filterStates: {},
     })
   })
 
-  it('stores and restores tab selections', () => {
+  it('stores and restores the Processing tab and the Photos page', () => {
     usePageUiStore.getState().setProcessingTab('jobs')
-    expect(usePageUiStore.getState().imagesTab).toBe('catalog')
+    usePageUiStore.getState().setPhotosPage(3)
+    expect(usePageUiStore.getState().photosPage).toBe(3)
     expect(usePageUiStore.getState().processingTab).toBe('jobs')
   })
 

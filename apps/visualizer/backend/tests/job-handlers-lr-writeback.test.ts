@@ -90,6 +90,7 @@ describe('redecide hook', () => {
       changed: 0,
       filtered_by_culling_profile: 0,
       filtered_by_score_forecast: 0,
+      set_aside_by_hand: 0,
       pending: 0,
       passed: 0,
       sent_by_hand_passed: 0,

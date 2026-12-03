@@ -62,15 +62,35 @@ import {
   CATALOG_MIN_RATING_EMPTY_INTRO,
   CATALOG_MIN_RATING_EMPTY_SOURCE_FOLDER,
   CATALOG_MIN_RATING_EMPTY_SOURCE_LIGHTROOM,
-  CULL_SENT_BY_HAND,
+  DECISION_CLEAR_SELECTION,
+  DECISION_KEEP_N,
+  DECISION_KEPT,
+  DECISION_KEPT_RESULT,
+  DECISION_NOT_CHECKED,
+  DECISION_OVERRULE_HINT,
+  DECISION_SELECTED,
+  DECISION_SELECT_PHOTO,
+  DECISION_SET_ASIDE,
+  DECISION_SET_ASIDE_N,
+  DECISION_SET_ASIDE_RESULT,
+  PHOTOS_FILTER_ALL,
+  PHOTOS_FILTER_ANY,
+  PHOTOS_FILTER_DECISION,
+  PHOTOS_FILTER_KEPT_BY_YOU,
+  PHOTOS_FILTER_WHY,
+  PHOTOS_WHY_FORECAST,
+  PHOTOS_WHY_PROFILE,
+  PHOTOS_WHY_YOU,
 } from '../../constants/strings';
-import { Badge } from '../ui/badges';
+import { CullAPI } from '../../services/api';
+import { DecisionBadge } from '../photos/DecisionBadge';
+import { decisionReason } from '../photos/decision';
 import { Button } from '../ui/Button/Button';
 import { formatMonth } from '../../utils/date';
 import { useFilters } from '../../hooks/useFilters';
 import { FilterBar } from '../filters/FilterBar';
 import type { FilterSchema } from '../filters/types';
-import { FILTER_PERSIST_KEYS } from '../../stores/pageUiStore';
+import { FILTER_PERSIST_KEYS, usePageUiStore } from '../../stores/pageUiStore';
 import { stableSerializeRecord } from '../../utils/stableQueryKey';
 import { forCatalogKind } from '../../utils/catalogKindCopy';
 import { useCatalogKind } from '../../hooks/useCatalogKind';
@@ -80,15 +100,29 @@ const LIMIT = 50;
 type CatalogTabProps = {
   /** Fires when the posted / not-posted filter changes (for parent UI, e.g. Analytics cross-link). */
   onPostedFilterChange?: (posted: boolean | undefined) => void;
-  /** Images → Culling catalog: passed + sent-by-hand only. */
-  cullCatalog?: boolean;
 };
 
-export function CatalogTab({ onPostedFilterChange, cullCatalog = false }: CatalogTabProps = {}) {
+/** Filters a link can set in the URL, by the parameter that carries them. */
+const URL_FILTERS: { param: string; key: string; values?: readonly string[] }[] = [
+  { param: 'decision', key: 'decision', values: ['kept', 'set_aside', 'not_checked'] },
+  { param: 'why', key: 'why', values: ['you', 'culling_profile', 'score_forecast'] },
+  { param: 'kept_by_you', key: 'keptByYou', values: ['true'] },
+  { param: 'min_score_on_active', key: 'minScoreOnActive' },
+  { param: 'burst_stack', key: 'burstStack', values: ['true'] },
+  { param: 'flagged', key: 'flagged', values: ['true'] },
+];
+
+/** The photo grid: every photo with its decision, the filters, and Keep / Set aside on a selection. */
+export function CatalogTab({ onPostedFilterChange }: CatalogTabProps = {}) {
   const location = useLocation();
   const navigate = useNavigate();
-  const [page, setPage] = useState(1);
+  const page = usePageUiStore((s) => s.photosPage);
+  const setPage = usePageUiStore((s) => s.setPhotosPage);
   const [isPending, startTransition] = useTransition();
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [deciding, setDeciding] = useState(false);
+  const [decisionNote, setDecisionNote] = useState<string | null>(null);
+  const [decisionError, setDecisionError] = useState<string | null>(null);
 
   const monthsPayload = useQuery(keys.images.catalogMonths(), () =>
     ImagesAPI.getCatalogMonths(),
@@ -120,6 +154,38 @@ export function CatalogTab({ onPostedFilterChange, cullCatalog = false }: Catalo
     const missingOption =
       missingCount > 0 ? `${missingLabel} (${missingCount})` : missingLabel;
     return [
+      {
+        type: 'select',
+        key: 'decision',
+        label: PHOTOS_FILTER_DECISION,
+        options: [
+          { value: '', label: PHOTOS_FILTER_ALL },
+          { value: 'kept', label: DECISION_KEPT },
+          { value: 'set_aside', label: DECISION_SET_ASIDE },
+          { value: 'not_checked', label: DECISION_NOT_CHECKED },
+        ],
+      },
+      {
+        type: 'select',
+        key: 'why',
+        label: PHOTOS_FILTER_WHY,
+        options: [
+          { value: '', label: PHOTOS_FILTER_ANY },
+          { value: 'you', label: PHOTOS_WHY_YOU },
+          { value: 'culling_profile', label: PHOTOS_WHY_PROFILE },
+          { value: 'score_forecast', label: PHOTOS_WHY_FORECAST },
+        ],
+      },
+      {
+        type: 'toggle',
+        key: 'keptByYou',
+        label: PHOTOS_FILTER_KEPT_BY_YOU,
+        paramName: 'kept_by_you',
+        options: [
+          { value: undefined, label: PHOTOS_FILTER_ALL },
+          { value: true, label: PHOTOS_FILTER_KEPT_BY_YOU },
+        ],
+      },
       {
         type: 'select',
         key: 'catalogPresence',
@@ -309,10 +375,11 @@ export function CatalogTab({ onPostedFilterChange, cullCatalog = false }: Catalo
   useEffect(() => {
     const sp = new URLSearchParams(location.search);
     const patch: Record<string, unknown> = {};
-    const minScoreOnActive = sp.get('min_score_on_active');
-    if (minScoreOnActive) patch.minScoreOnActive = minScoreOnActive;
-    if (sp.get('burst_stack') === 'true') patch.burstStack = true;
-    if (sp.get('flagged') === 'true') patch.flagged = true;
+    for (const f of URL_FILTERS) {
+      const raw = sp.get(f.param);
+      if (!raw || (f.values && !f.values.includes(raw))) continue;
+      patch[f.key] = raw === 'true' ? true : raw;
+    }
     if (Object.keys(patch).length > 0) setValues(patch);
   }, [location.search, setValues]);
 
@@ -321,9 +388,8 @@ export function CatalogTab({ onPostedFilterChange, cullCatalog = false }: Catalo
       ...toQueryParams(),
       limit: LIMIT,
       offset: (page - 1) * LIMIT,
-      ...(cullCatalog ? { cull_catalog: true as const } : {}),
     }),
-    [page, toQueryParams, cullCatalog],
+    [page, toQueryParams],
   );
 
   const listQueryKey = useMemo(
@@ -352,10 +418,11 @@ export function CatalogTab({ onPostedFilterChange, cullCatalog = false }: Catalo
     onPostedFilterChange?.(postedCommitted);
   }, [postedCommitted, onPostedFilterChange]);
 
-  // D-10: non-search filter changes reset page to 1 immediately.
-  useEffect(() => {
-    startTransition(() => setPage(1));
-  }, [
+  // Non-search filter changes go back to page 1; coming back to Photos keeps the page it was on.
+  const filterSignature = JSON.stringify([
+    filterValues.decision,
+    filterValues.why,
+    filterValues.keptByYou,
     filterValues.posted,
     filterValues.catalogPresence,
     filterValues.analyzed,
@@ -370,6 +437,13 @@ export function CatalogTab({ onPostedFilterChange, cullCatalog = false }: Catalo
     filterValues.sortByScore,
     filterValues.sortByDate,
   ]);
+  const prevFilterSignature = useRef(filterSignature);
+  useEffect(() => {
+    if (prevFilterSignature.current === filterSignature) return;
+    prevFilterSignature.current = filterSignature;
+    setSelected(new Set());
+    startTransition(() => setPage(1));
+  }, [filterSignature, setPage]);
 
   // Debounced text parity with legacy lines 255–264: reset page on committed keyword / colorLabel change.
   const prevKeyword = useRef(filterValues.keyword);
@@ -386,7 +460,7 @@ export function CatalogTab({ onPostedFilterChange, cullCatalog = false }: Catalo
       prevDescriptionSearch.current = filterValues.descriptionSearch;
       startTransition(() => setPage(1));
     }
-  }, [filterValues.keyword, filterValues.colorLabel, filterValues.descriptionSearch]);
+  }, [filterValues.keyword, filterValues.colorLabel, filterValues.descriptionSearch, setPage]);
 
   const hasActiveFilters = activeCount > 0;
 
@@ -414,6 +488,35 @@ export function CatalogTab({ onPostedFilterChange, cullCatalog = false }: Catalo
   // Silence unused-var warning for rawValues destructure — kept for future debug / UAT.
   void filterRawValues;
 
+  const toggleSelected = (key: string, on: boolean) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+
+  const decide = async (to: 'keep' | 'set_aside') => {
+    const keys = [...selected];
+    if (keys.length === 0) return;
+    setDeciding(true);
+    setDecisionError(null);
+    try {
+      if (to === 'keep') {
+        const r = await CullAPI.keepPhotos(keys);
+        setDecisionNote(DECISION_KEPT_RESULT(r.kept.length, r.waiting_for_ai_helper, r.job_id !== null));
+      } else {
+        const r = await CullAPI.setAsidePhotos(keys);
+        setDecisionNote(DECISION_SET_ASIDE_RESULT(r.set_aside.length));
+      }
+      setSelected(new Set());
+    } catch (e) {
+      setDecisionError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setDeciding(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <FilterBar
@@ -422,6 +525,12 @@ export function CatalogTab({ onPostedFilterChange, cullCatalog = false }: Catalo
         summary={<p className="text-sm text-text-secondary">{summaryText}</p>}
         disabled={false}
       />
+
+      {decisionNote ? (
+        <p className="text-sm text-text-secondary" role="status">
+          {decisionNote}
+        </p>
+      ) : null}
 
       {noFiltersAndEmptyDb ? (
         <div className="text-center py-12">
@@ -488,19 +597,28 @@ export function CatalogTab({ onPostedFilterChange, cullCatalog = false }: Catalo
           <div className={`relative transition-opacity duration-150${isPending ? ' opacity-50 pointer-events-none' : ''}`}>
             <TileGrid>
               {images.map((image) => (
-                <ImageTile
-                  key={image.id != null ? String(image.id) : image.key}
-                  image={fromCatalogListRow(image)}
-                  variant="grid"
-                  primaryScoreSource="catalog"
-                  catalogKind={catalogKind}
-                  overlayBadges={
-                    cullCatalog && image.cull_manually_sent ? (
-                      <Badge variant="default">{CULL_SENT_BY_HAND}</Badge>
-                    ) : undefined
-                  }
-                  onClick={() => openPhoto(image.key)}
-                />
+                <div key={image.id != null ? String(image.id) : image.key} className="relative">
+                  <input
+                    type="checkbox"
+                    className="absolute left-2 top-2 z-10 h-4 w-4 accent-accent"
+                    checked={selected.has(image.key)}
+                    onChange={(e) => toggleSelected(image.key, e.target.checked)}
+                    aria-label={DECISION_SELECT_PHOTO(image.filename ?? image.key)}
+                  />
+                  <ImageTile
+                    image={fromCatalogListRow(image)}
+                    variant="grid"
+                    primaryScoreSource="catalog"
+                    catalogKind={catalogKind}
+                    overlayBadges={<DecisionBadge decision={image} />}
+                    footer={
+                      <p className="truncate text-xs text-text-secondary" title={decisionReason(image)}>
+                        {decisionReason(image)}
+                      </p>
+                    }
+                    onClick={() => openPhoto(image.key)}
+                  />
+                </div>
               ))}
             </TileGrid>
           </div>
@@ -518,7 +636,7 @@ export function CatalogTab({ onPostedFilterChange, cullCatalog = false }: Catalo
       {listNav.openKey && (
         <ImageDetailModal
           imageKey={listNav.openKey}
-          {...modalPropsFor(cullCatalog ? 'culling' : 'catalog')}
+          {...modalPropsFor('catalog')}
           scorePerspectiveSlug={
             typeof filterValues.scorePerspective === 'string' && filterValues.scorePerspective
               ? filterValues.scorePerspective
@@ -527,6 +645,35 @@ export function CatalogTab({ onPostedFilterChange, cullCatalog = false }: Catalo
           nav={listNav.nav}
           onClose={listNav.close}
         />
+      )}
+
+      {selected.size > 0 && (
+        <div className="fixed bottom-0 left-0 right-0 z-30 border-t border-border bg-bg p-4 shadow-lg">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-2">
+            <span className="text-sm text-text">{DECISION_SELECTED(selected.size)}</span>
+            <Button type="button" variant="primary" size="sm" disabled={deciding} onClick={() => void decide('keep')}>
+              {DECISION_KEEP_N(selected.size)}
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={deciding}
+              onClick={() => void decide('set_aside')}
+            >
+              {DECISION_SET_ASIDE_N(selected.size)}
+            </Button>
+            <Button type="button" variant="ghost" size="sm" onClick={() => setSelected(new Set())}>
+              {DECISION_CLEAR_SELECTION}
+            </Button>
+            <p className="w-full text-center text-xs text-text-tertiary">{DECISION_OVERRULE_HINT}</p>
+            {decisionError ? (
+              <p className="w-full text-center text-sm text-error" role="alert">
+                {decisionError}
+              </p>
+            ) : null}
+          </div>
+        </div>
       )}
     </div>
   );

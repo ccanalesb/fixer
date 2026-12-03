@@ -1,0 +1,38 @@
+import { describe, it, expect, afterEach } from 'vitest'
+import { cleanup, render, screen } from '@testing-library/react'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { ImagesRedirect, ProcessingRoute } from '../legacyRedirects'
+
+function PhotosProbe() {
+  const { pathname, search } = useLocation()
+  return <div data-testid="at">{`${pathname}${search}`}</div>
+}
+
+function visit(path: string) {
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path="/images" element={<ImagesRedirect />} />
+        <Route path="/processing" element={<ProcessingRoute />} />
+        <Route path="/photos" element={<PhotosProbe />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+  return screen.getByTestId('at').textContent
+}
+
+describe('old links into Photos', () => {
+  afterEach(cleanup)
+
+  it('Processing → Culling opens Photos with the Set aside filter', () => {
+    expect(visit('/processing?tab=cull')).toBe('/photos?decision=set_aside')
+  })
+
+  it('the Culling catalog opens Photos with the Kept filter', () => {
+    expect(visit('/images?tab=cull-catalog')).toBe('/photos?decision=kept')
+  })
+
+  it('an Images link keeps its filters', () => {
+    expect(visit('/images?tab=catalog&burst_stack=true')).toBe('/photos?burst_stack=true')
+  })
+})

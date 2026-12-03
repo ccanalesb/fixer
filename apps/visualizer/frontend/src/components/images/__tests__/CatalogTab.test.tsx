@@ -16,7 +16,18 @@ import {
 import type { CatalogImageInput } from '../../../services/api'
 import { deleteMatching, setEntry } from '../../../data/cache'
 import { keys, cullingChanged } from '../../../data/keys'
-import { CULL_MODAL_NEXT, CULL_MODAL_PREV } from '../../../constants/strings'
+import {
+  CULL_MODAL_NEXT,
+  CULL_MODAL_PREV,
+  DECISION_KEEP_N,
+  DECISION_KEPT_BY_YOU,
+  DECISION_OVERRULE_HINT,
+  DECISION_REASON_FORECAST,
+  DECISION_SET_ASIDE,
+  DECISION_SET_ASIDE_N,
+  DECISION_SELECT_PHOTO,
+} from '../../../constants/strings'
+import { usePageUiStore } from '../../../stores/pageUiStore'
 import {
   clickModalNav,
   clickTileByKey,
@@ -35,6 +46,8 @@ const apiMocks = vi.hoisted(() => ({
   setStackRepresentativeMock: vi.fn(),
   mergeStacksMock: vi.fn(),
   perspectivesListMock: vi.fn(),
+  keepPhotosMock: vi.fn(),
+  setAsidePhotosMock: vi.fn(),
 }))
 
 vi.mock('../../../services/api', async (importOriginal) => {
@@ -57,6 +70,11 @@ vi.mock('../../../services/api', async (importOriginal) => {
     ConfigAPI: {
       ...actual.ConfigAPI,
       getCatalog: (...args: unknown[]) => apiMocks.getCatalogMock(...args),
+    },
+    CullAPI: {
+      ...actual.CullAPI,
+      keepPhotos: (...args: unknown[]) => apiMocks.keepPhotosMock(...args),
+      setAsidePhotos: (...args: unknown[]) => apiMocks.setAsidePhotosMock(...args),
     },
   }
 })
@@ -125,6 +143,7 @@ function seedFulfilledQuery(key: readonly unknown[], value: unknown): void {
 
 describe('CatalogTab', () => {
   beforeEach(() => {
+    usePageUiStore.setState({ photosPage: 1, filterStates: {} })
     localStorage.clear()
     deleteMatching(() => true)
     vi.clearAllMocks()
@@ -394,5 +413,98 @@ describe('CatalogTab', () => {
     await expectModalFilename('elsewhere.jpg')
     expect(screen.queryByRole('button', { name: new RegExp(CULL_MODAL_PREV) })).toBeNull()
     expect(screen.queryByRole('button', { name: new RegExp(CULL_MODAL_NEXT) })).toBeNull()
+  })
+
+  function pageCalls() {
+    return apiMocks.listCatalogMock.mock.calls
+      .map((c) => c[0] as Record<string, unknown>)
+      .filter((p) => p.limit === 50)
+  }
+
+  function renderPhotos(path = '/photos') {
+    return render(
+      <MemoryRouter initialEntries={[path]}>
+        <Suspense fallback={null}>
+          <CatalogTab />
+        </Suspense>
+      </MemoryRouter>,
+    )
+  }
+
+  it('shows each photo its decision and why, in words', async () => {
+    apiMocks.listCatalogMock.mockResolvedValue({
+      images: [
+        { ...catalogRow('aside', 1), decision: 'set_aside', decided_by: 'score_forecast', decided_by_profile: null },
+        { ...catalogRow('mine', 2), decision: 'kept', decided_by: 'you', decided_by_profile: null },
+      ],
+      total: 2,
+    })
+    renderPhotos()
+    expect(await screen.findByText(DECISION_REASON_FORECAST)).toBeInTheDocument()
+    const aside = document.querySelector('[data-image-key="aside"]')!
+    expect(aside).toHaveTextContent(DECISION_SET_ASIDE)
+    expect(document.querySelector('[data-image-key="mine"]')).toHaveTextContent(DECISION_KEPT_BY_YOU)
+  })
+
+  it('opens filtered by the decision a link names', async () => {
+    renderPhotos('/photos?decision=set_aside&why=score_forecast')
+    await waitFor(() =>
+      expect(pageCalls().some((p) => p.decision === 'set_aside' && p.why === 'score_forecast')).toBe(true),
+    )
+  })
+
+  it('keeps the filters and the page when a photo is opened and closed, and when Photos is left and reopened', async () => {
+    const keys = ['cat-a', 'cat-b', 'cat-c']
+    apiMocks.listCatalogMock.mockImplementation(async (params: Record<string, unknown> = {}) =>
+      params.limit === 0 ? { images: [], total: 0 } : { images: keys.map((key, i) => catalogRow(key, i + 1)), total: 120 },
+    )
+    mockImageDetailModalDeps()
+    mockImageDetailFilenames(keys)
+
+    const first = renderPhotos('/photos?decision=set_aside')
+    await waitFor(() => expect(screen.getAllByTestId('image-tile')).toHaveLength(3))
+    await waitFor(() => expect(pageCalls().at(-1)).toMatchObject({ decision: 'set_aside', offset: 0 }))
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
+    await waitFor(() => expect(pageCalls().at(-1)).toMatchObject({ decision: 'set_aside', offset: 50 }))
+
+    clickTileByKey('cat-b')
+    await expectModalFilename('cat-b.jpg')
+    fireEvent.keyDown(window, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(pageCalls().at(-1)).toMatchObject({ decision: 'set_aside', offset: 50 })
+    expect(screen.getAllByTestId('image-tile')).toHaveLength(3)
+
+    expect(screen.getByDisplayValue(DECISION_SET_ASIDE)).toBeInTheDocument()
+
+    first.unmount()
+    renderPhotos('/photos')
+    await waitFor(() => expect(screen.getAllByTestId('image-tile')).toHaveLength(3))
+    expect(screen.getByDisplayValue(DECISION_SET_ASIDE)).toBeInTheDocument()
+    expect(usePageUiStore.getState().photosPage).toBe(2)
+    expect(pageCalls().every((p) => p.offset === 0 || p.offset === 50)).toBe(true)
+    expect(pageCalls().at(-1)).toMatchObject({ decision: 'set_aside', offset: 50 })
+  })
+
+  it('keeps or sets aside a selection in one action, saying Fixer does not learn from it yet', async () => {
+    const keys = ['cat-a', 'cat-b', 'cat-c']
+    apiMocks.listCatalogMock.mockResolvedValue({
+      images: keys.map((key, i) => catalogRow(key, i + 1)),
+      total: 3,
+    })
+    apiMocks.keepPhotosMock.mockResolvedValue({ kept: ['cat-a', 'cat-c'], job_id: null, waiting_for_ai_helper: 2 })
+    apiMocks.setAsidePhotosMock.mockResolvedValue({ set_aside: ['cat-b'] })
+    renderPhotos()
+
+    fireEvent.click(await screen.findByRole('checkbox', { name: DECISION_SELECT_PHOTO('cat-a.jpg') }))
+    fireEvent.click(screen.getByRole('checkbox', { name: DECISION_SELECT_PHOTO('cat-c.jpg') }))
+    expect(screen.getByText(DECISION_OVERRULE_HINT)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: DECISION_KEEP_N(2) }))
+    await waitFor(() => expect(apiMocks.keepPhotosMock).toHaveBeenCalledWith(['cat-a', 'cat-c']))
+    expect(await screen.findByText('Kept 2 photos. 2 descriptions wait for an AI helper.')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: DECISION_SELECT_PHOTO('cat-b.jpg') }))
+    fireEvent.click(screen.getByRole('button', { name: DECISION_SET_ASIDE_N(1) }))
+    await waitFor(() => expect(apiMocks.setAsidePhotosMock).toHaveBeenCalledWith(['cat-b']))
+    expect(await screen.findByText('Set aside 1 photo. Nothing was written to Lightroom.')).toBeInTheDocument()
   })
 })

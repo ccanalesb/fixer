@@ -220,7 +220,7 @@ export function AdvisorPanel() {
                           ))}
                         </ul>
                         <Link
-                          to={`/images?tab=catalog&image_key=${encodeURIComponent(row.image_key)}`}
+                          to={`/photos?image_key=${encodeURIComponent(row.image_key)}`}
                           className="inline-block text-sm font-medium text-accent hover:underline focus:outline-none focus:ring-2 focus:ring-accent rounded-sm"
                         >
                           {IDENTITY_ACTION_OPEN_CATALOG}

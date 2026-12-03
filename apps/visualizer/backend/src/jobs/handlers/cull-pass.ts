@@ -16,7 +16,7 @@ import type { Db } from '../../db/connection.js';
 import { getCurrentPipelineSetting } from '../../db/library/cull-pipeline.js';
 import { seedCullingDefaults } from '../../db/library/cull-profiles.js';
 import { loadCurrentStageAnswers, readStoredStageModelIds } from '../../db/library/cull-stages.js';
-import { listSentByHandKeys } from '../../db/library/sent-by-hand.js';
+import { listSentByHandKeys, listSetAsideByHandKeys } from '../../db/library/sent-by-hand.js';
 import { finishCullRun, getCullVerdict, insertCullRun, listCullRunIdsForJob } from '../../db/library/cull-verdicts.js';
 import { libraryWrite } from '../../db/library/write.js';
 import { createEventLoopYieldState, pollCancelAndYield } from '../../utils/yield.js';
@@ -164,6 +164,7 @@ export async function runCullPass(
   };
 
   const sentByHand = listSentByHandKeys(db);
+  const setAsideByHand = listSetAsideByHandKeys(db);
   const askModelsForSentByHand = opts.askModelsForSentByHand ?? true;
   const stageSec: Record<StageKind, number> = { culling_profile: 0, score_forecast: 0 };
   const counts = { culled: 0, redecided: 0, failed: 0, ...emptyVerdictTally() };
@@ -179,6 +180,7 @@ export async function runCullPass(
     const byHand = sentByHand.has(key);
     const d = decidePhoto(pipeline.config, stages, skippedAnswers.get(key) ?? {}, {
       sentByHand: byHand,
+      setAsideByHand: setAsideByHand.has(key),
       scoreForecastAvailable: cullCtx.scoreForecastAvailable,
     });
     tally(key, d);
@@ -202,6 +204,7 @@ export async function runCullPass(
           imageKey: key,
           stored,
           sentByHand: sentByHand.has(key),
+          setAsideByHand: setAsideByHand.has(key),
           runId,
           pendingReason: getCullVerdict(db, key)?.pending_reason,
         });

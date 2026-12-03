@@ -1,7 +1,8 @@
 import type { PrimaryScoreSource } from './PrimaryScorePill'
 import type { ImageDetailTab } from './ImageDetailModal'
 
-export type ImageDetailModalView = 'culling' | 'catalog' | 'identity'
+/** `catalog`: a photo opened from Photos, on its decision. `identity`: from Identity, on its AI reading. */
+export type ImageDetailModalView = 'catalog' | 'identity'
 
 export type ModalPropsForView = {
   initialTab: ImageDetailTab
@@ -11,10 +12,8 @@ export type ModalPropsForView = {
 
 export function modalPropsFor(view: ImageDetailModalView): ModalPropsForView {
   switch (view) {
-    case 'culling':
-      return { initialTab: 'culling', showCullSection: true, primaryScoreSource: 'catalog' }
     case 'catalog':
-      return { initialTab: 'file', showCullSection: false, primaryScoreSource: 'catalog' }
+      return { initialTab: 'culling', showCullSection: true, primaryScoreSource: 'catalog' }
     case 'identity':
       return { initialTab: 'ai', showCullSection: false, primaryScoreSource: 'identity' }
   }

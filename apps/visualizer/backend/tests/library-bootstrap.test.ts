@@ -174,6 +174,40 @@ describe('initLibraryDb', () => {
     }
   });
 
+  it('lets a library from before "set aside by you" record it, keeping every earlier action', () => {
+    const { db, path } = init();
+    db.exec('DROP TABLE cull_user_actions');
+    db.exec(`CREATE TABLE cull_user_actions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      image_key TEXT NOT NULL,
+      action TEXT NOT NULL CHECK (action IN ('sent_by_hand','agrees_with_filter','should_have_been_filtered')),
+      acted_at TEXT NOT NULL,
+      answered_verdict TEXT NOT NULL,
+      answered_filtered_by TEXT,
+      answered_pipeline_setting_version INTEGER,
+      answered_stage_version_ids TEXT NOT NULL DEFAULT '[]')`);
+    db.exec(`INSERT INTO cull_user_actions (id, image_key, action, acted_at, answered_verdict)
+             VALUES (7, 'a', 'sent_by_hand', '2026-01-01T00:00:00Z', 'filtered')`);
+    db.pragma('user_version = 20');
+    db.close();
+
+    upgradeLibraryDb(path);
+
+    const reopened = openLibraryDb(path);
+    try {
+      expect(reopened.prepare('SELECT id, action FROM cull_user_actions').all()).toEqual([{ id: 7, action: 'sent_by_hand' }]);
+      reopened
+        .prepare(
+          `INSERT INTO cull_user_actions (image_key, action, acted_at, answered_verdict)
+           VALUES ('a', 'set_aside_by_hand', '2026-01-02T00:00:00Z', 'passed')`,
+        )
+        .run();
+      expect(reopened.pragma('user_version', { simple: true })).toBe(LIBRARY_SCHEMA_VERSION);
+    } finally {
+      reopened.close();
+    }
+  });
+
   it('leaves a current library as it is', () => {
     const path = join(dir, 'library.db');
     const db = initLibraryDb(path);

@@ -7,14 +7,12 @@ export const countOf = (n: number, one: string, many: string): string =>
 
 // Navigation
 export const NAV_INSIGHTS = 'Insights'
-export const NAV_IMAGES = 'Images'
+export const NAV_PHOTOS = 'Photos'
 export const NAV_PROCESSING = 'Processing'
 export const NAV_IDENTITY = 'Identity'
 
 // Tab labels
 export const TAB_CATALOG = 'Catalog'
-export const TAB_CULL_CATALOG = 'Culling catalog'
-export const TAB_CULL = 'Culling'
 export const TAB_ANALYZE = 'Analyze'
 export const TAB_PERSPECTIVES = 'Perspectives'
 export const TAB_CATALOG_CACHE = 'Catalog Cache'
@@ -42,7 +40,7 @@ export const DATE_ESTIMATED_SUFFIX = '(est.)'
 // Image details
 export const IMAGE_DETAILS_DESCRIPTIVE_TECHNICAL = 'Descriptive & technical'
 export const IMAGE_DETAILS_PERSPECTIVE_ANALYSIS = 'Perspective analysis'
-export const IMAGE_DETAILS_TAB_CULLING = 'Culling'
+export const IMAGE_DETAILS_TAB_DECISION = 'Decision'
 export const IMAGE_DETAILS_TAB_AI = 'AI'
 export const IMAGE_DETAILS_TAB_LIGHTROOM = 'Lightroom'
 export const IMAGE_DETAILS_TAB_XMP = 'XMP'
@@ -240,8 +238,8 @@ export const FIRST_RUN_STAGE_BURST_STACKS = 'Finding bursts'
 export const FIRST_RUN_STAGE_NEAR_DUPLICATES = 'Grouping near-duplicates'
 /** What the photographer can already do while each preparation step runs. */
 export const FIRST_RUN_STAGE_NOW_POSSIBLE = {
-  sync: 'Your photos appear in Images when this step finishes.',
-  embed: 'Your photos are in Images; previews fill in as they are made.',
+  sync: 'Your photos appear in Photos when this step finishes.',
+  embed: 'Your photos are in Photos; previews fill in as they are made.',
   stack: 'Your photos and previews are ready. Next, each burst shows as one photo.',
   similarity: 'Bursts are stacked. Next, near-duplicates are grouped so you can compare them.',
 } as const
@@ -251,12 +249,12 @@ export const FIRST_RUN_IMPORT_RESUMED_DISMISS = 'OK'
 export const FIRST_RUN_SOURCE_MISSING_TITLE = 'Import it — waiting for your photos'
 export const FIRST_RUN_SOURCE_MISSING = (path: string) => `Fixer can't find ${path}.`
 export const FIRST_RUN_SOURCE_MISSING_HINT =
-  'Is the drive or NAS connected? Nothing done so far is lost, and photos already read stay in Images.'
+  'Is the drive or NAS connected? Nothing done so far is lost, and photos already read stay in Photos.'
 export const FIRST_RUN_SOURCE_RETRY = 'Retry'
 export const FIRST_RUN_SOURCE_CHOOSE_ANOTHER = 'Choose another location…'
 export const FIRST_RUN_LIBRARY_EMPTY_TITLE = 'Your library is empty'
 export const FIRST_RUN_GO_TO_SETUP = 'Go to setup'
-export const FIRST_RUN_IMAGES_EMPTY_HINT =
+export const FIRST_RUN_PHOTOS_EMPTY_HINT =
   'Choose a folder or your Lightroom Classic catalog to browse your photos.'
 export const FIRST_RUN_IDENTITY_EMPTY_HINT =
   'Identity is built from scores on your photos. Start by choosing where your photos are.'
@@ -268,10 +266,10 @@ export const FIRST_RUN_SETUP_ROUTE = '/'
 export const FIRST_RUN_STEP_IMPORT_STOPPED = 'Import it — stopped'
 export const FIRST_RUN_RETRY_IMPORT = 'Retry import'
 export const FIRST_RUN_SEE_JOB_LOG = 'See the log in Job Queue'
-export const FIRST_RUN_PHOTOS_KEPT_IN_IMAGES = (count: number) =>
+export const FIRST_RUN_PHOTOS_KEPT_IN_PHOTOS = (count: number) =>
   count === 1
-    ? 'Your 1 photo was read and is in Images.'
-    : `Your ${count.toLocaleString('en-US')} photos were read and are in Images.`
+    ? 'Your 1 photo was read and is in Photos.'
+    : `Your ${count.toLocaleString('en-US')} photos were read and are in Photos.`
 
 export const CLIP_CONFIRM_TITLE_IMPORT = 'Before you import'
 export const CLIP_CONFIRM_TITLE_JOB = 'Download image model'
@@ -292,10 +290,10 @@ export const INSIGHTS_ACTION_FINISH_PASS = 'Undescribed + unscored'
 export const INSIGHTS_ACTION_FINISH_PASS_DESC =
   'Images with no current score — run a score pass on Processing.'
 export const INSIGHTS_COVERAGE_INACTIVE = 'Inactive'
-export const INSIGHTS_LINK_CATALOG = '/images?tab=catalog'
-export const INSIGHTS_LINK_SCORING_9_PLUS = '/images?tab=catalog&min_score_on_active=9'
-export const INSIGHTS_LINK_BURST_STACKS = '/images?tab=catalog&burst_stack=true'
-export const INSIGHTS_LINK_FRAME_SUBSTANCE_FLAGGED = '/images?tab=catalog&flagged=true'
+export const INSIGHTS_LINK_CATALOG = '/photos'
+export const INSIGHTS_LINK_SCORING_9_PLUS = '/photos?min_score_on_active=9'
+export const INSIGHTS_LINK_BURST_STACKS = '/photos?burst_stack=true'
+export const INSIGHTS_LINK_FRAME_SUBSTANCE_FLAGGED = '/photos?flagged=true'
 export const INSIGHTS_LINK_SCORE_JOB = '/processing?tab=analyze'
 
 // Actions
@@ -848,32 +846,70 @@ export const ANALYZE_SCORE_JOB_STARTED =
   'Batch scoring job started (1–10 scores + short rationale per perspective). Check Job Queue for progress.'
 export const ANALYZE_JOB_FAILED_PREFIX = 'Failed to start job:'
 
-// Culling UI
-export const CULL_HEADING = (n: number) => `${countOf(n, 'photo', 'photos')} filtered`
-export const CULL_SUB_MANUAL = (m: number) => `${m} already sent manually.`
-export const CULL_SUB_AUTO =
-  'Filtered photos are not described or scored. Send one by hand to change that.'
-export const CULL_LAST_CHECKED = 'Last checked'
-export const CULL_SORT_HINT = 'Sorted by score forecast, highest first'
-export const CULL_SELECT_ALL = (n: number) => `Select all ${n.toLocaleString('en-US')}`
-export const CULL_AGREE = 'Agree with culling'
-export const CULL_AGREED = 'Agreed'
-export const CULL_CLEAR = 'Clear'
-export const CULL_ALREADY_SCORED = (d: number) => `· ${d} already described and scored`
-export const CULL_DETAIL_SECTION = 'Culling'
-export const CULL_SENT_BY_HAND = 'Sent by hand'
-export const CULL_SENT_BY_HAND_NOTE =
-  'Sent by hand — never filtered automatically again.'
-export const CULL_PASS_QUESTION = 'Did culling get this right?'
-export const CULL_PASS_YES = 'Yes, keep it'
-export const CULL_PASS_NO = "No, it shouldn't have passed"
-export const CULL_PASS_HINT = 'Your answer only tunes the culling profiles. The photo stays where it is.'
-export const CULL_PASSED = 'Passed culling'
-export const CULL_FILTERED = 'Filtered by culling'
-export const CULL_VERDICT_PASSED = 'Passed'
-export const CULL_VERDICT_FILTERED = 'Filtered'
-export const CULL_FILTERED_BY = (by: 'culling_profile' | 'score_forecast' | null) =>
-  by === 'score_forecast' ? 'Set aside by the Score forecast.' : by === 'culling_profile' ? 'Set aside by the culling profile.' : null
+// Decisions: Keep and Set aside, in Photos and the photo's Decision tab
+export const PHOTOS_TITLE = 'Photos'
+export const PHOTOS_ROUTE = '/photos'
+export const DECISION_KEPT = 'Kept'
+export const DECISION_KEPT_BY_YOU = 'Kept by you'
+export const DECISION_SET_ASIDE = 'Set aside'
+export const DECISION_SET_ASIDE_BY_YOU = 'Set aside by you'
+export const DECISION_NOT_CHECKED = 'Not checked yet'
+export const DECISION_KEEP = 'Keep'
+export const DECISION_SET_ASIDE_ACTION = 'Set aside'
+export const DECISION_KEEP_N = (n: number) => `Keep ${n.toLocaleString('en-US')}`
+export const DECISION_SET_ASIDE_N = (n: number) => `Set aside ${n.toLocaleString('en-US')}`
+export const DECISION_CLEAR_SELECTION = 'Clear'
+export const DECISION_SELECTED = (n: number) => `${countOf(n, 'photo', 'photos')} selected`
+export const DECISION_SELECT_PHOTO = (name: string) => `Select ${name}`
+export const DECISION_WHY = 'Why'
+export const DECISION_REASON_YOU_KEPT = 'You kept it.'
+export const DECISION_REASON_YOU_SET_ASIDE = 'You set it aside.'
+export const DECISION_REASON_FORECAST = 'Forecast: predicted not to reach 8 on any perspective'
+export const DECISION_REASON_PROFILE = (name: string | null) =>
+  name ? `Culling profile “${name}”: below its bar` : 'Culling profile: below its bar'
+export const DECISION_REASON_PROFILE_LOW_ON = (name: string | null, dims: readonly string[]) =>
+  `Culling profile${name ? ` “${name}”` : ''}: low on ${dims.join(', ')}`
+export const DECISION_REASON_PASSED = 'Fixer kept it: it passed every active check.'
+export const DECISION_REASON_NOT_CHECKED = 'Fixer has not checked this photo yet.'
+export const DECISION_OVERRULE_HINT =
+  "Keep or Set aside overrules Fixer. Fixer records this; it doesn't learn from it yet."
+export const DECISION_OVERRULED =
+  "Your decision overrules Fixer’s. Fixer records this; it doesn't learn from it yet."
+export const DECISION_KEPT_BY_YOU_NOTE =
+  'Kept by you: Fixer will not mark it as rejected, and later re-decides keep it.'
+export const DECISION_SET_ASIDE_BY_YOU_NOTE =
+  'Set aside by you: later re-decides keep it set aside. Fixer writes nothing to Lightroom for it.'
+export const DECISION_DESCRIPTION_WAITS =
+  'Its description and score wait for an AI helper; they follow once one can read photos.'
+export const DECISION_DESCRIPTION_QUEUED = 'Fixer is describing and scoring it.'
+export const DECISION_KEPT_RESULT = (kept: number, waiting: number, queued: boolean) =>
+  `Kept ${countOf(kept, 'photo', 'photos')}.` +
+  (waiting > 0
+    ? ` ${waiting === 1 ? 'A description waits' : `${waiting.toLocaleString('en-US')} descriptions wait`} for an AI helper.`
+    : queued
+      ? ' Missing descriptions and scores are on their way.'
+      : '')
+export const DECISION_SET_ASIDE_RESULT = (n: number) =>
+  `Set aside ${countOf(n, 'photo', 'photos')}. Nothing was written to Lightroom.`
+export const DECISION_FORECAST_VERSION = (version: number | null) =>
+  version === null ? 'Forecast' : `Forecast v${version}`
+export const DECISION_PROFILE_VERSION = (name: string | null, version: number | null) =>
+  `${name ? `Culling profile “${name}”` : 'Culling profile'}${version === null ? '' : ` v${version}`}`
+export const DECISION_DECIDED_BY = (criterion: string) => `Decided by ${criterion}.`
+export const DECISION_EARLIER_VERSION = 'This is an earlier version; the current one may decide differently.'
+export const DECISION_OPEN_CRITERION = (criterion: string) => `Open ${criterion}`
+export const DECISION_CLOSE_CRITERION = (criterion: string) => `Hide ${criterion}`
+export const DECISION_CRITERION_TEXT_UNKNOWN = 'The text of this version is no longer stored.'
+export const DECISION_EDIT_CRITERIA = 'Edit criteria in Processing → Perspectives'
+export const PHOTOS_FILTER_DECISION = 'Decision'
+export const PHOTOS_FILTER_WHY = 'Why'
+export const PHOTOS_FILTER_KEPT_BY_YOU = 'Kept by you'
+export const PHOTOS_FILTER_ANY = 'Any'
+export const PHOTOS_FILTER_ALL = 'All'
+export const PHOTOS_WHY_YOU = 'You'
+export const PHOTOS_WHY_PROFILE = 'Culling profile'
+export const PHOTOS_WHY_FORECAST = 'Forecast'
+
 export const CULL_PROFILES_SECTION = 'Culling profiles'
 export const CULL_ADD_PROFILE = 'Add profile'
 export const CULL_DUPLICATE = 'Duplicate'
@@ -918,7 +954,7 @@ export const CULL_RULE_SCALE = (levels: number) => `${levels}-level scale`
 export const CULL_RULE_LEVEL_ARIA = (level: number, levels: number, band: string | null) =>
   `Level ${level} of ${levels}${band ? `: ${band}` : ''}`
 export const CULL_PROFILE_UNMEASURED_HINT =
-  'Not measured against AI scores — check what it filters in Processing → Culling.'
+  'Not measured against AI scores — check what it sets aside in Photos, with the Set aside filter.'
 export const CULL_PROFILE_TEXT_SAVE_IMPACT = (photos: number, hours: number) =>
   `Saving text re-answers every catalog photo (~${hours.toFixed(2)} h, ${photos} photos × 2 s).`
 export const CULL_PROFILE_ACTIVE = 'Active'
@@ -1132,6 +1168,7 @@ export const STAGE_NO_QUESTIONS = 'no Score forecast questions yet'
 /** Processing → Perspectives, opened at the Score forecast questions. */
 export const SCORE_FORECAST_QUESTIONS_ID = 'score-forecast-questions'
 export const SCORE_FORECAST_QUESTIONS_ROUTE = `/processing?tab=perspectives#${SCORE_FORECAST_QUESTIONS_ID}`
+export const CULLING_PROFILES_ROUTE = '/processing?tab=perspectives'
 
 // Perspectives → Score forecast questions
 export const SFQ_SECTION = 'Score forecast questions'

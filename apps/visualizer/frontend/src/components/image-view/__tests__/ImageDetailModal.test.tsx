@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import type {
   CatalogImageInput,
+  CullReviewDetail,
   FrameSubstanceResponse,
   ImageDetailResponse,
   ImageView,
@@ -10,7 +11,7 @@ import { deleteMatching } from '../../../data/cache'
 import {
   CATALOG_STACK_CONFIRM_REP_TITLE,
   CATALOG_STACK_MAKE_REPRESENTATIVE,
-  CULL_FILTERED,
+  DECISION_SET_ASIDE,
   IMAGE_DETAILS_STACK_MEMBER_ARIA,
 } from '../../../constants/strings'
 
@@ -90,6 +91,27 @@ function frame(overrides: Partial<FrameSubstanceResponse> = {}): FrameSubstanceR
   }
 }
 
+function cullDetail(overrides: Partial<CullReviewDetail> = {}): CullReviewDetail {
+  return {
+    image_key: 'k1',
+    filename: 'one.jpg',
+    verdict: 'passed',
+    sent_by_hand: false,
+    completion: 'none',
+    needs_send_work: false,
+    score_forecast: [],
+    profile: { slug: '', name: '', level_sets: [] },
+    user_actions: [],
+    filtered_by: null,
+    score_forecast_p8: null,
+    decision: 'kept',
+    decided_by: 'fixer',
+    decided_by_profile: null,
+    criterion: null,
+    ...overrides,
+  }
+}
+
 const tabNames = () => screen.getAllByRole('tab').map((t) => t.textContent)
 
 function renderModal(props: Partial<Parameters<typeof ImageDetailModal>[0]> = {}) {
@@ -118,6 +140,7 @@ describe('ImageDetailModal', () => {
       picker_available: false,
     })
     vi.spyOn(FrameSubstanceAPI, 'get').mockResolvedValue(frame())
+    vi.spyOn(CullAPI, 'photoDetail').mockResolvedValue(cullDetail())
   })
 
   it('shows the XMP tab for a folder catalog and opens XmpTab', async () => {
@@ -187,42 +210,33 @@ describe('ImageDetailModal', () => {
 
   it('updates the Posted badge under the photo when the File tab toggles posted', async () => {
     vi.spyOn(ImagesAPI, 'getImageDetail').mockResolvedValue(buildDetail({ instagram_posted: false }))
-    renderModal(modalPropsFor('catalog'))
+    renderModal({ ...modalPropsFor('catalog'), initialTab: 'file' })
     await screen.findByTestId('file-tab')
     expect(screen.queryByText('Posted')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'mark-posted' }))
     expect(screen.getByText('Posted')).toBeInTheDocument()
   })
 
-  it('shows the Culling tab outside culling views only when frame substance has something to say', async () => {
+  it('shows the Decision tab outside Photos only when frame substance has something to say', async () => {
     vi.spyOn(ImagesAPI, 'getImageDetail').mockResolvedValue(buildDetail())
     vi.mocked(FrameSubstanceAPI.get).mockResolvedValue(
       frame({ verdict: 'void', flagged: true, restore_tier: 'A' }),
     )
     renderModal()
     await screen.findByTestId('ai-tab')
-    expect(tabNames()).toEqual(['Culling', 'AI', 'Lightroom', 'File'])
+    expect(tabNames()).toEqual(['Decision', 'AI', 'Lightroom', 'File'])
     expect(screen.getByText('Void frame')).toBeInTheDocument()
   })
 
-  it('opens culling views on the Culling tab, with the verdict under the photo', async () => {
+  it('opens a photo from Photos on its Decision tab, with the decision under the photo', async () => {
     vi.spyOn(ImagesAPI, 'getImageDetail').mockResolvedValue(buildDetail())
-    vi.spyOn(CullAPI, 'photoDetail').mockResolvedValue({
-      image_key: 'k1',
-      filename: 'one.jpg',
-      verdict: 'filtered',
-      sent_by_hand: false,
-      completion: 'none',
-      needs_send_work: true,
-      score_forecast: [],
-      profile: { slug: '', name: '', level_sets: [] },
-      user_actions: [],
-      filtered_by: 'culling_profile',
-      score_forecast_p8: null,
-    })
-    renderModal({ ...modalPropsFor('culling') })
+    vi.mocked(CullAPI.photoDetail).mockResolvedValue(
+      cullDetail({ verdict: 'filtered', filtered_by: 'culling_profile', decision: 'set_aside', decided_by: 'culling_profile' }),
+    )
+    renderModal({ ...modalPropsFor('catalog') })
     expect(await screen.findByTestId('culling-tab')).toBeInTheDocument()
-    expect(await screen.findByText(CULL_FILTERED)).toBeInTheDocument()
+    expect(await screen.findByText(DECISION_SET_ASIDE)).toBeInTheDocument()
+    expect(tabNames()[0]).toBe('Decision')
   })
 
   it('falls back to the first tab when the photo has no tab to open on', async () => {
@@ -265,7 +279,7 @@ describe('ImageDetailModal', () => {
       .mockResolvedValue(buildDetail({ catalog_perspective_score: 8 }))
     renderModal({ ...modalPropsFor('catalog'), scorePerspectiveSlug: 'street' })
     expect(spy).toHaveBeenCalledWith('catalog', 'k1', { score_perspective: 'street' })
-    await screen.findByTestId('file-tab')
+    await screen.findByTestId('culling-tab')
   })
 
   it('shows loading state while detail is in flight', () => {
