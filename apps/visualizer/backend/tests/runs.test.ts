@@ -20,7 +20,9 @@ import { createJob, getJob, initJobsDb } from '../src/db/jobs/jobs.js';
 import type { Db } from '../src/db/connection.js';
 import { openLibraryDb } from '../src/db/connection.js';
 import { recordCullUserAction } from '../src/db/library/cull-user-actions.js';
+import { createPipelineSettingVersion, getCurrentPipelineSetting } from '../src/db/library/cull-pipeline.js';
 import { JobRunner } from '../src/jobs/runner.js';
+import { noteRunPhotos } from '../src/jobs/handlers/run-scope.js';
 import { tick } from '../src/jobs/processor.js';
 import { closeAppModels } from '../src/app-models/app-models.js';
 import { createApp } from '../src/app.js';
@@ -64,7 +66,8 @@ interface RunBody {
   name: string | null;
   status: string;
   photo_run: boolean;
-  summary: { photos: number; kept: number; set_aside: number; to_do: number | null } | null;
+  decides: boolean;
+  summary: { photos: number; checked: number | null; kept: number; set_aside: number; to_do: number | null } | null;
   follow_ups: { id: string; type: string; status: string }[];
 }
 
@@ -151,14 +154,98 @@ describe('a finished culling run', () => {
     recordCullUserAction(lib, 'b', 'sent_by_hand');
     lib.close();
 
-    expect((await getRun(jobId)).summary).toEqual({ photos: 3, kept: 1, set_aside: 2, to_do: 0 });
+    expect((await getRun(jobId)).summary).toEqual({ photos: 3, checked: 3, kept: 1, set_aside: 2, to_do: 0 });
     expect(await gridKeys(`run=${jobId}&run_decision=kept`)).toEqual({ total: 1, keys: ['b'] });
     expect(await gridKeys(`run=${jobId}&run_decision=set_aside`)).toEqual({ total: 2, keys: ['a', 'c'] });
+  });
+
+  it('is about every photo in its scope, and records that it checked only the ones not decided yet', async () => {
+    await addPhoto('a', PASS);
+    await addPhoto('b', PROFILE_CUT);
+    await addPhoto('c', PASS);
+    await withJobsDb(async (db) => {
+      createJob(db, 'batch_cull_photos_before_scoring', { image_keys: ['a', 'b'] });
+      await tick(db, new JobRunner(db));
+    });
+    fakeModels.calls.length = 0;
+
+    const jobId = await withJobsDb(async (db) => {
+      const id = createJob(db, 'batch_cull_photos_before_scoring', { whole_scope: true });
+      await tick(db, new JobRunner(db));
+      return id;
+    });
+
+    expect(photosAsked()).toEqual(['c']);
+    expect((await getRun(jobId)).summary).toEqual({ photos: 3, checked: 1, kept: 2, set_aside: 1, to_do: 0 });
+    expect(await gridKeys(`run=${jobId}`)).toEqual({ total: 3, keys: ['a', 'b', 'c'] });
   });
 
   it('refuses a filter on a run that does not exist, or a decision without a run', async () => {
     expect((await app.request('/api/images/catalog?run=nope')).status).toBe(404);
     expect((await app.request('/api/images/catalog?run_decision=kept')).status).toBe(400);
+  });
+});
+
+describe('which runs decide their photos', () => {
+  it('a describe run decides while culling stages are on; a describe-and-score run does not once they are off', async () => {
+    const describeId = await withJobsDb((db) => createJob(db, 'batch_describe', { whole_scope: true }));
+    expect((await getRun(describeId)).decides).toBe(true);
+
+    const lib = openLibraryDb(fx.dbPath);
+    const cfg = getCurrentPipelineSetting(lib).config;
+    createPipelineSettingVersion(lib, {
+      ...cfg,
+      culling_profiles_enabled: false,
+      score_forecast: { ...cfg.score_forecast, enabled: false },
+    });
+    lib.close();
+    const analyzeId = await withJobsDb((db) => createJob(db, 'batch_analyze', { whole_scope: true }));
+    expect((await getRun(analyzeId)).decides).toBe(false);
+  });
+
+  it('a describe run that chose its photos with culling stages off still does not decide once they are turned on', async () => {
+    await addPhoto('a', PASS);
+    const lib = openLibraryDb(fx.dbPath);
+    const on = getCurrentPipelineSetting(lib).config;
+    createPipelineSettingVersion(lib, {
+      ...on,
+      culling_profiles_enabled: false,
+      score_forecast: { ...on.score_forecast, enabled: false },
+    });
+    const describeId = await withJobsDb((db) => {
+      const id = createJob(db, 'batch_describe', { whole_scope: true });
+      noteRunPhotos(new JobRunner(db), id, lib, ['a']);
+      db.prepare("UPDATE jobs SET status = 'completed' WHERE id = ?").run(id);
+      return id;
+    });
+    createPipelineSettingVersion(lib, on);
+    lib.close();
+
+    expect((await getRun(describeId)).decides).toBe(false);
+  });
+
+  it('a re-decide from Review and start is about the photos in its scope, with what it kept and set aside', async () => {
+    await addPhoto('a', PASS);
+    await addPhoto('b', PROFILE_CUT);
+    await addPhoto('c', PASS);
+    await withJobsDb(async (db) => {
+      createJob(db, 'batch_cull_photos_before_scoring', { image_keys: ['a', 'b', 'c'] });
+      await tick(db, new JobRunner(db));
+    });
+
+    const jobId = await withJobsDb(async (db) => {
+      const id = createJob(db, 'batch_redecide_cull_verdicts_from_stored_answers', { whole_scope: true });
+      await tick(db, new JobRunner(db));
+      return id;
+    });
+
+    expect(await getRun(jobId)).toMatchObject({
+      status: 'finished',
+      photo_run: true,
+      decides: true,
+      summary: { photos: 3, checked: 3, kept: 2, set_aside: 1, to_do: 0 },
+    });
+    expect(await gridKeys(`run=${jobId}&run_decision=set_aside`)).toEqual({ total: 1, keys: ['b'] });
   });
 });
 

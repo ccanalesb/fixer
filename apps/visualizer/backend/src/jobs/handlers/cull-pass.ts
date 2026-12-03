@@ -154,7 +154,7 @@ export async function runCullPass(
   const candidates = selected.keys;
   const totalAtStart = resume.totalAtStart ?? candidates.length;
   const work = candidates.filter((k) => !resume.failed.has(k));
-  if (ctx.settle === 'job') noteRunPhotos(runner, jobId, db, scopeKeys ? keys : candidates);
+  if (ctx.settle === 'job') noteRunPhotos(runner, jobId, db, keys, candidates);
   const selectS = seconds(tSelect);
   progress(3, `Found ${work.length} photos to cull of ${keys.length}`);
 

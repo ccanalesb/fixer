@@ -34,12 +34,17 @@ export async function redecideAllPhotos(
     imageKeys?: readonly string[];
     /** The culling profiles Review and start chose for this run; Criteria's when absent. */
     choice?: RunProfileChoice;
+    /** The job this re-decide runs as. */
+    jobId?: string;
+    /** Called once with the photos it is about to re-decide. */
+    onPhotos?: (keys: readonly string[]) => void;
   },
 ): Promise<RedecideAllPhotosResult> {
   const t0 = performance.now();
   seedCullingDefaults(db);
   const { pipeline, modelIds: ids, stages } = readStages(db, pipelineSettingForRun(db, opts.choice ?? NO_RUN_CHOICE));
   if (ids.culling_profile === null && ids.score_forecast === null) {
+    opts.onPhotos?.([]);
     return {
       total: 0,
       changed: 0,
@@ -55,10 +60,11 @@ export async function redecideAllPhotos(
   const stageVersions = Object.fromEntries(stages.map((s) => [s.stageKey, s.versionId]));
   const only = opts.imageKeys ? new Set(opts.imageKeys) : null;
   const keys = listCulledImageKeys(db).filter((k) => only === null || only.has(k));
+  opts.onPhotos?.(keys);
   const sentByHand = listSentByHandKeys(db);
   const setAsideByHand = listSetAsideByHandKeys(db);
   const runId = libraryWrite(db, () =>
-    insertCullRun(db, { kind: 'redecide', jobId: null, pipelineSettingVersion: pipeline.version }),
+    insertCullRun(db, { kind: 'redecide', jobId: opts.jobId ?? null, pipelineSettingVersion: pipeline.version }),
   );
 
   const counts = { changed: 0, ...emptyVerdictTally() };
