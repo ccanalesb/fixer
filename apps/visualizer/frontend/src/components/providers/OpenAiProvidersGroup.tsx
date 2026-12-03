@@ -12,6 +12,8 @@ interface OpenAiProvidersGroupProps {
   activeJobs: Job[];
   expandedId: string | null;
   testingId: string | null;
+  /** Providers whose server is being asked again since AI helpers opened. */
+  checkingIds?: ReadonlySet<string>;
   onToggle: (providerId: string) => void;
   onCreate: (payload: CreateProviderPayload) => Promise<void>;
   onSaveProvider: (providerId: string, values: ProviderEditValues) => Promise<void>;
@@ -24,6 +26,8 @@ interface OpenAiProvidersGroupProps {
   onRequestRemove: (providerId: string) => void;
 }
 
+const NONE_CHECKING: ReadonlySet<string> = new Set();
+
 export function OpenAiProvidersGroup({
   providers,
   allProviders,
@@ -32,6 +36,7 @@ export function OpenAiProvidersGroup({
   activeJobs,
   expandedId,
   testingId,
+  checkingIds = NONE_CHECKING,
   onToggle,
   onCreate,
   onSaveProvider,
@@ -74,6 +79,7 @@ export function OpenAiProvidersGroup({
               onSetEnabled={enabled => onSetEnabled(provider.id, enabled)}
               onRequestRemove={() => onRequestRemove(provider.id)}
               testingConnection={testingId === provider.id}
+              checkingReach={checkingIds.has(provider.id)}
             />
           ))}
           <AddProviderCard onCreate={onCreate} />

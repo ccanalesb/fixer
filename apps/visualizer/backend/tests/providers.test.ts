@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import { createApp } from '../src/app.js';
 import { initJobsDb } from '../src/db/jobs/jobs.js';
 import { insertProviderModel } from '../src/db/jobs/provider-models.js';
+import { upsertProviderAddressProbe } from '../src/db/jobs/provider-probes.js';
 import { applyModelOrder } from '../src/providers/registry.js';
 import {
   CLOUD_PROVIDER,
@@ -478,6 +479,26 @@ describe('GET /api/providers/{id}/health', () => {
     const body = await json<{ reachable: boolean; error: string }>(res);
     expect(body.reachable).toBe(false);
     expect(body.error).toBeTruthy();
+  });
+
+  it('asks the server now, rather than repeating that it answered when it was added', async () => {
+    const db = initJobsDb(jobsDbPath);
+    upsertProviderAddressProbe(db, {
+      provider_id: 'local',
+      answered: true,
+      answered_url: 'http://127.0.0.1:1/v1/models',
+      probed_at: '2026-01-01T00:00:00.000Z',
+      error: null,
+    });
+    db.close();
+
+    const body = await json<{ reachable: boolean; error: string }>(await send('GET', '/api/providers/local/health'));
+    expect(body.reachable).toBe(false);
+    expect(body.error).toBeTruthy();
+    const provider = (await json<{ id: string; address_probe: { answered: boolean } }[]>(await send('GET', '/api/providers/'))).find(
+      (p) => p.id === 'local',
+    );
+    expect(provider?.address_probe.answered).toBe(false);
   });
 
   it('404s for an unknown provider', async () => {
