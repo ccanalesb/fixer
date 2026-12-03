@@ -273,7 +273,7 @@ export async function planWorkRequest(db: Db, request: WorkRequest): Promise<Wor
   const scoreMeta = { force: request.redo.score, perspective_slugs: request.perspective_slugs ?? undefined };
   const scoreNew = request.score ? selectKeysWithScoreWork(db, scoreMeta, pairs) : [];
 
-  // Culling runs on the photos the run describes or scores; on its own, or redone, on every photo in scope.
+  // Culling checks every photo in scope not decided under the run's criteria; redone, every photo in scope.
   const choice: RunProfileChoice = { profiles: request.culling_profiles, combine: request.profiles_combine };
   const current = getCurrentPipelineSetting(db).config;
   const config = configForRun(db, current, choice);
@@ -298,11 +298,7 @@ export async function planWorkRequest(db: Db, request: WorkRequest): Promise<Wor
     const undecided = work.keys;
     answersNeeded = undecided.filter((k) => work.needsAnswers.has(k)).length;
     redecided = undecided.length - answersNeeded;
-    const withWork = new Set([...describeNew, ...scoreNew]);
-    const runsOnAll = request.redo.cull || (!request.describe && !request.score);
-    const toCheck = new Set(
-      request.redo.cull ? nonVoid : runsOnAll ? undecided : undecided.filter((k) => withWork.has(k)),
-    );
+    const toCheck = new Set(request.redo.cull ? nonVoid : undecided);
     cullNew = toCheck.size;
     // A photo kept or set aside by you is decided, though culling would still check it.
     const decisions = loadPhotoDecisions(db, nonVoid);
