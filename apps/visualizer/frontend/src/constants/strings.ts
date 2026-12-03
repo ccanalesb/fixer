@@ -1771,9 +1771,11 @@ export const CRITERIA_IMPACT_PENDING = 'Working out what this would change…'
 export const CRITERIA_IMPACT_NONE_CHECKED = 'No photo has been checked yet, so nothing changes now.'
 export const CRITERIA_NO_AI = 'No AI · instant'
 export const CRITERIA_NEEDS_AI = 'Needs AI'
-export const CRITERIA_IMPACT_NO_CHANGE = 'No photo would change decision. No AI needed.'
+export const CRITERIA_IMPACT_NO_CHANGE = 'No photo would change decision.'
 export const CRITERIA_IMPACT_INSTANT = (scope: string, toKept: number, toSetAside: number) =>
-  `In ${scope}: ${toKept} set aside would be kept and ${toSetAside} kept would be set aside. No AI needed.`
+  `In ${scope}: ${toKept} set aside would be kept and ${toSetAside} kept would be set aside.`
+export const CRITERIA_IMPACT_NO_AI_NEEDED = 'No AI needed.'
+export const CRITERIA_IMPACT_RUBRIC_UNCHANGED = 'The rubric text is unchanged, so scores stay as they are.'
 export const CRITERIA_IMPACT_LATER = 'How many photos change decision is known once the AI has answered the changed questions.'
 export const CRITERIA_IMPACT_ANSWERS = (photos: number) =>
   `Needs new answers from the AI for ${photos} ${photos === 1 ? 'photo' : 'photos'}.`

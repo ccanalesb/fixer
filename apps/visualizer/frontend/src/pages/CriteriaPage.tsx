@@ -306,7 +306,17 @@ function CriteriaPageInner({ embedded }: { embedded: boolean }) {
       {editingNote(editing) ? (
         <p className="rounded-base bg-accent-light px-3 py-2 text-sm text-text">{CRITERIA_LOADED_NOTE(editingNote(editing)!)}</p>
       ) : null}
-      {dirty ? <ImpactBox effect={impact} error={effectError} /> : null}
+      {dirty ? (
+        <ImpactBox
+          effect={impact}
+          error={effectError}
+          rubricUnchanged={
+            draft?.kind === 'perspective' &&
+            base?.kind === 'perspective' &&
+            draft.content.prompt_markdown === base.content.prompt_markdown
+          }
+        />
+      ) : null}
       <ForecastFollow follow={follow} choice={followChoice} onChoose={setFollowChoice} />
       {error ? (
         <p className="text-sm text-error" role="alert">

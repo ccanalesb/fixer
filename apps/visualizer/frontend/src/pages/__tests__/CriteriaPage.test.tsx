@@ -291,6 +291,17 @@ describe('Criteria', () => {
     expect(await screen.findByText(/Street v2 and Forecast v3 saved/)).toBeInTheDocument()
   })
 
+  it('editing only a rubric’s description says its scores stay as they are', async () => {
+    api.overview.mockResolvedValue({ ...overview, perspectives: [street] })
+    api.effect.mockResolvedValue({ ...instant, instant: { to_kept: 0, to_set_aside: 0 } })
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: CRITERIA_EDIT_RUBRIC }))
+    fireEvent.change(screen.getByLabelText(CRITERIA_PERSPECTIVE_DESCRIPTION), { target: { value: 'Candid moments' } })
+    expect(await screen.findByTestId('impact')).toHaveTextContent(
+      'No AI needed. The rubric text is unchanged, so scores stay as they are.',
+    )
+  })
+
   it('updating the forecast question too says the photos need new answers, and applying runs them again', async () => {
     api.overview.mockResolvedValue({ ...overview, perspectives: [street], forecast: { ...overview.forecast, content: { ...forecastContent, questions: [streetQuestion] } } })
     api.effect.mockResolvedValue({
