@@ -44,7 +44,7 @@ function useNow(active: boolean): number {
 
 /**
  * A paused run's way on (Retry, Retry when the limit resets, Switch model for this
- * run), or what a waiting run waits for, with the time left.
+ * run), what a waiting run waits for, with the time left, or which AI layer stopped a run.
  */
 export function RunPausePanel({ run, onChanged }: { run: Run; onChanged: () => void }) {
   const now = useNow(run.status === 'waiting' && run.wait?.reason === 'limit')
@@ -63,6 +63,19 @@ export function RunPausePanel({ run, onChanged }: { run: Run; onChanged: () => v
             {RUN_OPEN_AI_HELPERS}
           </Link>
         )}
+      </div>
+    )
+  }
+  if (run.status === 'failed' && run.problem) {
+    return (
+      <div className="mt-3 space-y-2 text-sm text-text-secondary" role="status">
+        <p>
+          {AI_HELPERS_PROBLEM_WITH} <b className="text-text">{AI_LAYER_LABEL[run.problem.layer] ?? run.problem.layer}</b>.{' '}
+          {run.problem.message}
+        </p>
+        <Link to={AI_HELPERS_ROUTE} className={LINK_BUTTON}>
+          {RUN_OPEN_AI_HELPERS}
+        </Link>
       </div>
     )
   }

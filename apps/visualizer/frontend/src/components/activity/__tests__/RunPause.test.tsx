@@ -81,6 +81,42 @@ describe('A run that pauses instead of failing', () => {
     await waitFor(() => expect(api.switchModel).toHaveBeenCalledWith('run-1', { provider_id: 'ollama', model: 'llava' }))
   })
 
+  it('names the answer when the AI answered with nothing Fixer can use', async () => {
+    showActive(
+      makeRun({
+        status: 'paused',
+        pause: { ...PAUSE_BASE, layer: 'answer', message: "OpenRouter answered, but Fixer can't use its answers." },
+      }),
+    )
+
+    const run = await card()
+    expect(within(run).getByText('Paused, the AI’s answers can’t be used')).toBeTruthy()
+    expect(within(run).getByText('Answer')).toBeTruthy()
+    expect(within(run).getByText(/OpenRouter answered, but Fixer can't use its answers\./)).toBeTruthy()
+  })
+
+  it('a run stopped by its culling model names the stage and the layer, leading to AI helpers', async () => {
+    showActive(
+      makeRun({
+        status: 'failed',
+        error: 'Culling profile: Cull host does not answer (fetch failed: connect ECONNREFUSED 127.0.0.1:11510)',
+        problem: {
+          ...PAUSE_BASE,
+          layer: 'address',
+          provider_name: 'Cull host',
+          message: "Culling profile: Cull host isn't answering on this Mac; it may have been closed.",
+          stage: 'culling_profile',
+        },
+      }),
+    )
+
+    const run = await card()
+    expect(within(run).getByText('Stopped, the culling model isn’t answering · 185 still to do')).toBeTruthy()
+    expect(within(run).getByText('Address')).toBeTruthy()
+    expect(within(run).getByText(/Culling profile: Cull host isn't answering on this Mac/)).toBeTruthy()
+    expect(within(run).getByRole('link', { name: 'Open AI helpers' }).getAttribute('href')).toBe('/ai-helpers')
+  })
+
   it('offers Retry when the limit resets on a run paused by a limit', async () => {
     const paused = makeRun({
       status: 'paused',

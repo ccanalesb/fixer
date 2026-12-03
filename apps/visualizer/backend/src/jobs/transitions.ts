@@ -16,6 +16,7 @@ import {
 } from '../db/jobs/jobs.js';
 import {
   AI_PAUSE_META_KEY,
+  AI_PROBLEM_META_KEY,
   AI_WAIT_META_KEY,
   DEFAULT_LIMIT_WAIT_SECONDS,
   readAiPause,
@@ -105,6 +106,7 @@ function withoutInterruption(meta: Record<string, unknown> | null | undefined): 
   const next = { ...(meta ?? {}) };
   delete next[AI_PAUSE_META_KEY];
   delete next[AI_WAIT_META_KEY];
+  delete next[AI_PROBLEM_META_KEY];
   return next;
 }
 

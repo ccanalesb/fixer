@@ -835,20 +835,17 @@ describe('batch_score checkpoints', () => {
 
   /**
    * A dead provider must not burn through the whole catalog before anyone
-   * notices, so the run aborts once ten scores fail back to back.
+   * notices, so the run pauses on the answer once ten scores fail back to back.
    */
-  it('aborts after ten consecutive failures with nothing scored', async () => {
+  it('pauses on the answer after ten consecutive failures', async () => {
     await seedPhotos(...Array.from({ length: 15 }, (_, i) => `k${String(i).padStart(2, '0')}`));
     fx.addPerspectives({ slug: 'street' });
     replies = [{ status: 500, body: { error: 'upstream exploded' } }];
 
     const job = await runBatch({ max_workers: 1 });
 
-    expect(job.status).toBe('failed');
-    expect(job.error).toBe(
-      'Aborted after 10 consecutive failures with 0 successful scores — ' +
-        'check file paths and provider connectivity',
-    );
+    expect(job.status).toBe('paused');
+    expect(job.metadata?.['ai_pause']).toMatchObject({ layer: 'answer' });
     expect(currentScores()).toEqual([]);
   });
 });
