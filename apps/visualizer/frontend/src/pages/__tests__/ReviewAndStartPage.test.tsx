@@ -5,6 +5,9 @@ import { ReviewAndStartPage } from '../ReviewAndStartPage'
 import type { WorkPlan, WorkRequest } from '../../services/api'
 import {
   REVIEW_AND_START_AI_HELPERS_ROUTE,
+  REVIEW_AND_START_DISCARD,
+  REVIEW_AND_START_LEAD_DRAFT,
+  REVIEW_AND_START_LEAD_SAME,
   RS_FIX_IN_AI_HELPERS,
   RS_FOLLOW_RUN,
   RS_START,
@@ -19,6 +22,7 @@ const FOLDER = '/Volumes/Photos/2026/Oct 24 Street'
 
 const api = vi.hoisted(() => ({
   stored: null as unknown,
+  storedSource: 'draft',
   last: null as unknown,
   plan: vi.fn(),
   start: vi.fn(),
@@ -30,7 +34,7 @@ vi.mock('../../services/api', () => ({
   ReviewAndStartAPI: {
     current: async () =>
       api.stored
-        ? { request: api.stored, source: 'draft' }
+        ? { request: api.stored, source: api.storedSource }
         : { request: api.last, source: 'last' },
     saveDraft: async (r: unknown) => {
       api.saveDraft(r)
@@ -95,6 +99,7 @@ function renderPage(initial = '/review-and-start') {
 
 beforeEach(() => {
   api.stored = null
+  api.storedSource = 'draft'
   api.last = folderRequest
   api.plan.mockReset().mockResolvedValue(planFor())
   api.start.mockReset()
@@ -157,6 +162,17 @@ describe('Review and start', () => {
     fireEvent.click(screen.getByLabelText('Describe'))
     await waitFor(() => expect(api.saveDraft).toHaveBeenCalledWith({ ...folderRequest, describe: false }))
     await waitFor(() => expect(api.plan).toHaveBeenLastCalledWith({ ...folderRequest, describe: false }))
+  })
+
+  it('photos Home offered open with the same choices as last time, and as you left them once changed', async () => {
+    api.stored = { ...folderRequest, scope: { kind: 'all', folder: null, date_filter: null, image_keys: null, label: null } }
+    api.storedSource = 'same_as_last'
+    renderPage()
+    expect(await screen.findByText(REVIEW_AND_START_LEAD_SAME)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: REVIEW_AND_START_DISCARD })).toBeNull()
+
+    fireEvent.click(screen.getByLabelText('Describe'))
+    expect(await screen.findByText(REVIEW_AND_START_LEAD_DRAFT)).toBeInTheDocument()
   })
 
   it('a provider that is turned off is turned back on in place, and the line is checked again', async () => {

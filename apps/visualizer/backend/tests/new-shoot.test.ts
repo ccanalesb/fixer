@@ -205,7 +205,7 @@ describe('accepting the new shoot', () => {
     const res = await send(app, 'POST', '/new-shoot');
     expect(res.status).toBe(200);
     const body = await json<WorkRequestResponse>(res);
-    expect(body.source).toBe('draft');
+    expect(body.source).toBe('same_as_last');
     expect(body.request.scope).toMatchObject({ kind: 'selection', label: 'Street 4 · 412 new photos' });
     expect(new Set(body.request.scope.image_keys)).toEqual(new Set(keys));
     expect(body.request).toMatchObject({
@@ -219,10 +219,61 @@ describe('accepting the new shoot', () => {
     // Review and start opens with it, and every choice stays changeable.
     const current = await json<WorkRequestResponse>(await send(app, 'GET', ''));
     expect(current.request.scope.image_keys).toHaveLength(412);
+    expect(current.source).toBe('same_as_last');
     const changed = { ...current.request, describe: true };
     const saved = await json<WorkRequestResponse>(await send(app, 'PUT', '/draft', changed));
     expect(saved.request.describe).toBe(true);
     expect(saved.request.scope.image_keys).toHaveLength(412);
+    expect(saved.source).toBe('draft');
+  });
+
+  it('does not redo work or only decide again because the last run did', async () => {
+    withLibrary((db) =>
+      recordStarted(db, { ...DEFAULT_WORK_REQUEST, redo: { cull: true, describe: false, score: true }, redecide_only: true }),
+    );
+    seedNewShoot();
+
+    const { request } = await json<WorkRequestResponse>(await send(createApp(), 'POST', '/new-shoot'));
+    expect(request.redo).toEqual({ cull: false, describe: false, score: false });
+    expect(request.redecide_only).toBe(false);
+  });
+});
+
+describe('the rest of the archive', () => {
+  const lastRun: WorkRequest = {
+    ...DEFAULT_WORK_REQUEST,
+    scope: { kind: 'selection', folder: null, date_filter: null, image_keys: ['old0'], label: 'The last week' },
+    describe: true,
+    score: false,
+    redo: { cull: false, describe: false, score: true },
+    max_workers: 2,
+  };
+
+  it('is the last run’s choices on the whole archive, without redoing what is already done', async () => {
+    seedNewShoot();
+    withLibrary((db) => recordStarted(db, lastRun));
+
+    const res = await send(createApp(), 'POST', '/archive-rest/plan');
+    expect(res.status).toBe(200);
+    const { request, plan } = await json<{ request: WorkRequest; plan: { photos: number } }>(res);
+    expect(request).toMatchObject({ describe: true, score: false, max_workers: 2, scope: { kind: 'all' } });
+    expect(request.redo).toEqual({ cull: false, describe: false, score: false });
+    expect(plan.photos).toBe(442);
+  });
+
+  it('opens Review and start with the same choices as last time until one is changed', async () => {
+    seedNewShoot();
+    withLibrary((db) => recordStarted(db, lastRun));
+    const app = createApp();
+
+    const kept = await json<WorkRequestResponse>(await send(app, 'POST', '/archive-rest'));
+    expect(kept.source).toBe('same_as_last');
+    expect(kept.request).toMatchObject({ describe: true, max_workers: 2, scope: { kind: 'all' } });
+    expect(kept.request.redo.score).toBe(false);
+
+    const saved = await json<WorkRequestResponse>(await send(app, 'PUT', '/draft', { ...kept.request, score: true }));
+    expect(saved.source).toBe('draft');
+    expect((await json<WorkRequestResponse>(await send(app, 'DELETE', '/draft'))).source).toBe('last');
   });
 
   it('starting a run means those photos are no longer new', async () => {

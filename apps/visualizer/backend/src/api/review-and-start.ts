@@ -5,19 +5,33 @@
  * readiness, estimate), and started as one job whose choices prefill the next request.
  */
 import { createRoute } from '@hono/zod-openapi';
-import { jobForRequest, normalizeWorkRequest, type RunStage, type WorkRequest } from '../review-and-start/request.js';
+import {
+  jobForRequest,
+  normalizeWorkRequest,
+  type RunStage,
+  type WorkRequest,
+  type WorkScope,
+} from '../review-and-start/request.js';
 import { listPhotoFolders } from '../review-and-start/folders.js';
 import { draftForCriteria } from '../review-and-start/criteria-draft.js';
 import { draftForNewShoot, findNewShoot } from '../review-and-start/new-shoot.js';
 import { runName, runProfiles } from './criteria.js';
 import { planWorkRequest, type WorkPlan as WorkPlanResult } from '../review-and-start/plan.js';
 import type { Db } from '../db/connection.js';
-import { currentWorkRequest, discardDraft, recordStarted, saveDraft } from '../review-and-start/store.js';
+import {
+  currentWorkRequest,
+  discardDraft,
+  recordStarted,
+  sameChoicesAsLast,
+  saveDraft,
+  saveSameAsLastDraft,
+} from '../review-and-start/store.js';
 import { enqueueJob } from './jobs.js';
 import { libraryDb, type LibraryEnv } from './library-db.js';
 import { createOpenApiApp } from './openapi.js';
 import { jsonBody, withValidationError } from './route-helpers.js';
 import {
+  ArchiveRestResponse,
   CriteriaDraftRequest,
   NewShootResponse,
   NoCheckedPhotosError,
@@ -176,6 +190,37 @@ reviewAndStartRoutes.openapi(draftNewShootRoute, (c) => {
   if (!draftForNewShoot(db)) {
     return c.json({ error: 'No new photos were found since the last run.', code: 'no_new_shoot' as const }, 404);
   }
+  return c.json(currentWorkRequest(db), 200);
+});
+
+const ARCHIVE_REST_SCOPE: WorkScope = { kind: 'all', folder: null, date_filter: null, image_keys: null, label: null };
+
+const archiveRestRoute = createRoute({
+  method: 'post',
+  path: '/review-and-start/archive-rest/plan',
+  tags: ['review-and-start'],
+  responses: withValidationError({
+    200: { description: 'The last run\'s choices on the whole archive, and what they would do', content: jsonBody(ArchiveRestResponse) },
+  }),
+});
+
+reviewAndStartRoutes.openapi(archiveRestRoute, async (c) => {
+  const request = sameChoicesAsLast(c.get('libraryDb'), ARCHIVE_REST_SCOPE);
+  return c.json({ request, plan: await planWorkRequest(c.get('libraryDb'), request) }, 200);
+});
+
+const draftArchiveRestRoute = createRoute({
+  method: 'post',
+  path: '/review-and-start/archive-rest',
+  tags: ['review-and-start'],
+  responses: withValidationError({
+    200: { description: 'Draft kept: the last run\'s choices on the whole archive', content: jsonBody(WorkRequestResponse) },
+  }),
+});
+
+reviewAndStartRoutes.openapi(draftArchiveRestRoute, (c) => {
+  const db = c.get('libraryDb');
+  saveSameAsLastDraft(db, ARCHIVE_REST_SCOPE);
   return c.json(currentWorkRequest(db), 200);
 });
 
