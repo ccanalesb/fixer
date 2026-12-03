@@ -8827,8 +8827,22 @@ export interface components {
             current: boolean;
             content: components["schemas"]["ProfileContent"] | components["schemas"]["ForecastContent"] | components["schemas"]["PerspectiveContent"];
         };
-        CriteriaEffect: {
+        CriteriaEffect: components["schemas"]["CriteriaDraftWork"] & {
             scope: components["schemas"]["CheckedScope"];
+            /** @description A rubric draft: the Forecast questions that follow the perspective, before and after */
+            forecast_questions: components["schemas"]["ForecastQuestionFollow"][];
+            with_forecast_update: components["schemas"]["CriteriaDraftWork"];
+        };
+        ForecastQuestionFollow: {
+            id: string;
+            name: string;
+            /** @description False when written by hand: Fixer leaves it as it is */
+            linked: boolean;
+            before: components["schemas"]["ScoreForecastQuestion"];
+            after: components["schemas"]["ScoreForecastQuestion"] & (Record<string, never> | null);
+        };
+        /** @description A rubric draft with questions that follow it: the effect when they are updated too */
+        CriteriaDraftWork: {
             /** @description Known at once from stored answers; null while some photos need new answers */
             instant: {
                 to_kept: number;
@@ -8841,17 +8855,7 @@ export interface components {
                 /** @enum {string} */
                 basis: "measured" | "typical";
             };
-            /** @description A rubric draft: the Forecast questions that follow the perspective, before and after */
-            forecast_questions: components["schemas"]["ForecastQuestionFollow"][];
-        };
-        ForecastQuestionFollow: {
-            id: string;
-            name: string;
-            /** @description False when written by hand: Fixer leaves it as it is */
-            linked: boolean;
-            before: components["schemas"]["ScoreForecastQuestion"];
-            after: components["schemas"]["ScoreForecastQuestion"] & (Record<string, never> | null);
-        };
+        } | null;
         CriteriaValidationError: {
             error: string;
             validation_errors: {
