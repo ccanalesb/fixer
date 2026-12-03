@@ -57,10 +57,8 @@ export function runDoes(run: Pick<Run, 'type'>): string {
   return RUN_DOES[run.type] ?? run.type
 }
 
-export function runModels(run: Pick<Run, 'type' | 'provider_id' | 'provider_model'>): string {
-  const chosen = run.provider_model
-    ? `${run.provider_model}${run.provider_id ? ` (${run.provider_id})` : ''}`
-    : null
+export function runModels(run: Pick<Run, 'type' | 'provider_model'>): string {
+  const chosen = run.provider_model ?? null
   if (run.type === 'batch_cull_photos_before_scoring') return 'Your culling models'
   if (run.type === 'batch_analyze') return chosen ? `Your culling models · ${chosen}` : 'Your culling models and AI helpers'
   if (USES_AI_HELPERS.has(run.type)) return chosen ?? 'Your AI helpers'
