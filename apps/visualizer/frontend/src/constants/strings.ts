@@ -370,6 +370,7 @@ export const CATALOG_FILTER_LABEL_SORT_SCORE = 'Sort by score'
 export const FILTER_LABEL_SORT_DATE = 'Sort by date'
 export const FILTER_SORT_DATE_NONE = 'None'
 export const FILTER_SORT_DATE_NEWEST = 'Newest first'
+export const FILTER_SORT_RANKED = 'Ranked, as in Rediscover'
 export const FILTER_SORT_DATE_OLDEST = 'Oldest first'
 
 export const CATALOG_FILTER_POSTED_ALL = 'All Images'

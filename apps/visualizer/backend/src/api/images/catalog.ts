@@ -212,6 +212,7 @@ function listCatalogImages(c: Parameters<Parameters<typeof catalogRoutes.openapi
     const { rows, total } = queryCatalogImages(db, {
       ...filters,
       keysIn,
+      orderByKeys: keysIn,
       scorePerspective: sp.slug,
       sortByScore,
       sortByDate,
