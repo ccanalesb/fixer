@@ -20,6 +20,8 @@ export async function planRejectPhoto(
   const { imageKey, live, writeNow, decision } = photo;
   const row = getWritebackState(db, imageKey, 'reject');
   const want = decision.reject.want;
+  // Set aside by you leaves the reject mark as it is: written or cleared only from a confirmed preview.
+  if (decision.reject.why === 'set_aside_by_hand') return null;
 
   if (catalog && live === null) {
     return notFoundState(imageKey, 'reject', row, tally);

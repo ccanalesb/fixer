@@ -106,6 +106,8 @@ export interface PhotoDecision {
   scoreForecastP8: number | null;
   /** Passed only because the user sent it by hand: the stages alone would have filtered it. */
   sentByHandOverride: boolean;
+  /** Filtered because the user set it aside, whatever the stages say. */
+  setAsideByHand: boolean;
   /**
    * What the culling profiles' rules say, whether or not they filter: Lightroom reject follows it.
    * Null while a profile is unanswered, and with the culling profiles off.

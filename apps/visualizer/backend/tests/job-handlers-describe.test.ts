@@ -163,7 +163,7 @@ describe('the last check: filtered photos and void frames are not described', ()
     cullVerdict('a', 'filtered');
     const job = await runJob({ image_key: 'a' });
     expect(job.status).toBe('failed');
-    expect(job.error).toBe('Culling verdict: filtered (send it by hand to describe it)');
+    expect(job.error).toBe('Set aside (Keep it to describe it)');
     expect(requests).toBe(0);
   });
 

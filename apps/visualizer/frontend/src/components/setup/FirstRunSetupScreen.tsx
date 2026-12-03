@@ -24,7 +24,7 @@ import {
   FIRST_RUN_LRCAT_CARD_BODY,
   FIRST_RUN_LRCAT_CARD_TITLE,
   FIRST_RUN_LRCAT_STATS,
-  FIRST_RUN_PHOTOS_KEPT_IN_IMAGES,
+  FIRST_RUN_PHOTOS_KEPT_IN_PHOTOS,
   FIRST_RUN_REMOTE_CATALOG_HINT,
   FIRST_RUN_RETRY_IMPORT,
   FIRST_RUN_SEE_JOB_LOG,
@@ -354,7 +354,7 @@ export function FirstRunSetupScreen({
                   <p className="text-sm text-text-secondary">{FIRST_RUN_SOURCE_MISSING_HINT}</p>
                   {catalogPhotoCount > 0 ? (
                     <p className="text-sm text-text-secondary">
-                      {FIRST_RUN_PHOTOS_KEPT_IN_IMAGES(catalogPhotoCount)}
+                      {FIRST_RUN_PHOTOS_KEPT_IN_PHOTOS(catalogPhotoCount)}
                     </p>
                   ) : null}
                   <div className="flex flex-wrap items-center gap-3">
@@ -389,7 +389,7 @@ export function FirstRunSetupScreen({
                   />
                   {catalogPhotoCount > 0 ? (
                     <p className="text-sm text-text-secondary">
-                      {FIRST_RUN_PHOTOS_KEPT_IN_IMAGES(catalogPhotoCount)}
+                      {FIRST_RUN_PHOTOS_KEPT_IN_PHOTOS(catalogPhotoCount)}
                     </p>
                   ) : null}
                   <div className="flex flex-wrap items-center gap-3">

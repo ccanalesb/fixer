@@ -5,7 +5,7 @@ import { performance } from 'node:perf_hooks';
 import type { Db } from '../db/connection.js';
 import { seedCullingDefaults } from '../db/library/cull-profiles.js';
 import { loadCurrentStageAnswers } from '../db/library/cull-stages.js';
-import { listSentByHandKeys } from '../db/library/sent-by-hand.js';
+import { listSentByHandKeys, listSetAsideByHandKeys } from '../db/library/sent-by-hand.js';
 import { finishCullRun, getCullVerdict, insertCullRun, listCulledImageKeys } from '../db/library/cull-verdicts.js';
 import { libraryWrite } from '../db/library/write.js';
 import { createEventLoopYieldState, pollCancelAndYield, type EventLoopYieldState } from '../utils/yield.js';
@@ -50,6 +50,7 @@ export async function redecideAllPhotos(
   const stageVersions = Object.fromEntries(stages.map((s) => [s.stageKey, s.versionId]));
   const keys = listCulledImageKeys(db);
   const sentByHand = listSentByHandKeys(db);
+  const setAsideByHand = listSetAsideByHandKeys(db);
   const runId = libraryWrite(db, () =>
     insertCullRun(db, { kind: 'redecide', jobId: null, pipelineSettingVersion: pipeline.version }),
   );
@@ -72,6 +73,7 @@ export async function redecideAllPhotos(
           imageKey: key,
           stored: answers.get(key) ?? {},
           sentByHand: sentByHand.has(key),
+          setAsideByHand: setAsideByHand.has(key),
           runId,
           pendingReason: before?.pending_reason,
         });

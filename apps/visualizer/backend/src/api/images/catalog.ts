@@ -28,6 +28,7 @@ import {
   getSimilarityCandidatesForGroup,
 } from '../../db/library/similarity.js';
 import { batchCullManuallySent } from '../../db/library/cull-review.js';
+import { loadPhotoDecisions } from '../../db/library/photo-decisions.js';
 import { catalogImageStackRowFields } from '../../db/library/stacks.js';
 import { getVisionCachedImage } from '../../db/library/vision-cache.js';
 import { libraryDb, type LibraryEnv } from '../library-db.js';
@@ -183,13 +184,13 @@ function listCatalogImages(c: Parameters<Parameters<typeof catalogRoutes.openapi
       limit,
       offset,
     });
-    const manualKeys = batchCullManuallySent(
-      db,
-      rows.map((r) => String(r.key)),
-    );
+    const rowKeys = rows.map((r) => String(r.key));
+    const manualKeys = batchCullManuallySent(db, rowKeys);
+    const decisions = loadPhotoDecisions(db, rowKeys);
     const images = rowsToCatalogApiImages(rows).map((img) => ({
       ...img,
       cull_manually_sent: manualKeys.has(img.key),
+      ...decisions.get(img.key),
     }));
     return c.json({ total, images }, 200);
   } catch (e) {

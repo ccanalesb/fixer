@@ -1,11 +1,7 @@
 import { create } from 'zustand'
 
-export const IMAGES_TAB_IDS = ['catalog', 'cull-catalog'] as const
-export type ImagesTabId = (typeof IMAGES_TAB_IDS)[number]
-
 export const PROCESSING_TAB_IDS = [
   'analyze',
-  'cull',
   'perspectives',
   'cache',
   'jobs',
@@ -24,10 +20,11 @@ export type PersistedFilterState = {
 }
 
 type PageUiState = {
-  imagesTab: ImagesTabId
+  /** The Photos grid's page, kept while the photographer opens a photo or leaves and comes back. */
+  photosPage: number
   processingTab: ProcessingTabId
   filterStates: Record<string, PersistedFilterState>
-  setImagesTab: (tab: ImagesTabId) => void
+  setPhotosPage: (page: number) => void
   setProcessingTab: (tab: ProcessingTabId) => void
   getFilterState: (key: string) => PersistedFilterState | undefined
   setFilterState: (key: string, state: PersistedFilterState) => void
@@ -35,10 +32,10 @@ type PageUiState = {
 }
 
 export const usePageUiStore = create<PageUiState>((set, get) => ({
-  imagesTab: 'catalog',
+  photosPage: 1,
   processingTab: 'analyze',
   filterStates: {},
-  setImagesTab: (tab) => set({ imagesTab: tab }),
+  setPhotosPage: (page) => set({ photosPage: page }),
   setProcessingTab: (tab) => set({ processingTab: tab }),
   getFilterState: (key) => get().filterStates[key],
   setFilterState: (key, state) =>

@@ -2,15 +2,15 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { Suspense } from 'react'
-import { ImagesPage } from './ImagesPage'
+import { PhotosPage } from './PhotosPage'
 import { deleteMatching } from '../data/cache'
 import { ConfigAPI, SystemAPI } from '../services/api'
 import {
   FIRST_RUN_GO_TO_SETUP,
-  FIRST_RUN_IMAGES_EMPTY_HINT,
+  FIRST_RUN_PHOTOS_EMPTY_HINT,
   FIRST_RUN_READING_CATALOG,
   FIRST_RUN_SEE_PROGRESS,
-  TAB_CATALOG,
+  PHOTOS_FILTER_DECISION,
 } from '../constants/strings'
 
 const EMPTY_PIPELINE = {
@@ -21,17 +21,17 @@ const EMPTY_PIPELINE = {
   catalog_cache_build: null,
 }
 
-function renderImages() {
+function renderPhotos() {
   return render(
     <MemoryRouter>
       <Suspense fallback={null}>
-        <ImagesPage />
+        <PhotosPage />
       </Suspense>
     </MemoryRouter>,
   )
 }
 
-describe('ImagesPage first-run states', () => {
+describe('PhotosPage first-run states', () => {
   beforeEach(() => {
     deleteMatching(() => true)
     vi.spyOn(ConfigAPI, 'getCatalog').mockResolvedValue({
@@ -65,10 +65,10 @@ describe('ImagesPage first-run states', () => {
   })
 
   it('shows the empty library prompt before import', async () => {
-    renderImages()
-    expect(await screen.findByText(FIRST_RUN_IMAGES_EMPTY_HINT)).toBeInTheDocument()
+    renderPhotos()
+    expect(await screen.findByText(FIRST_RUN_PHOTOS_EMPTY_HINT)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: FIRST_RUN_GO_TO_SETUP })).toHaveAttribute('href', '/')
-    expect(screen.queryByRole('tab', { name: TAB_CATALOG })).not.toBeInTheDocument()
+    expect(screen.queryByText(PHOTOS_FILTER_DECISION)).not.toBeInTheDocument()
   })
 
   it('shows reading copy while sync runs on an empty library', async () => {
@@ -112,7 +112,7 @@ describe('ImagesPage first-run states', () => {
       metadata: {},
     })
 
-    renderImages()
+    renderPhotos()
     expect(await screen.findByText(FIRST_RUN_READING_CATALOG)).toBeInTheDocument()
   })
 
@@ -160,9 +160,9 @@ describe('ImagesPage first-run states', () => {
     vi.spyOn(ImagesAPI, 'getCatalogMonths').mockResolvedValue({ months: [] })
     vi.spyOn(PerspectivesAPI, 'list').mockResolvedValue([])
 
-    renderImages()
+    renderPhotos()
     await waitFor(() => {
-      expect(screen.getByRole('tab', { name: TAB_CATALOG })).toBeInTheDocument()
+      expect(screen.getAllByText(PHOTOS_FILTER_DECISION).length).toBeGreaterThan(0)
     })
     await waitFor(() => {
       expect(screen.getByRole('link', { name: FIRST_RUN_SEE_PROGRESS })).toHaveAttribute('href', '/')

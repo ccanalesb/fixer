@@ -16,7 +16,6 @@ export {
   prefixOf,
   providersChanged,
   retryCatalogImagesTab,
-  retryCullCatalogTab,
   retryIdentityAdvisor,
   retryIdentityMirror,
   retryJobsList,

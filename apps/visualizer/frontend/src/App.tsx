@@ -3,8 +3,8 @@ import { Layout } from './components/Layout'
 import { ErrorBoundary } from './components/ui/ErrorBoundary'
 import { IdentityPage } from './pages/IdentityPage'
 import { DashboardPage } from './pages/DashboardPage'
-import { ImagesPage } from './pages/ImagesPage'
-import { ProcessingPage } from './pages/ProcessingPage'
+import { PhotosPage } from './pages/PhotosPage'
+import { ImagesRedirect, ProcessingRoute } from './routes/legacyRedirects'
 import { StackSuggestionsPage } from './pages/StackSuggestionsPage'
 import { ThemeProvider } from './contexts/ThemeContext'
 
@@ -15,13 +15,14 @@ function App() {
         <Routes>
           <Route path="/" element={<Layout />}>
             <Route index element={<ErrorBoundary><DashboardPage /></ErrorBoundary>} />
-            <Route path="images" element={<ErrorBoundary><ImagesPage /></ErrorBoundary>} />
-            <Route path="search" element={<Navigate to="/images" replace />} />
-            <Route path="analytics" element={<Navigate to="/images" replace />} />
+            <Route path="photos" element={<ErrorBoundary><PhotosPage /></ErrorBoundary>} />
+            <Route path="images" element={<ImagesRedirect />} />
+            <Route path="search" element={<Navigate to="/photos" replace />} />
+            <Route path="analytics" element={<Navigate to="/photos" replace />} />
             <Route path="identity" element={<ErrorBoundary><IdentityPage /></ErrorBoundary>} />
-            <Route path="processing" element={<ErrorBoundary><ProcessingPage /></ErrorBoundary>} />
+            <Route path="processing" element={<ErrorBoundary><ProcessingRoute /></ErrorBoundary>} />
             <Route path="stacks/confirm" element={<ErrorBoundary><StackSuggestionsPage /></ErrorBoundary>} />
-            <Route path="instagram" element={<Navigate to="/images" replace />} />
+            <Route path="instagram" element={<Navigate to="/photos" replace />} />
             <Route path="matching" element={<Navigate to="/processing" replace />} />
             <Route
               path="descriptions"

@@ -73,6 +73,10 @@ export const CatalogImage = z
     thumbnail_url: z.string().nullish(),
     score: z.number().nullish(),
     cull_manually_sent: z.boolean().nullish(),
+    decision: z.enum(['kept', 'set_aside', 'not_checked']).nullish(),
+    decided_by: z.enum(['you', 'culling_profile', 'score_forecast', 'fixer']).nullish(),
+    /** The culling profile that set it aside, by name. */
+    decided_by_profile: z.string().nullish(),
     /** ISO timestamp when the photo was last seen missing from its catalog or folder. */
     catalog_missing_since: z.string().nullish(),
   })
@@ -92,6 +96,9 @@ export const InstagramPostedResponse = z
 export const CatalogListQuery = z
   .object({
     catalog_presence: z.enum(['present', 'missing']).optional(),
+    decision: z.enum(['kept', 'set_aside', 'not_checked']).optional(),
+    why: z.enum(['you', 'culling_profile', 'score_forecast']).optional(),
+    kept_by_you: z.enum(['true', 'false']).optional(),
   })
   .passthrough()
   .openapi('CatalogListQuery');

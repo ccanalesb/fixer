@@ -470,6 +470,9 @@ export interface paths {
             parameters: {
                 query?: {
                     catalog_presence?: "present" | "missing";
+                    decision?: "kept" | "set_aside" | "not_checked";
+                    why?: "you" | "culling_profile" | "score_forecast";
+                    kept_by_you?: "true" | "false";
                 };
                 header?: never;
                 path?: never;
@@ -525,6 +528,9 @@ export interface paths {
             parameters: {
                 query?: {
                     catalog_presence?: "present" | "missing";
+                    decision?: "kept" | "set_aside" | "not_checked";
+                    why?: "you" | "culling_profile" | "score_forecast";
+                    kept_by_you?: "true" | "false";
                 };
                 header?: never;
                 path?: never;
@@ -2892,7 +2898,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/cull/photos/send": {
+    "/api/cull/photos/keep": {
         parameters: {
             query?: never;
             header?: never;
@@ -2916,16 +2922,70 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Send by hand */
+                /** @description Kept by you, in any AI state */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
                         "application/json": {
-                            sent_by_hand: string[];
+                            kept: string[];
+                            /** @description The describe and score run for photos missing them */
                             job_id: string | null;
-                            skipped_complete: number;
+                            /** @description Photos whose description or score waits until an AI helper can read photos */
+                            waiting_for_ai_helper: number;
+                        };
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cull/photos/set-aside": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        image_keys: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Set aside by you; nothing is written to Lightroom */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            set_aside: string[];
                         };
                     };
                 };
@@ -2964,7 +3024,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description One filtered or passed photo */
+                /** @description One photo's decision, in any culling state */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -3023,7 +3083,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         /** @enum {string} */
-                        action: "sent_by_hand" | "agrees_with_filter" | "should_have_been_filtered";
+                        action: "sent_by_hand" | "set_aside_by_hand" | "agrees_with_filter" | "should_have_been_filtered";
                     };
                 };
             };
@@ -3039,7 +3099,7 @@ export interface paths {
                             ok: true;
                             verdict: string;
                             /** @enum {string} */
-                            user_action: "sent_by_hand" | "agrees_with_filter" | "should_have_been_filtered";
+                            user_action: "sent_by_hand" | "set_aside_by_hand" | "agrees_with_filter" | "should_have_been_filtered";
                         };
                     };
                 };
@@ -6207,6 +6267,11 @@ export interface components {
             thumbnail_url?: string | null;
             score?: number | null;
             cull_manually_sent?: boolean | null;
+            /** @enum {string|null} */
+            decision?: "kept" | "set_aside" | "not_checked" | null;
+            /** @enum {string|null} */
+            decided_by?: "you" | "culling_profile" | "score_forecast" | "fixer" | null;
+            decided_by_profile?: string | null;
             catalog_missing_since?: string | null;
         };
         CatalogPick: -1 | 0 | 1 | null;
@@ -6784,7 +6849,7 @@ export interface components {
             }[];
             user_actions: {
                 /** @enum {string} */
-                action: "sent_by_hand" | "agrees_with_filter" | "should_have_been_filtered";
+                action: "sent_by_hand" | "set_aside_by_hand" | "agrees_with_filter" | "should_have_been_filtered";
                 acted_at: string;
             }[];
             /** @enum {string} */
@@ -6792,8 +6857,27 @@ export interface components {
             needs_send_work: boolean;
             sent_by_hand: boolean;
             /** @enum {string} */
-            verdict: "filtered" | "passed" | "pending";
+            verdict: "filtered" | "passed" | "pending" | "none";
+            /** @enum {string} */
+            decision: "kept" | "set_aside" | "not_checked";
+            /** @enum {string|null} */
+            decided_by: "you" | "culling_profile" | "score_forecast" | "fixer" | null;
+            decided_by_profile: string | null;
+            criterion: components["schemas"]["DecidingCriterion"];
         };
+        /** @description The culling profile or Forecast version that set it aside */
+        DecidingCriterion: {
+            /** @enum {string} */
+            kind: "culling_profile" | "score_forecast";
+            /** @description The culling profile's name; null for the Forecast */
+            name: string | null;
+            version: number | null;
+            is_current: boolean;
+            questions: {
+                name: string;
+                text: string;
+            }[];
+        } | null;
         CullProfileListResponse: {
             profiles: components["schemas"]["CullProfileSummary"][];
         };

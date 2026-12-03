@@ -157,10 +157,6 @@ export function retryCatalogImagesTab(): void {
   perspectivesChanged()
 }
 
-export function retryCullCatalogTab(): void {
-  invalidateAll(prefixOf(keys.images.catalogMonths(), 1))
-}
-
 export function retryIdentityMirror(): void {
   invalidate(keys.identity.mirror())
 }

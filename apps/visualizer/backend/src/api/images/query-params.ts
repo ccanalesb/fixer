@@ -32,6 +32,12 @@ export function boolTriState(raw: string | undefined): boolean | null {
   return null;
 }
 
+/** One of `values`, or null when absent or anything else. */
+export function oneOf<T extends string>(raw: string | undefined, values: readonly T[]): T | null {
+  const v = (raw ?? '').trim();
+  return (values as readonly string[]).includes(v) ? (v as T) : null;
+}
+
 /** An integer query param, or null when absent or unparseable. */
 export function intOrNull(raw: string | undefined): number | null {
   if (raw === undefined) return null;
@@ -150,6 +156,9 @@ export function parseCatalogListParams(q: QuerySource): Parsed<CatalogListParams
       filters: {
         ...filters,
         cullCatalog: boolTriState(q.query('cull_catalog')),
+        decision: oneOf(q.query('decision'), ['kept', 'set_aside', 'not_checked'] as const),
+        why: oneOf(q.query('why'), ['you', 'culling_profile', 'score_forecast'] as const),
+        keptByYou: boolTriState(q.query('kept_by_you')),
         minScore: minScore.value,
         minScoreOnActive: minScoreOnActive.value,
         burstStack: boolTriState(q.query('burst_stack')),

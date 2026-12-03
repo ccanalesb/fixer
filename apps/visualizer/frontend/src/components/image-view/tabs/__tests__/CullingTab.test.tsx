@@ -5,13 +5,7 @@ import { deleteMatching } from '../../../../data/cache'
 import { useQuery } from '../../../../data'
 import { keys } from '../../../../data/keys'
 import { MemoryRouter } from 'react-router-dom'
-import {
-  CullAPI,
-  CullingModelsAPI,
-  type CullingModelsUsable,
-  type CullingStageUsability,
-  type FrameSubstanceResponse,
-} from '../../../../services/api'
+import { CullAPI, CullingModelsAPI, type FrameSubstanceResponse } from '../../../../services/api'
 import { CullingTab } from '../CullingTab'
 
 const mockGet = vi.fn()
@@ -201,23 +195,7 @@ describe('CullingTab — frame substance', () => {
   })
 })
 
-const stageOk = (model: string): CullingStageUsability => ({
-  on: true,
-  problem: null,
-  model,
-  endpoint: 'this_app',
-  job_id: null,
-  provider_name: null,
-})
-
-const allStagesOk = (u: Partial<CullingModelsUsable> = {}): CullingModelsUsable => ({
-  culling_profile: stageOk('culling-model'),
-  score_forecast: stageOk('forecast-model'),
-  culling_profile_filter: true,
-  ...u,
-})
-
-describe('CullingTab — send through the culling gate', () => {
+describe('CullingTab — Keep in any AI state', () => {
   beforeEach(() => {
     deleteMatching(() => true)
     mockGet.mockReset()
@@ -234,6 +212,10 @@ describe('CullingTab — send through the culling gate', () => {
       user_actions: [],
       filtered_by: 'culling_profile',
       score_forecast_p8: null,
+      decision: 'set_aside',
+      decided_by: 'culling_profile',
+      decided_by_profile: 'Default culling profile',
+      criterion: null,
     })
   })
 
@@ -243,33 +225,19 @@ describe('CullingTab — send through the culling gate', () => {
     deleteMatching(() => true)
   })
 
-  function renderWithVerdict() {
-    return render(
+  it('keeps the photo at once, without checking whether culling models can run', async () => {
+    const usable = vi.spyOn(CullingModelsAPI, 'usable')
+    const keep = vi.spyOn(CullAPI, 'keepPhotos').mockResolvedValue({ kept: [KEY], job_id: null, waiting_for_ai_helper: 1 })
+    render(
       <MemoryRouter>
         <Suspense fallback={null}>
           <CullingTab imageKey={KEY} showVerdict />
         </Suspense>
       </MemoryRouter>,
     )
-  }
-
-  it('sends the photo when every stage that is on can run', async () => {
-    vi.spyOn(CullingModelsAPI, 'usable').mockResolvedValue(allStagesOk())
-    const send = vi.spyOn(CullAPI, 'sendPhotos').mockResolvedValue({ sent_by_hand: [KEY], job_id: 'j', skipped_complete: 0 })
-    renderWithVerdict()
-    fireEvent.click(await screen.findByRole('button', { name: 'Send to scoring' }))
-    await waitFor(() => expect(send).toHaveBeenCalledWith([KEY]))
+    fireEvent.click(await screen.findByRole('button', { name: 'Keep' }))
+    await waitFor(() => expect(keep).toHaveBeenCalledWith([KEY]))
+    expect(usable).not.toHaveBeenCalled()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-  })
-
-  it('opens the gate dialog and does not send when a stage that is on cannot run', async () => {
-    vi.spyOn(CullingModelsAPI, 'usable').mockResolvedValue(
-      allStagesOk({ score_forecast: { ...stageOk('forecast-model'), problem: 'no_model' } }),
-    )
-    const send = vi.spyOn(CullAPI, 'sendPhotos')
-    renderWithVerdict()
-    fireEvent.click(await screen.findByRole('button', { name: 'Send to scoring' }))
-    expect(await screen.findByRole('dialog', { name: 'Score forecast has no model' })).toBeInTheDocument()
-    expect(send).not.toHaveBeenCalled()
   })
 })

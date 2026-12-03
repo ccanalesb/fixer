@@ -101,6 +101,8 @@ export function decideScoreForecast(answers: StageAnswers, cfg: ScoreForecastSet
 
 export interface DecideOptions {
   sentByHand?: boolean;
+  /** Set aside by you: filtered whatever the stages say, with no stage named. */
+  setAsideByHand?: boolean;
   /** False when the Score forecast has no model identity: the stage is off. */
   scoreForecastAvailable?: boolean;
 }
@@ -196,13 +198,22 @@ function walk(
   const pendingStages = required.filter(unanswered).map((s) => s.stageKey);
   const undecided = deciding.some(unanswered);
   const sentByHand = opts.sentByHand === true;
+  const setAsideByHand = !sentByHand && opts.setAsideByHand === true;
+  const byHand = sentByHand || setAsideByHand;
   const decision: PhotoDecision = {
-    verdict: sentByHand ? 'passed' : filteredBy !== null ? 'filtered' : undecided ? 'pending' : 'passed',
-    filteredBy: sentByHand ? null : filteredBy,
-    filteredByStageKey: sentByHand ? null : filteredByStageKey,
+    verdict: sentByHand
+      ? 'passed'
+      : setAsideByHand || filteredBy !== null
+        ? 'filtered'
+        : undecided
+          ? 'pending'
+          : 'passed',
+    filteredBy: byHand ? null : filteredBy,
+    filteredByStageKey: byHand ? null : filteredByStageKey,
     pendingStages,
     scoreForecastP8,
     sentByHandOverride: sentByHand && filteredBy !== null,
+    setAsideByHand,
     cullingProfileVerdict,
     stages: decisions,
   };

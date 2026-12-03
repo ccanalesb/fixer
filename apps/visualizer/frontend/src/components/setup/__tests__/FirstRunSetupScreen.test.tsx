@@ -387,7 +387,7 @@ describe('FirstRunSetupScreen', () => {
     const panel = screen.getByTestId('first-run-source-missing')
     expect(panel.textContent).toContain("Fixer can't find /Volumes/Photos.")
     expect(panel.textContent).toContain('Is the drive or NAS connected?')
-    expect(panel.textContent).toContain('Your 1 photo was read and is in Images.')
+    expect(panel.textContent).toContain('Your 1 photo was read and is in Photos.')
 
     fireEvent.click(screen.getByRole('button', { name: FIRST_RUN_SOURCE_RETRY }))
     expect(retryImport).toHaveBeenCalled()

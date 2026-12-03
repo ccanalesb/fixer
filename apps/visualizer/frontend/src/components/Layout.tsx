@@ -6,7 +6,7 @@ import {
   APP_TITLE,
   NAV_INSIGHTS,
   NAV_IDENTITY,
-  NAV_IMAGES,
+  NAV_PHOTOS,
   NAV_PROCESSING,
 } from '../constants/strings';
 
@@ -14,7 +14,7 @@ export function Layout() {
   useBackendSocket();
   const navItems = [
     { to: '/', label: NAV_INSIGHTS, exact: true },
-    { to: '/images', label: NAV_IMAGES },
+    { to: '/photos', label: NAV_PHOTOS },
     { to: '/identity', label: NAV_IDENTITY },
     { to: '/processing', label: NAV_PROCESSING },
   ];

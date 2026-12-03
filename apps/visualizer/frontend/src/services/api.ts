@@ -479,7 +479,8 @@ export type CatalogListQueryParams = {
   limit?: number
   offset?: number
   cull_catalog?: boolean
-} & Pick<CatalogListQueryFromOpenApi, 'catalog_presence'>
+  kept_by_you?: boolean
+} & Pick<CatalogListQueryFromOpenApi, 'catalog_presence' | 'decision' | 'why'>
 
 function appendCatalogListSearchParams(
   searchParams: URLSearchParams,
@@ -520,6 +521,10 @@ function appendCatalogListSearchParams(
   if (params.offset !== undefined) searchParams.set('offset', String(params.offset))
   if (params.cull_catalog === true) searchParams.set('cull_catalog', 'true')
   if (params.catalog_presence) searchParams.set('catalog_presence', params.catalog_presence)
+  if (params.decision) searchParams.set('decision', params.decision)
+  if (params.why) searchParams.set('why', params.why)
+  if (params.kept_by_you === true) searchParams.set('kept_by_you', 'true')
+  else if (params.kept_by_you === false) searchParams.set('kept_by_you', 'false')
 }
 
 export const SystemAPI = {
@@ -1019,37 +1024,28 @@ export const CullAPI = {
   },
   photoDetail: (imageKey: string) =>
     request<CullReviewDetail>(`/cull/photos/${encodeURIComponent(imageKey)}`),
-  recordAction: async (
-    imageKey: string,
-    action: 'sent_by_hand' | 'agrees_with_filter' | 'should_have_been_filtered',
-  ) => {
-    const result = await request<{ ok: boolean }>(
-      `/cull/photos/${encodeURIComponent(imageKey)}/actions`,
-      {
-        method: 'POST',
-        body: JSON.stringify({ action }),
-      },
-    )
+  /** Kept by you, in any AI state; a missing description or score is asked for when an AI helper can read photos. */
+  keepPhotos: async (imageKeys: string[]) => {
+    const result = await request<KeepPhotosResponse>('/cull/photos/keep', {
+      method: 'POST',
+      body: JSON.stringify({ image_keys: imageKeys }),
+    })
     cullingChanged()
     return result
   },
-  withdrawShouldHaveBeenFiltered: async (imageKey: string) => {
-    const result = await request<{ ok: boolean; removed: number }>(
-      `/cull/photos/${encodeURIComponent(imageKey)}/actions/should_have_been_filtered`,
-      { method: 'DELETE' },
-    )
-    cullingChanged()
-    return result
-  },
-  sendPhotos: async (imageKeys: string[]) => {
-    const result = await request<{ sent_by_hand: string[]; job_id: string | null; skipped_complete: number }>(
-      '/cull/photos/send',
-      { method: 'POST', body: JSON.stringify({ image_keys: imageKeys }) },
-    )
+  /** Set aside by you. Nothing is written to Lightroom. */
+  setAsidePhotos: async (imageKeys: string[]) => {
+    const result = await request<{ set_aside: string[] }>('/cull/photos/set-aside', {
+      method: 'POST',
+      body: JSON.stringify({ image_keys: imageKeys }),
+    })
     cullingChanged()
     return result
   },
 }
+
+export type KeepPhotosResponse = { kept: string[]; job_id: string | null; waiting_for_ai_helper: number }
+export type DecidingCriterion = components['schemas']['DecidingCriterion']
 
 export type ScoreForecastQuestion = components['schemas']['ScoreForecastQuestion']
 export type ScoreForecastQuestionsResponse = components['schemas']['ScoreForecastQuestionsResponse']

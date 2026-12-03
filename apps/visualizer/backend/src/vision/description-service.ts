@@ -131,7 +131,7 @@ export function describeRefusal(db: Db, catalogKey: string): string | null {
   if (substance?.verdict === 'void' && !hasFrameSubstanceOverride(db, catalogKey)) {
     return 'Frame substance verdict: void';
   }
-  if (isPhotoFilteredAndNotSentByHand(db, catalogKey)) return 'Culling verdict: filtered (send it by hand to describe it)';
+  if (isPhotoFilteredAndNotSentByHand(db, catalogKey)) return 'Set aside (Keep it to describe it)';
   return null;
 }
 

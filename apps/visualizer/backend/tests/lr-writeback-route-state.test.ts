@@ -165,7 +165,7 @@ describe('switch job reject state', () => {
     expect(state?.status).toBe('written');
   });
 
-  it('send-by-hand clears app reject when state was skipped', async () => {
+  it('Keep clears app reject when state was skipped', async () => {
     try {
       unlinkSync(lrcatPath);
     } catch {
@@ -189,7 +189,7 @@ describe('switch job reject state', () => {
     });
     db.close();
 
-    const res = await app.request('/api/cull/photos/send', {
+    const res = await app.request('/api/cull/photos/keep', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ image_keys: [imageKey] }),
