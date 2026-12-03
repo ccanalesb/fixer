@@ -168,6 +168,38 @@ describe('the plan for a folder', () => {
     expect(await json<{ code: string }>(start)).toMatchObject({ code: 'not_ready' });
   });
 
+  it('names the culling models by their server, once when both stages use the same one', async () => {
+    writeFileSync(
+      join(dir, 'providers.json'),
+      JSON.stringify({
+        providers: {
+          cull_box: {
+            name: 'Cull box',
+            protocol: 'system_one',
+            enabled: true,
+            base_url: { from: 'literal', value: 'http://127.0.0.1:1' },
+            auth: { mode: 'none' },
+          },
+        },
+        defaults: {},
+        fallback_order: [],
+      }),
+    );
+    process.env.LT_PROVIDERS_JSON = join(dir, 'providers.json');
+    writeFileSync(
+      process.env.LT_CONFIG_YAML!,
+      `app_models_dir: ${join(dir, 'models')}\ncatalog_path: /somewhere/catalog.lrcat\n` +
+        'culling_models:\n  culling_profile: {endpoint: cull_box, model: cull-small}\n' +
+        '  score_forecast: {endpoint: cull_box, model: cull-small}\n',
+    );
+    fx.cullingStagesOn().addForecastQuestions();
+    seedShoot();
+    const plan = await json<WorkPlan>(
+      await send(createApp(), 'POST', '/plan', folderRequest({ describe: false, score: false })),
+    );
+    expect(plan.cull.model).toBe('cull-small (Cull box)');
+  });
+
   it('with culling on, says the culling profile has no model yet, and what culling would check', async () => {
     useProvider(await answeringProvider());
     fx.cullingStagesOn().addForecastQuestions();
