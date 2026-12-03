@@ -12,6 +12,7 @@ export {
   imageDetailChanged,
   keys,
   lightroomWritten,
+  newShootChanged,
   perspectivesChanged,
   prefixOf,
   providersChanged,

@@ -4,6 +4,7 @@
  */
 import type { Db } from '../db/connection.js';
 import { deleteLibraryMeta, getLibraryMeta, setLibraryMeta } from '../db/library/bootstrap.js';
+import { clearNewPhotos } from '../db/library/new-photos.js';
 import { libraryWrite } from '../db/library/write.js';
 import { DEFAULT_WORK_REQUEST, normalizeWorkRequest, type WorkRequest } from './request.js';
 
@@ -20,6 +21,11 @@ function read(db: Db, key: string): WorkRequest | null {
   } catch {
     return null;
   }
+}
+
+/** The choices of the last request that started, scope included. */
+export function lastStartedRequest(db: Db): WorkRequest | null {
+  return read(db, LAST_KEY);
 }
 
 /** The draft if there is one; else the last request's choices; else Fixer's defaults. */
@@ -43,10 +49,14 @@ export function discardDraft(db: Db): void {
   libraryWrite(db, () => deleteLibraryMeta(db, DRAFT_KEY));
 }
 
-/** A request that started: its choices prefill the next one, and the draft is done. */
+/**
+ * A request that started: its choices prefill the next one, the draft is done, and photos found
+ * before it are no longer new since the last run.
+ */
 export function recordStarted(db: Db, request: WorkRequest): void {
   libraryWrite(db, () => {
     setLibraryMeta(db, LAST_KEY, JSON.stringify(request));
     deleteLibraryMeta(db, DRAFT_KEY);
+    clearNewPhotos(db);
   });
 }

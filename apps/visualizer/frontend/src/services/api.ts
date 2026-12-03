@@ -1209,6 +1209,7 @@ export type WorkPlan = components['schemas']['WorkPlan']
 export type PlanReadiness = components['schemas']['PlanReadiness']
 export type WorkRequestResponse = components['schemas']['WorkRequestResponse']
 export type PhotoFolder = components['schemas']['PhotoFoldersResponse']['folders'][number]
+export type NewShoot = components['schemas']['NewShoot']
 export type RunStage = 'all' | 'cull' | 'describe' | 'score'
 
 /** Review and start: the one way to start work on many photos. */
@@ -1227,6 +1228,10 @@ export const ReviewAndStartAPI = {
       body: JSON.stringify({ request: body, stage }),
     }, 30_000),
   folders: () => request<{ folders: PhotoFolder[] }>('/review-and-start/folders'),
+  /** Photos found on sync since the last run, or null. */
+  newShoot: () => request<{ shoot: NewShoot | null }>('/review-and-start/new-shoot'),
+  /** Keep as the draft the last run's choices with the new shoot as the scope. */
+  draftNewShoot: () => request<WorkRequestResponse>('/review-and-start/new-shoot', { method: 'POST' }),
 }
 
 export type LrWritebackSettingsResponse = components['schemas']['LrWritebackSettingsResponse']

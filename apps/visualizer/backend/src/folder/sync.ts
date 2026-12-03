@@ -16,6 +16,7 @@ import {
   updateFolderRecordInPlace,
   type FolderLibraryRow,
 } from '../db/library/folder-sync.js';
+import { recordNewPhotos } from '../db/library/new-photos.js';
 import { libraryWrite } from '../db/library/write.js';
 import { noteRankingStaleAfterFolderSync } from '../db/library/ranking-stale.js';
 import type { CatalogSyncResult } from '../lightroom/catalog-sync.js';
@@ -345,6 +346,7 @@ export async function syncFolderCatalog(
           sidecarSigByKey.set(record.key, sideSig);
         }
         counters.added += insertFolderRecords(libDb, inserts, mtimeByKey, sidecarSigByKey);
+        recordNewPhotos(libDb, inserts.map((r) => r.key));
       });
 
       for (const { key, filepath } of previewStaleKeys) {
