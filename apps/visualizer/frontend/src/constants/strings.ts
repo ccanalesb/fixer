@@ -168,10 +168,10 @@ export const INSIGHTS_KPI_UNSCORED_ACTIVE = 'Unscored on active perspectives'
 export const INSIGHTS_KPI_UNSCORED_ACTIVE_DESC = 'Missing at least one active lens'
 export const INSIGHTS_ACTION_CULL_BURST = 'Cull a burst stack'
 export const INSIGHTS_ACTION_CULL_BURST_DESC =
-  'Stacks grouped by date_taken. Open a representative, pick the keeper, reject the rest.'
+  'Stacks grouped by capture time. Open a representative, pick the keeper, reject the rest.'
 export const INSIGHTS_ACTION_CONFIRM_STACKS = 'Stacks to confirm'
 export const INSIGHTS_ACTION_CONFIRM_STACKS_DESC =
-  'Visual matches date_taken missed — review pairs and confirm or reject.'
+  'Visual matches that capture time missed — review pairs and confirm or reject.'
 export const INSIGHTS_ACTION_FRAME_SUBSTANCE = 'Flagged frames'
 export const INSIGHTS_ACTION_FRAME_SUBSTANCE_DESC =
   'Void or illegible frames withheld from ranking (net of overrides).'
@@ -180,7 +180,7 @@ export const INSIGHTS_ACTION_FRAME_SUBSTANCE_BREACH =
 export const INSIGHTS_LINK_CONFIRM_STACKS = '/stacks/confirm'
 export const STACK_SUGGESTIONS_PAGE_TITLE = 'Stacks to confirm'
 export const STACK_SUGGESTIONS_PAGE_SUBTITLE =
-  'Catalog similarity found images that belong together but were never grouped by date_taken.'
+  'Catalog similarity found images that belong together but were never grouped by capture time.'
 export const STACK_SUGGESTIONS_EMPTY =
   'No pending stack suggestions. Run catalog similarity from Settings → Catalog cache when new images are embedded.'
 export const STACK_SUGGESTIONS_ACCEPT = 'Confirm stack'
@@ -669,7 +669,7 @@ export const CATALOG_CACHE_STAT_SIZE_HELPER = 'Disk space used'
 export const CATALOG_CACHE_PROGRESS_LABEL = 'Cache Progress'
 export const CATALOG_CACHE_LOCATION_PREFIX = 'Cache Location:'
 export const CATALOG_CACHE_NAS_TROUBLESHOOTING =
-  'Network share (NAS) paths must be mounted and readable by the backend host. If the embed job skips most images, verify the catalog path is accessible from the server.'
+  'Network share (NAS) paths must be mounted and readable on this Mac. If the embed job skips most images, check that the photos in your catalog open from this Mac.'
 export const CATALOG_CACHE_NAS_TROUBLESHOOTING_LINK_LABEL = 'Storage & mount troubleshooting'
 export const CATALOG_CACHE_NAS_TROUBLESHOOTING_DOC_URL =
   'https://github.com/ccanalesb/fixer/blob/master/docs/STORAGE_MOUNT_REQUIREMENTS.md'
@@ -691,7 +691,7 @@ export const CATALOG_CACHE_PREPARE_CATALOG_TITLE = 'Pre-compress catalog images'
 /** One-sentence explanations shown next to each pipeline trigger so users
  * understand what the job does before clicking. Kept short (≤ ~20 words). */
 export const CATALOG_CACHE_EMBED_CATALOG_HELPER =
-  'Compute CLIP visual embeddings for every catalog image so catalog similarity can find related shots. Catalog file paths must be readable from the server — mount NAS shares before running.'
+  'Compute CLIP visual embeddings for every catalog image so catalog similarity can find related shots. Catalog file paths must be readable on this Mac — mount NAS shares before running.'
 export const CATALOG_CACHE_PIPELINE_JOB_QUEUED = (label: string) =>
   `${label} job queued. Open Activity to follow it.`
 export const CATALOG_CACHE_STACK_DETECT_HELPER =

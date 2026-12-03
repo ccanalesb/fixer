@@ -55,12 +55,7 @@ export function StackDetectionSettingRow() {
   return (
     <SettingRow
       name="Stack detection"
-      description={
-        <>
-          Shots within {savedMs} ms are treated as one burst by{' '}
-          <code className="text-text">batch_stack_detect</code>
-        </>
-      }
+      description={`Shots within ${savedMs} ms are treated as one burst by stack detection.`}
       control={
         <>
           <input
