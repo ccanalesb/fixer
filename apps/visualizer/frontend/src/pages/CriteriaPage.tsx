@@ -28,6 +28,7 @@ import { ProfileFields, type ProfileContent } from '../components/criteria/Profi
 import { RubricFields, type PerspectiveContent } from '../components/criteria/RubricFields'
 import { ReviewAndStartReturnNotice } from '../components/review-and-start/ReturnNotice'
 import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard'
+import { perspectiveSummary } from '../utils/perspectiveSummary'
 import {
   CRITERIA_ACTIVE,
   CRITERIA_APPLY,
@@ -578,7 +579,7 @@ function CriteriaPageInner({ embedded }: { embedded: boolean }) {
                           {p.content.display_name} <span className="font-normal text-text-tertiary">v{p.version}</span>{' '}
                           {!p.active ? <Badge>{CRITERIA_OFF}</Badge> : null}
                         </div>
-                        {!isEditing ? <div className="text-xs text-text-tertiary line-clamp-2">{p.content.description}</div> : null}
+                        {!isEditing ? <div className="text-xs text-text-tertiary line-clamp-2">{perspectiveSummary(p.content)}</div> : null}
                       </div>
                       <div className="flex shrink-0 gap-3">
                         {!isEditing ? (

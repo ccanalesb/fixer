@@ -28,6 +28,21 @@ export interface RequestJsonOptions {
   onTransportError?: (e: unknown) => Error;
 }
 
+/**
+ * Why no response arrived, in words. Node's fetch reports every transport failure as
+ * "fetch failed", with the actual reason (refused, unknown host) only in its `cause`.
+ */
+export function transportFailureInWords(e: unknown): string {
+  const name = e instanceof Error ? e.name : '';
+  const cause = e instanceof Error ? (e.cause as { code?: unknown } | undefined) : undefined;
+  const text = `${e instanceof Error ? e.message : String(e)} ${String(cause?.code ?? '')}`;
+  if (name === 'TimeoutError' || name === 'AbortError' || /timed? ?out|aborted/i.test(text)) {
+    return 'it did not answer in time';
+  }
+  if (/ENOTFOUND|EAI_AGAIN/.test(text)) return 'its address was not found';
+  return 'nothing answered at its address';
+}
+
 export async function requestJson(
   endpoint: HttpEndpoint,
   path: string,

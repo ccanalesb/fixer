@@ -80,6 +80,8 @@ export interface QueryCatalogImagesOptions extends CatalogImageFilters {
   sortByDate?: SortByDate | null;
   /** When present, restricts the result to these keys; an empty list matches nothing. */
   restrictToKeys?: readonly string[] | null;
+  /** With no sort asked for, rows follow this order (a ranked list); keys not in it come last. */
+  orderByKeys?: readonly string[] | null;
   limit?: number;
   offset?: number;
 }
@@ -173,7 +175,13 @@ export function queryCatalogImages(
       : `i.date_taken ${sortByDate === 'oldest' ? 'ASC' : 'DESC'}, i.key ASC`;
 
   let orderSql: string;
-  if (sortByScore === 'desc') {
+  const orderBindings: Binding[] = [];
+  const rankKeys = opts.orderByKeys ?? [];
+  if (sortByScore === null && sortByDate === null && rankKeys.length > 0) {
+    // A bound CASE ladder, so a key containing a quote cannot break the ORDER BY.
+    orderSql = `ORDER BY CASE i.key ${rankKeys.map((_k, i) => `WHEN ? THEN ${i}`).join(' ')} ELSE ${rankKeys.length} END, i.key ASC`;
+    orderBindings.push(...rankKeys.map(String));
+  } else if (sortByScore === 'desc') {
     orderSql = `ORDER BY (s.score IS NULL) ASC, s.score DESC, ${dateTiebreaker}`;
   } else if (sortByScore === 'asc') {
     orderSql = `ORDER BY (s.score IS NULL) ASC, s.score ASC, ${dateTiebreaker}`;
@@ -189,7 +197,7 @@ export function queryCatalogImages(
 
   const rows = db
     .prepare(`SELECT ${SELECT_COLS} ${joinSql} ${whereSql} ${orderSql} LIMIT ? OFFSET ?`)
-    .all(...joinBindings, ...bindings, opts.limit ?? 50, opts.offset ?? 0) as Row[];
+    .all(...joinBindings, ...bindings, ...orderBindings, opts.limit ?? 50, opts.offset ?? 0) as Row[];
 
   return { rows: rows.map(deserializeRow), total: Math.trunc(countRow.cnt) };
 }

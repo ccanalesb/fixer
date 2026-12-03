@@ -37,6 +37,8 @@ export function rowsToCatalogApiImages(rows: readonly Row[]): CatalogImage[] {
     // Deliberately gated on the *score*, not the slug: a slug without a score is
     // meaningless, so both fields drop together.
     out.catalog_score_perspective = cps !== null && csp !== null ? String(csp) : null;
+    const cspName = out.catalog_score_perspective_name ?? null;
+    out.catalog_score_perspective_name = cps !== null && cspName !== null ? String(cspName) : null;
 
     // "Analyzed" means a description row exists, which the LEFT JOIN reports as a
     // non-null summary. An empty summary still counts as analyzed, hence the

@@ -1,7 +1,7 @@
 import { Suspense, act } from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 import { CatalogTab } from '../CatalogTab'
 import {
   CATALOG_FILTER_LABEL_KEYWORD,
@@ -465,6 +465,18 @@ describe('CatalogTab', () => {
     await waitFor(() => expect(pageCalls().every((p) => p.worth_showing === true)).toBe(true))
   })
 
+  it('opens a Rediscover list in its own ranking, with the date sorts still offered', async () => {
+    renderPhotos('/photos?worth_showing=true')
+    expect(await screen.findByRole('heading', { name: 'Worth showing' })).toBeInTheDocument()
+    await waitFor(() => {
+      const last = pageCalls().at(-1)!
+      expect(last.worth_showing).toBe(true)
+      expect(last.sort_by_date).toBeUndefined()
+    })
+    expect(screen.getByRole('option', { name: 'Ranked, as in Rediscover' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Newest first' })).toBeInTheDocument()
+  })
+
   it('shows the photos a perspective carries in Your style, by its name', async () => {
     apiMocks.perspectivesListMock.mockResolvedValue([{ slug: 'street', display_name: 'Street' }])
     renderPhotos('/photos?strongest_for=street')
@@ -502,6 +514,44 @@ describe('CatalogTab', () => {
     expect(usePageUiStore.getState().photosPage).toBe(2)
     expect(pageCalls().every((p) => p.offset === 0 || p.offset === 50)).toBe(true)
     expect(pageCalls().at(-1)).toMatchObject({ decision: 'set_aside', offset: 50 })
+  })
+
+  it('Back with a photo open closes the photo and stays on Photos', async () => {
+    const keys = ['cat-a', 'cat-b']
+    apiMocks.listCatalogMock.mockResolvedValue({ images: keys.map((key, i) => catalogRow(key, i + 1)), total: 2 })
+    mockImageDetailModalDeps()
+    mockImageDetailFilenames(keys)
+    let goBack = () => {}
+    function BackButton() {
+      const navigate = useNavigate()
+      goBack = () => navigate(-1)
+      return null
+    }
+    render(
+      <MemoryRouter initialEntries={['/', '/photos']} initialIndex={1}>
+        <BackButton />
+        <Suspense fallback={null}>
+          <Routes>
+            <Route path="/" element={<p>home page</p>} />
+            <Route path="/photos" element={<CatalogTab />} />
+          </Routes>
+        </Suspense>
+      </MemoryRouter>,
+    )
+    await waitFor(() => expect(screen.getAllByTestId('image-tile')).toHaveLength(2))
+
+    clickTileByKey('cat-a')
+    await expectModalFilename('cat-a.jpg')
+    clickModalNav('next')
+    await expectModalFilename('cat-b.jpg')
+
+    act(() => goBack())
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.queryByText('home page')).toBeNull()
+    expect(screen.getAllByTestId('image-tile')).toHaveLength(2)
+
+    act(() => goBack())
+    expect(await screen.findByText('home page')).toBeInTheDocument()
   })
 
   it('keeps or sets aside a selection in one action, saying Fixer does not learn from it yet', async () => {

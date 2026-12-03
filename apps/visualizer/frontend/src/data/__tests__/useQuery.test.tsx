@@ -98,6 +98,42 @@ describe('useQuery', () => {
     expect(screen.getByText('value:0')).toBeInTheDocument()
   })
 
+  it('does not update a component that never mounted when its fetch settles', async () => {
+    const resources = { first: deferred<number>(), sibling: deferred<number>() }
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    render(
+      <Suspense fallback={<div>loading</div>}>
+        <QueryValue id="first" resources={resources} initialValue={0} />
+        <QueryValue id="sibling" resources={resources} />
+      </Suspense>,
+    )
+    expect(screen.getByText('loading')).toBeInTheDocument()
+
+    await act(async () => {
+      resources.first.resolve(1)
+      await resources.first.promise
+    })
+    expect(errors.mock.calls.flat().join(' ')).not.toMatch(/hasn't mounted yet/)
+
+    await act(async () => {
+      resources.sibling.resolve(2)
+      await resources.sibling.promise
+    })
+    expect(await screen.findByText('value:1')).toBeInTheDocument()
+    errors.mockRestore()
+  })
+
+  it('shows a value that arrived before the component mounted', async () => {
+    const resources = { first: deferred<number>() }
+    resources.first.resolve(1)
+    render(
+      <Suspense fallback={<div>loading</div>}>
+        <QueryValue id="first" resources={resources} initialValue={0} />
+      </Suspense>,
+    )
+    expect(await screen.findByText('value:1')).toBeInTheDocument()
+  })
+
   it('fetches again when its key is invalidated, keeping the old value until the new one arrives', async () => {
     let n = 0
     const next: Deferred<number>[] = [deferred<number>(), deferred<number>()]

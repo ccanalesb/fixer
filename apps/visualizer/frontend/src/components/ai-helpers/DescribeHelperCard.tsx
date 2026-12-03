@@ -7,10 +7,13 @@ import {
   type AiHelpersStatus,
   type DescriptionModel,
 } from '../../services/api'
+import { AddModelForm } from '../providers/AddModelForm'
+import { AddProviderCard } from '../providers/AddProviderCard'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
 import { thumbnailUrl } from '../../utils/imageUrl'
 import {
+  AI_HELPERS_ADD_MODEL_TO,
   AI_HELPERS_ANSWERED,
   AI_HELPERS_CHANGE_MODEL,
   AI_HELPERS_CHOOSE_MODEL,
@@ -32,6 +35,8 @@ import {
   AI_HELPERS_TESTING,
   AI_HELPERS_WHERE,
   AI_LAYER_LABEL,
+  BOTH_VISION_TASKS,
+  type VisionTasks,
 } from '../../constants/strings'
 
 type LastTest = NonNullable<AiHelpersStatus['describe']['last_test']>
@@ -90,7 +95,7 @@ function ConsentBox({ name, onAgree }: { name: string; onAgree: () => Promise<vo
 }
 
 /** Describe and score: its model, its last test with a photo, Test again, and another model saved only if it answers. */
-export function DescribeHelperCard() {
+export function DescribeHelperCard({ tasks = BOTH_VISION_TASKS }: { tasks?: VisionTasks }) {
   const status = useQuery(keys.providers.aiHelpers(), () => AiHelpersAPI.status())
   const models = useQuery(keys.providers.descriptionModels(), () => ProvidersAPI.listDescriptionModels())
   const providers = useQuery(keys.providers.listAll(), () => ProvidersAPI.list())
@@ -121,6 +126,7 @@ export function DescribeHelperCard() {
       }
     })
 
+  const openAiProvider = providers.find((p) => p.protocol !== 'system_one')
   const candidate = models.models.find((m) => modelKey(m) === choice) ?? null
   const candidateProvider = candidate ? providers.find((p) => p.id === candidate.provider_id) : undefined
   const candidateNeedsConsent = candidateProvider?.where === 'online' && !candidateProvider.photo_consent_at
@@ -137,10 +143,10 @@ export function DescribeHelperCard() {
 
   return (
     <Card>
-      <h2 className="text-card-title text-text">{AI_HELPERS_DESCRIBE}</h2>
-      <p className="mb-3 text-sm text-text-secondary">{AI_HELPERS_DESCRIBE_LEAD}</p>
+      <h2 className="text-card-title text-text">{AI_HELPERS_DESCRIBE(tasks)}</h2>
+      <p className="mb-3 text-sm text-text-secondary">{AI_HELPERS_DESCRIBE_LEAD(tasks)}</p>
       {d.provider_id === null ? (
-        <p className="text-sm text-text-secondary">{AI_HELPERS_NO_MODEL}</p>
+        <p className="text-sm text-text-secondary">{AI_HELPERS_NO_MODEL(tasks)}</p>
       ) : (
         <div className="space-y-3">
           <dl className="grid grid-cols-[7rem_1fr] gap-x-3 gap-y-1 text-sm">
@@ -168,6 +174,24 @@ export function DescribeHelperCard() {
           </div>
         </div>
       )}
+
+      {d.provider_id === null &&
+        models.models.length === 0 &&
+        (openAiProvider ? (
+          <div className="mt-5">
+            <h3 className="text-sm font-semibold text-text">{AI_HELPERS_ADD_MODEL_TO(openAiProvider.name)}</h3>
+            <AddModelForm
+              onAdd={async (model) => {
+                await ProvidersAPI.addModel(openAiProvider.id, model)
+                setChoice(modelKey({ provider_id: openAiProvider.id, model_id: model.id }))
+              }}
+            />
+          </div>
+        ) : (
+          <div className="mt-5">
+            <AddProviderCard onCreate={async (payload) => void (await ProvidersAPI.create(payload))} />
+          </div>
+        ))}
 
       {models.models.length > 0 && (
         <div className="mt-5 space-y-3 border-t border-border pt-4">

@@ -7,7 +7,7 @@ import {
 } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ImagesAPI, PerspectivesAPI } from '../../services/api';
-import { ImageDetailModal, ImageTile, fromCatalogListRow, modalPropsFor, useListNav } from '../image-view';
+import { ImageDetailModal, ImageTile, fromCatalogListRow, modalPropsFor, useHistoryListNav } from '../image-view';
 import { Pagination } from '../ui/Pagination';
 import { TileGrid } from '../ui/TileGrid';
 import { useQuery } from '../../data';
@@ -27,6 +27,7 @@ import {
   CATALOG_FILTER_LABEL_SORT_SCORE,
   FILTER_LABEL_SORT_DATE,
   FILTER_SORT_DATE_NEWEST,
+  FILTER_SORT_RANKED,
   FILTER_SORT_DATE_OLDEST,
   CATALOG_FILTER_PRESENCE_ALL,
   CATALOG_FILTER_POSTED_ALL,
@@ -103,6 +104,8 @@ import { forCatalogKind } from '../../utils/catalogKindCopy';
 import { useCatalogKind } from '../../hooks/useCatalogKind';
 
 const LIMIT = 50;
+/** The date sort's value for a Rediscover list in its own order; sends no date sort. */
+const RANKED_SORT = 'ranked';
 
 type CatalogTabProps = {
   /** Fires when the posted / not-posted filter changes (for parent UI, e.g. Analytics cross-link). */
@@ -154,6 +157,9 @@ export function CatalogTab({ onPostedFilterChange }: CatalogTabProps = {}) {
     const sorted = [...perspectivesRows].sort((a, b) => a.slug.localeCompare(b.slug));
     return sorted.map((r) => ({ slug: r.slug, display_name: r.display_name }));
   }, [perspectivesRows]);
+
+  const rediscoverList = useMemo(() => rediscoverListFromSearch(location.search), [location.search]);
+  const inRediscoverList = rediscoverList !== null;
 
   const catalogSchema = useMemo<FilterSchema>(() => {
     const missingLabel =
@@ -334,11 +340,13 @@ export function CatalogTab({ onPostedFilterChange }: CatalogTabProps = {}) {
         key: 'sortByDate',
         label: FILTER_LABEL_SORT_DATE,
         paramName: 'sort_by_date',
-        defaultValue: 'newest',
+        defaultValue: inRediscoverList ? RANKED_SORT : 'newest',
         options: [
+          ...(inRediscoverList ? [{ value: RANKED_SORT, label: FILTER_SORT_RANKED }] : []),
           { value: 'newest', label: FILTER_SORT_DATE_NEWEST },
           { value: 'oldest', label: FILTER_SORT_DATE_OLDEST },
         ],
+        toParam: (v) => (v === RANKED_SORT ? undefined : v),
       },
       {
         type: 'select',
@@ -374,7 +382,7 @@ export function CatalogTab({ onPostedFilterChange }: CatalogTabProps = {}) {
         ],
       },
     ];
-  }, [availableMonths, scorePerspectives, catalogKind, missingCount]);
+  }, [availableMonths, scorePerspectives, catalogKind, missingCount, inRediscoverList]);
 
   const filters = useFilters(catalogSchema, { persistKey: FILTER_PERSIST_KEYS.imagesCatalog });
   const { values: filterValues, rawValues: filterRawValues, toQueryParams, activeCount, setValues } = filters;
@@ -390,7 +398,16 @@ export function CatalogTab({ onPostedFilterChange }: CatalogTabProps = {}) {
     if (Object.keys(patch).length > 0) setValues(patch);
   }, [location.search, setValues]);
 
-  const rediscoverList = useMemo(() => rediscoverListFromSearch(location.search), [location.search]);
+  // A Rediscover list opens in its own ranking; the date sorts stay one click away.
+  const sortByDate = filterValues.sortByDate;
+  const openedList = useRef<string | null>(null);
+  useEffect(() => {
+    const listId = rediscoverList === null ? null : JSON.stringify(rediscoverList);
+    if (listId !== null && listId !== openedList.current) setValues({ sortByDate: RANKED_SORT });
+    if (listId === null && sortByDate === RANKED_SORT) setValues({ sortByDate: 'newest' });
+    openedList.current = listId;
+  }, [rediscoverList, sortByDate, setValues]);
+
   const rediscoverListTitle =
     rediscoverList === null
       ? null
@@ -422,18 +439,19 @@ export function CatalogTab({ onPostedFilterChange }: CatalogTabProps = {}) {
   const catalogPage = useQuery(listQueryKey, () => ImagesAPI.listCatalog(listParams));
   const images = catalogPage.images;
   const total = catalogPage.total;
-  const listNav = useListNav(images.map((im) => im.key));
+  const listNav = useHistoryListNav(images.map((im) => im.key));
   const { open: openPhoto } = listNav;
 
   useEffect(() => {
     const sp = new URLSearchParams(location.search);
     const raw = sp.get('image_key');
     if (!raw) return;
-    openPhoto(raw);
     sp.delete('image_key');
     const next = sp.toString();
-    navigate({ pathname: location.pathname, search: next ? `?${next}` : '' }, { replace: true });
-  }, [location.search, location.pathname, navigate, openPhoto]);
+    const photos = { pathname: location.pathname, search: next ? `?${next}` : '' };
+    navigate(photos, { replace: true });
+    navigate(photos, { state: { openPhoto: raw, photoPushed: true } });
+  }, [location.search, location.pathname, navigate]);
 
   const postedCommitted = filterValues.posted as boolean | undefined;
   useEffect(() => {
