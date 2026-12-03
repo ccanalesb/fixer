@@ -52,7 +52,7 @@ import { fetchWritebackReadout } from './writebackReadout'
 import { frameHeldBack, frameSaysNothing, frameSubstanceQuery, frameVerdictSummary } from './frameSubstance'
 
 function ProfileReadings({ profile }: { profile: CullReviewDetail['profile'] }) {
-  if (profile.level_sets.length === 0) return null
+  if (profile.level_sets.every((s) => s.dimensions.every((d) => d.levels.length === 0))) return null
   return (
     <section>
       <BlockHeading>{IMAGE_DETAILS_PROFILE_READINGS}</BlockHeading>

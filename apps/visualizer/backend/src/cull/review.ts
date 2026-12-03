@@ -77,9 +77,7 @@ export function buildProfileRowReadout(
         return {
           slug: dim.slug,
           name: dim.name,
-          levels: r
-            ? [{ level: r.level, fails: r.fails, strong: r.strong }]
-            : [{ level: 0, fails: false, strong: false }],
+          levels: r ? [{ level: r.level, fails: r.fails, strong: r.strong }] : [],
         };
       }),
     };
