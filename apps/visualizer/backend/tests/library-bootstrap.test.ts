@@ -21,6 +21,7 @@ import {
   setLibraryMeta,
   upgradeLibrarySchema,
 } from '../src/db/library/bootstrap.js';
+import { CHANGED_SINCE_RANKING_META_KEY } from '../src/db/library/ranking-stale.js';
 import { LibraryFixture } from './helpers/library-fixture.js';
 
 /** Every table and index, with each table's columns — the semantic schema. */
@@ -170,6 +171,58 @@ describe.skipIf(!existsSync(config.LIBRARY_DB))('schema parity with the real lib
       real.close();
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('upgrading a version 20 library', () => {
+  let fixture: LibraryFixture;
+
+  beforeEach(() => {
+    fixture = new LibraryFixture();
+    fixture.addImage({ key: 'a', date_taken: '2024-01-02' });
+    fixture.addImage({ key: 'b', date_taken: '2024-01-01' });
+    fixture.addImage({ key: 'hidden', date_taken: '2024-01-02' });
+    for (const key of ['a', 'b', 'hidden']) fixture.addClipEmbedding(key);
+    fixture.addStack(['a', 'hidden'], 'a');
+  });
+
+  afterEach(() => fixture.cleanup());
+
+  /** Bring the fixture back to version 20, then run the server's upgrade on it. */
+  function upgradeFromV20(): string[] {
+    fixture.withDb((db) => {
+      db.exec('DROP TABLE catalog_similarity_seeded');
+      db.pragma('user_version = 20');
+    });
+    const db = openLibraryDb(fixture.dbPath);
+    try {
+      upgradeLibrarySchema(db);
+      expect(db.pragma('user_version', { simple: true })).toBe(LIBRARY_SCHEMA_VERSION);
+      return (
+        db.prepare('SELECT image_key FROM catalog_similarity_seeded ORDER BY image_key').all() as {
+          image_key: string;
+        }[]
+      ).map((r) => r.image_key);
+    } finally {
+      db.close();
+    }
+  }
+
+  it('counts the photos the grid shows as ranked when similarity groups exist', () => {
+    fixture.addSimilarityGroup({ seed_key: 'a', candidates: [{ key: 'b', similarity: 0.95 }] });
+
+    expect(upgradeFromV20()).toEqual(['a', 'b']);
+  });
+
+  it('counts nothing as ranked when there are no similarity groups', () => {
+    expect(upgradeFromV20()).toEqual([]);
+  });
+
+  it('counts nothing as ranked when a change is waiting to be ranked', () => {
+    fixture.addSimilarityGroup({ seed_key: 'a', candidates: [{ key: 'b', similarity: 0.95 }] });
+    fixture.withDb((db) => setLibraryMeta(db, CHANGED_SINCE_RANKING_META_KEY, 'now'));
+
+    expect(upgradeFromV20()).toEqual([]);
   });
 });
 

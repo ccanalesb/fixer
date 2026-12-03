@@ -16,6 +16,7 @@ import { nowIsoUtc } from '../../utils/datetime.js';
 import { upgradeDefaultProfileSlug } from './cull-default-profile-v18.js';
 import { upgradeFolderCatalogSyncColumns } from './folder-catalog-v19.js';
 import { upgradeFolderCatalogSidecarSigColumn } from './folder-catalog-v20.js';
+import { upgradeSimilaritySeededTable } from './similarity-seeded-v21.js';
 import { syncCurrentStagesAfterLibraryWrite } from './cull-sync-stages.js';
 import { seedCullingDefaults } from './cull-profiles.js';
 import { markdownMarksOptional } from './scores.js';
@@ -23,7 +24,7 @@ import { SCORE_FORECAST_QUESTIONS_SQL } from './score-forecast-questions.js';
 import { libraryWrite } from './write.js';
 
 /** `PRAGMA user_version` for a database created by this module. */
-export const LIBRARY_SCHEMA_VERSION = 20;
+export const LIBRARY_SCHEMA_VERSION = 21;
 
 /** The oldest version `upgradeLibrarySchema` can bring forward. */
 const OLDEST_UPGRADABLE_VERSION = 17;
@@ -382,6 +383,10 @@ CREATE TABLE IF NOT EXISTS catalog_similarity_candidates (
 CREATE INDEX IF NOT EXISTS idx_catalog_similarity_candidates_group_rank
     ON catalog_similarity_candidates(group_id, rank);
 
+CREATE TABLE IF NOT EXISTS catalog_similarity_seeded (
+    image_key TEXT PRIMARY KEY
+);
+
 CREATE TABLE IF NOT EXISTS catalog_similarity_rejections (
     key_a TEXT NOT NULL,
     key_b TEXT NOT NULL,
@@ -560,6 +565,7 @@ export function upgradeLibrarySchema(db: Db): void {
     if (version < 18) upgradeDefaultProfileSlug(db);
     if (version < 19) upgradeFolderCatalogSyncColumns(db);
     if (version < 20) upgradeFolderCatalogSidecarSigColumn(db);
+    if (version < 21) upgradeSimilaritySeededTable(db);
     db.pragma(`user_version = ${LIBRARY_SCHEMA_VERSION}`);
     backfillFirstCatalogImportMeta(db);
   }).immediate();
