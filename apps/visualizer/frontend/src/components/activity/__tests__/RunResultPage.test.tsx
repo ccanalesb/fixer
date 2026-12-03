@@ -47,7 +47,7 @@ beforeEach(() => {
 describe('a run’s results page', () => {
   it('opens on every photo of the run, and a number in the summary shows exactly those photos', async () => {
     api.get.mockResolvedValue(
-      makeRun({ status: 'finished', progress: 100, summary: { photos: 4, kept: 1, set_aside: 3, to_do: 0 } }),
+      makeRun({ status: 'finished', progress: 100, summary: { photos: 4, checked: null, kept: 1, set_aside: 3, to_do: 0 } }),
     )
     renderResult()
 
@@ -70,7 +70,7 @@ describe('a run’s results page', () => {
       makeRun({
         status: 'finished',
         progress: 100,
-        summary: { photos: 4, kept: 1, set_aside: 3, to_do: 0 },
+        summary: { photos: 4, checked: null, kept: 1, set_aside: 3, to_do: 0 },
         culling_profiles: { names: ['Weddings'], combine: 'any', chosen_for_run: true },
       }),
     )
@@ -83,7 +83,7 @@ describe('a run’s results page', () => {
 
   it('a stopped run shows what was done and how many are still to do, and Resume continues it', async () => {
     api.get.mockResolvedValue(
-      makeRun({ status: 'stopped', progress: 30, summary: { photos: 4, kept: 1, set_aside: 1, to_do: 2 } }),
+      makeRun({ status: 'stopped', progress: 30, summary: { photos: 4, checked: null, kept: 1, set_aside: 1, to_do: 2 } }),
     )
     api.retry.mockResolvedValue({})
     renderResult()
@@ -103,7 +103,7 @@ describe('a run’s results page', () => {
       makeRun({
         status: 'paused',
         progress: 50,
-        summary: { photos: 4, kept: 1, set_aside: 1, to_do: 2 },
+        summary: { photos: 4, checked: null, kept: 1, set_aside: 1, to_do: 2 },
         pause: {
           layer: 'key',
           message: 'OpenRouter refused the key.',
@@ -132,7 +132,7 @@ describe('a run’s results page', () => {
     api.get.mockResolvedValue(
       makeRun({
         status: 'running',
-        summary: { photos: 120, kept: 30, set_aside: 50, to_do: 40 },
+        summary: { photos: 120, checked: null, kept: 30, set_aside: 50, to_do: 40 },
         preparation: { prepared: 120, photos: 120, archive_prepared: 2400, archive_photos: 20000 },
       }),
     )
@@ -142,6 +142,102 @@ describe('a run’s results page', () => {
     expect(panel.textContent).toContain('Your photos: 120 of 120 prepared.')
     expect(panel.textContent).toContain('Checked 80 of 120.')
     expect(panel.textContent).toContain('The whole archive: 2,400 of 20,000 prepared.')
+  })
+
+  it('a describe run that sets photos aside is named so, and shows what it kept and set aside', async () => {
+    api.get.mockResolvedValue(
+      makeRun({
+        type: 'batch_describe',
+        name: null,
+        decides: true,
+        status: 'finished',
+        progress: 100,
+        summary: { photos: 36, checked: 36, kept: 11, set_aside: 25, to_do: 0 },
+      }),
+    )
+    renderResult()
+
+    expect(await screen.findByRole('heading', { name: /Set aside and describe/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '11 kept' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '25 set aside' })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Set aside' })).toBeTruthy()
+  })
+
+  it('a describe and score run with set aside off is not named after setting aside, and counts no kept photos', async () => {
+    api.get.mockResolvedValue(
+      makeRun({
+        type: 'batch_analyze',
+        name: null,
+        decides: false,
+        status: 'finished',
+        progress: 100,
+        summary: { photos: 28, checked: 28, kept: 28, set_aside: 0, to_do: 0 },
+      }),
+    )
+    renderResult()
+
+    expect(await screen.findByRole('heading', { name: /^Describe and score/ })).toBeTruthy()
+    expect(screen.getByText(/Fixer worked on/).textContent).toBe('Fixer worked on 28 photos.')
+    expect(screen.queryByRole('button', { name: '28 kept' })).toBeNull()
+    expect(screen.queryByRole('tab', { name: 'Kept' })).toBeNull()
+  })
+
+  it('counts every photo of the run, and says how many it checked when the others were already decided', async () => {
+    api.get.mockResolvedValue(
+      makeRun({
+        status: 'finished',
+        progress: 100,
+        summary: { photos: 68, checked: 1, kept: 40, set_aside: 28, to_do: 0 },
+      }),
+    )
+    renderResult()
+
+    expect((await screen.findByText(/^Of /)).textContent).toBe('Of 68 photos, Fixer kept 40 and set aside 28.')
+    expect(screen.getByText('It checked 1 photo; the other 67 were already decided.')).toBeTruthy()
+  })
+
+  it('while running, its counts agree: what is done and what it kept and set aside so far', async () => {
+    api.get.mockResolvedValue(
+      makeRun({
+        status: 'running',
+        progress: 72,
+        current_step: '[cull] Deciding',
+        summary: { photos: 67, checked: 67, kept: 8, set_aside: 28, to_do: 31 },
+      }),
+    )
+    renderResult()
+
+    expect(await screen.findByText('Setting aside')).toBeTruthy()
+    expect(screen.queryByText(/72%/)).toBeNull()
+    expect(screen.getByText(/36 of 67 done/)).toBeTruthy()
+    expect(screen.getByText(/^Of /).textContent).toBe('Of 67 photos, so far Fixer kept 8 and set aside 28. 31 still to do.')
+    expect(screen.queryByText(/checked/i)).toBeNull()
+  })
+
+  it('while a run is choosing its photos, says they are coming', async () => {
+    api.get.mockResolvedValue(
+      makeRun({
+        type: 'batch_describe',
+        decides: false,
+        status: 'running',
+        progress: 0,
+        summary: null,
+        preparation: { prepared: 79, photos: 298, archive_prepared: 120, archive_photos: 692 },
+      }),
+    )
+    renderResult()
+
+    expect(await screen.findByText('Fixer is choosing the photos for this run; they show here once it starts on them.')).toBeTruthy()
+    expect(screen.queryByText(/does not work on a set of photos/)).toBeNull()
+  })
+
+  it('a stopped run with one photo done says that photo is kept', async () => {
+    api.get.mockResolvedValue(
+      makeRun({ status: 'stopped', progress: 30, summary: { photos: 4, checked: 4, kept: 1, set_aside: 0, to_do: 3 } }),
+    )
+    renderResult()
+
+    expect(await screen.findByText('The 1 photo already done is kept; Resume continues with the same request.')).toBeTruthy()
   })
 
   it('leaves out the panel once the archive is prepared', async () => {

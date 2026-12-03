@@ -227,6 +227,7 @@ describe('A photo opened from Photos: its decision, Keep and Set aside', () => {
       stars: 0,
       stars_removed: 0,
       reject: 0,
+      reject_set_aside_by_you: 0,
       reject_removed: 1,
       not_found: 0,
       protected_count: 0,

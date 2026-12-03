@@ -32,9 +32,18 @@ beforeEach(() => {
                 status: 'finished',
                 progress: 100,
                 completed_at: '2026-10-24T18:51:00',
-                summary: { photos: 412, kept: 61, set_aside: 351, to_do: null },
+                summary: { photos: 412, checked: null, kept: 61, set_aside: 351, to_do: null },
               }),
               makeRun({ id: 'prep', type: 'catalog_cache_build', name: null, status: 'finished', photo_run: false, summary: null }),
+              makeRun({
+                id: 'with-write',
+                name: 'Last 3 months',
+                status: 'finished',
+                progress: 100,
+                completed_at: '2026-10-24T18:51:00',
+                summary: { photos: 66, checked: 66, kept: 40, set_aside: 26, to_do: null },
+                follow_ups: [{ id: 'w1', type: 'lr_writeback', status: 'finished' }],
+              }),
             ],
             pagination: {},
           },
@@ -51,14 +60,17 @@ describe('Activity', () => {
     )
     const running = (await screen.findByRole('heading', { name: 'Street 4' })).closest('div.rounded-card') as HTMLElement
     expect(within(running).getByText('Setting aside · 55%')).toBeTruthy()
-    expect(within(running).getByText('412 photos in Street 4')).toBeTruthy()
+    expect(within(running).getByText('412 photos')).toBeTruthy()
     expect(within(running).getByText('Set aside frames not worth your time')).toBeTruthy()
     expect(within(running).getByText('40 kept · 187 set aside')).toBeTruthy()
 
-    expect(await screen.findByText(/Finished · 61 kept, 351 set aside/)).toBeTruthy()
+    expect(await screen.findByText(/412 photos · 61 kept, 351 set aside/)).toBeTruthy()
+    expect(screen.queryByText(/Finished · /)).toBeNull()
+    expect(screen.queryByText(/\d · Finished$/)).toBeNull()
     const links = screen.getAllByRole('link', { name: 'Open result' })
-    expect(links.map((l) => l.getAttribute('href'))).toEqual(['/activity/street-3'])
+    expect(links.map((l) => l.getAttribute('href'))).toEqual(['/activity/street-3', '/activity/with-write'])
     expect(screen.getByText('Preparing your photos')).toBeTruthy()
+    expect(screen.getByText('Then: Write marks to Lightroom · Finished')).toBeTruthy()
 
     api.cancel.mockResolvedValue(undefined)
     fireEvent.click(within(running).getByRole('button', { name: 'Stop' }))

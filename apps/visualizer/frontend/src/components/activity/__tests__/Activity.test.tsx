@@ -55,7 +55,7 @@ describe('the running-work indicator and the finish notice', () => {
 
     api.list.mockResolvedValue({ total: 0, data: [], pagination: {} })
     api.get.mockResolvedValue(
-      makeRun({ status: 'finished', progress: 100, summary: { photos: 412, kept: 63, set_aside: 349, to_do: 0 } }),
+      makeRun({ status: 'finished', progress: 100, summary: { photos: 412, checked: null, kept: 63, set_aside: 349, to_do: 0 } }),
     )
     act(() => socket.emit('job_updated', jobPayload({ status: 'completed', progress: 100 })))
 
