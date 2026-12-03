@@ -125,7 +125,7 @@ describe('walkFolderCatalog', () => {
     expect((await walkFolderCatalog(dir))!.photos).toHaveLength(1);
   });
 
-  it('records directories that cannot be read', async () => {
+  it.skipIf(process.platform === 'win32')('records directories that cannot be read', async () => {
     mkdirSync(join(dir, 'locked'));
     writeFileSync(join(dir, 'locked', 'a.jpg'), 'j');
     chmodSync(join(dir, 'locked'), 0o000);
