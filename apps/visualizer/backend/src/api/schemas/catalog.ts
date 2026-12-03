@@ -99,6 +99,8 @@ export const CatalogListQuery = z
     decision: z.enum(['kept', 'set_aside', 'not_checked']).optional(),
     why: z.enum(['you', 'culling_profile', 'score_forecast']).optional(),
     kept_by_you: z.enum(['true', 'false']).optional(),
+    worth_showing: z.enum(['true']).optional(),
+    strongest_for: z.string().optional(),
   })
   .passthrough()
   .openapi('CatalogListQuery');

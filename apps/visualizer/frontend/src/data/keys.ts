@@ -36,6 +36,8 @@ export const keys = {
     mirror: () => ['identity', 'mirror'] as const,
     postNextAll: () => ['identity', 'post-next'] as const,
     postNext: (sortParam: string | null) => ['identity', 'post-next', sortParam] as const,
+    /** Home's few Worth showing photos. */
+    postNextHome: () => ['identity', 'post-next', 'home'] as const,
   },
   lrWriteback: {
     photo: (imageKey: string) => ['lr-writeback.photo', imageKey] as const,

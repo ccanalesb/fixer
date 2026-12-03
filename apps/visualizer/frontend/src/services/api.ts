@@ -480,6 +480,10 @@ export type CatalogListQueryParams = {
   offset?: number
   cull_catalog?: boolean
   kept_by_you?: boolean
+  /** Only the Worth showing list. */
+  worth_showing?: boolean
+  /** Only the photos this perspective carries in Your style. */
+  strongest_for?: string
 } & Pick<CatalogListQueryFromOpenApi, 'catalog_presence' | 'decision' | 'why'>
 
 function appendCatalogListSearchParams(
@@ -525,6 +529,8 @@ function appendCatalogListSearchParams(
   if (params.why) searchParams.set('why', params.why)
   if (params.kept_by_you === true) searchParams.set('kept_by_you', 'true')
   else if (params.kept_by_you === false) searchParams.set('kept_by_you', 'false')
+  if (params.worth_showing === true) searchParams.set('worth_showing', 'true')
+  if (params.strongest_for) searchParams.set('strongest_for', params.strongest_for)
 }
 
 export const SystemAPI = {

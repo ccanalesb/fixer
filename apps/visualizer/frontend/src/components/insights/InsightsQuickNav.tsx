@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom'
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/Card'
 import {
-  INSIGHTS_QUICK_IDENTITY_DESC,
-  INSIGHTS_QUICK_IDENTITY_TITLE,
+  INSIGHTS_QUICK_REDISCOVER_DESC,
+  INSIGHTS_QUICK_REDISCOVER_TITLE,
+  REDISCOVER_ROUTE,
   INSIGHTS_QUICK_PROCESSING_DESC,
   INSIGHTS_QUICK_PROCESSING_TITLE,
 } from '../../constants/strings'
@@ -10,9 +11,9 @@ import {
 export function InsightsQuickNav() {
   const links = [
     {
-      to: '/identity',
-      title: INSIGHTS_QUICK_IDENTITY_TITLE,
-      desc: INSIGHTS_QUICK_IDENTITY_DESC,
+      to: REDISCOVER_ROUTE,
+      title: INSIGHTS_QUICK_REDISCOVER_TITLE,
+      desc: INSIGHTS_QUICK_REDISCOVER_DESC,
     },
     {
       to: '/processing',

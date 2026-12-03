@@ -5,7 +5,7 @@ import {
   useState,
   useTransition,
 } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ImagesAPI, PerspectivesAPI } from '../../services/api';
 import { ImageDetailModal, ImageTile, fromCatalogListRow, modalPropsFor, useListNav } from '../image-view';
 import { Pagination } from '../ui/Pagination';
@@ -81,7 +81,14 @@ import {
   PHOTOS_WHY_FORECAST,
   PHOTOS_WHY_PROFILE,
   PHOTOS_WHY_YOU,
+  PHOTOS_LIST_STRONGEST_FOR,
+  PHOTOS_LIST_WORTH_SHOWING,
+  REDISCOVER_BACK,
+  REDISCOVER_ROUTE,
+  REDISCOVER_SHOW_ALL_PHOTOS,
+  PHOTOS_ROUTE,
 } from '../../constants/strings';
+import { rediscoverListFromSearch } from '../../routes/photosLink';
 import { CullAPI } from '../../services/api';
 import { DecisionBadge } from '../photos/DecisionBadge';
 import { decisionReason } from '../photos/decision';
@@ -383,13 +390,28 @@ export function CatalogTab({ onPostedFilterChange }: CatalogTabProps = {}) {
     if (Object.keys(patch).length > 0) setValues(patch);
   }, [location.search, setValues]);
 
+  const rediscoverList = useMemo(() => rediscoverListFromSearch(location.search), [location.search]);
+  const rediscoverListTitle =
+    rediscoverList === null
+      ? null
+      : rediscoverList.kind === 'worth_showing'
+        ? PHOTOS_LIST_WORTH_SHOWING
+        : PHOTOS_LIST_STRONGEST_FOR(
+            scorePerspectives.find((p) => p.slug === rediscoverList.perspectiveSlug)?.display_name ??
+              rediscoverList.perspectiveSlug,
+          );
+
   const listParams = useMemo(
     () => ({
       ...toQueryParams(),
+      ...(rediscoverList?.kind === 'worth_showing' ? { worth_showing: true } : {}),
+      ...(rediscoverList?.kind === 'strongest_for'
+        ? { strongest_for: rediscoverList.perspectiveSlug }
+        : {}),
       limit: LIMIT,
       offset: (page - 1) * LIMIT,
     }),
-    [page, toQueryParams],
+    [page, toQueryParams, rediscoverList],
   );
 
   const listQueryKey = useMemo(
@@ -436,6 +458,7 @@ export function CatalogTab({ onPostedFilterChange }: CatalogTabProps = {}) {
     filterValues.flagged,
     filterValues.sortByScore,
     filterValues.sortByDate,
+    rediscoverList,
   ]);
   const prevFilterSignature = useRef(filterSignature);
   useEffect(() => {
@@ -462,7 +485,7 @@ export function CatalogTab({ onPostedFilterChange }: CatalogTabProps = {}) {
     }
   }, [filterValues.keyword, filterValues.colorLabel, filterValues.descriptionSearch, setPage]);
 
-  const hasActiveFilters = activeCount > 0;
+  const hasActiveFilters = activeCount > 0 || rediscoverList !== null;
 
   const minRatingFilter = (() => {
     const raw = filterValues.minRating;
@@ -519,6 +542,23 @@ export function CatalogTab({ onPostedFilterChange }: CatalogTabProps = {}) {
 
   return (
     <div className="space-y-6">
+      {rediscoverListTitle ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border bg-surface px-4 py-3">
+          <div>
+            <h2 className="text-card-title text-text">{rediscoverListTitle}</h2>
+            <p className="text-sm text-text-secondary">{total.toLocaleString('en-US')} photos</p>
+          </div>
+          <div className="flex items-center gap-4 text-sm font-medium">
+            <Link to={REDISCOVER_ROUTE} className="text-accent hover:underline">
+              ‹ {REDISCOVER_BACK}
+            </Link>
+            <Link to={PHOTOS_ROUTE} className="text-accent hover:underline">
+              {REDISCOVER_SHOW_ALL_PHOTOS}
+            </Link>
+          </div>
+        </div>
+      ) : null}
+
       <FilterBar
         schema={catalogSchema}
         filters={filters}

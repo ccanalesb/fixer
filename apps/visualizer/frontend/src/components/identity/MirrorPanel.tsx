@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
   IdentityAPI,
   type MirrorExemplar,
@@ -8,46 +9,47 @@ import {
 } from '../../services/api'
 import { useQuery } from '../../data'
 import { keys } from '../../data/keys'
+import { Button } from '../ui/Button'
 import { Card, CardContent } from '../ui/Card'
 import { ImageDetailModal, modalPropsFor, useListNav } from '../image-view'
 import {
-  IDENTITY_MIRROR_EMPTY,
-  IDENTITY_MIRROR_INTRO,
-  IDENTITY_MIRROR_LOW_COVERAGE,
-  IDENTITY_MIRROR_OTHER_LENSES,
-  IDENTITY_MIRROR_OTHER_LENSES_SUMMARY,
-  IDENTITY_MIRROR_SECTION,
-  IDENTITY_MIRROR_STANDOUT,
-  IDENTITY_MIRROR_WHY_HERE,
+  REDISCOVER_OPEN_IN_PHOTOS,
+  YOUR_STYLE_EMPTY,
+  YOUR_STYLE_EVEN,
+  YOUR_STYLE_INTRO,
+  YOUR_STYLE_LOW_COVERAGE,
+  YOUR_STYLE_NOTES_MENTION,
+  YOUR_STYLE_OTHER,
+  YOUR_STYLE_OTHER_SUMMARY,
+  YOUR_STYLE_STRONGEST_SHARE,
+  YOUR_STYLE_TITLE,
+  YOUR_STYLE_WHY_HERE,
 } from '../../constants/strings'
+import { strongestForPhotosLink } from '../../routes/photosLink'
 import { ExemplarRail } from './ExemplarRail'
+import { STYLE_WORDS_LIMIT, lensStandingInWords, listInWords } from './styleWords'
 
-function formatStatTooltip(section: Pick<MirrorTechniqueSection, 'win_rate' | 'chance_rate' | 'z_score'>): string {
-  const wr = Math.round(section.win_rate * 100)
-  const chance = Math.round(section.chance_rate * 100)
-  return `wins ${wr}% of contests vs ~${chance}% by chance · z=${section.z_score}`
+function shareInWords(section: Pick<MirrorTechniqueSection, 'display_name' | 'win_rate' | 'chance_rate'>): string {
+  return YOUR_STYLE_STRONGEST_SHARE(
+    section.display_name,
+    Math.round(section.win_rate * 100),
+    Math.round(section.chance_rate * 100),
+  )
 }
 
 function MirrorStandoutContext({
   section,
   exemplar,
 }: {
-  section: Pick<MirrorTechniqueSection, 'display_name' | 'win_rate' | 'chance_rate' | 'z_score'>
+  section: Pick<MirrorTechniqueSection, 'display_name' | 'win_rate' | 'chance_rate'>
   exemplar: MirrorExemplar
 }) {
   return (
     <div className="rounded-base border border-accent/40 bg-bg p-3">
-      <p className="text-[11px] uppercase tracking-wider text-accent">{IDENTITY_MIRROR_STANDOUT}</p>
-      <p className="mt-1 text-base font-semibold text-text">
-        {section.display_name} — {exemplar.percentile}th percentile
+      <p className="text-base font-semibold text-text">
+        {lensStandingInWords(exemplar.percentile, section.display_name)}
       </p>
-      <p className="mt-2 text-sm text-text-secondary">
-        Ranks in the top {(100 - exemplar.percentile).toFixed(1)}% of your catalog on this lens
-        {exemplar.purity > 0
-          ? `, and leads its own next-strongest lens by ${exemplar.purity} points (distinctive, not just generally strong).`
-          : '.'}
-      </p>
-      <p className="mt-2 text-xs text-text-tertiary">{formatStatTooltip(section)}</p>
+      <p className="mt-2 text-sm text-text-secondary">{shareInWords(section)}</p>
     </div>
   )
 }
@@ -63,49 +65,40 @@ function TechniqueBlock({
   pageSize?: number
   initialLimit?: number
 }) {
+  const navigate = useNavigate()
+  const words = section.descriptors.slice(0, STYLE_WORDS_LIMIT).map((d) => d.token)
   return (
     <section className="space-y-3" aria-labelledby={`mirror-tech-${section.perspective_slug}`}>
-      <div className="flex flex-wrap items-baseline gap-3">
-        <h3 id={`mirror-tech-${section.perspective_slug}`} className="text-xl font-semibold text-text">
-          {section.display_name}
-        </h3>
-        <span
-          className={`cursor-help border-b border-dotted text-sm font-semibold ${
-            section.leading_not_distinctive
-              ? 'border-border text-text-secondary'
-              : 'border-accent/50 text-accent'
-          }`}
-          title={formatStatTooltip(section)}
-          tabIndex={0}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-baseline gap-2">
+            <h3 id={`mirror-tech-${section.perspective_slug}`} className="text-sm font-semibold text-text">
+              {section.display_name}
+            </h3>
+            <span className="text-sm text-accent">{section.strength_label}</span>
+          </div>
+          <p className="text-sm text-text-secondary">{shareInWords(section)}</p>
+          {words.length > 0 ? (
+            <p className="text-sm text-text-secondary">{YOUR_STYLE_NOTES_MENTION(listInWords(words))}</p>
+          ) : null}
+          {section.leading_not_distinctive ? (
+            <p className="text-sm text-text-tertiary">{YOUR_STYLE_EVEN}</p>
+          ) : null}
+          {section.low_coverage ? (
+            <p className="text-xs text-warning">
+              {YOUR_STYLE_LOW_COVERAGE(Math.round(section.coverage * 100))}
+            </p>
+          ) : null}
+        </div>
+        <Button
+          type="button"
+          variant="primary"
+          size="sm"
+          onClick={() => navigate(strongestForPhotosLink(section.perspective_slug))}
         >
-          {section.strength_label}
-        </span>
-        {section.low_coverage ? (
-          <span className="rounded-full border border-warning/40 bg-warning/10 px-2 py-0.5 text-xs text-warning">
-            {IDENTITY_MIRROR_LOW_COVERAGE.replace('{pct}', String(Math.round(section.coverage * 100)))}
-          </span>
-        ) : null}
+          {REDISCOVER_OPEN_IN_PHOTOS}
+        </Button>
       </div>
-
-      {section.leading_not_distinctive ? (
-        <p className="text-sm text-text-tertiary">
-          No technique clears the bar for a distinctive signature — your strengths are fairly even. This is
-          simply your leading lens.
-        </p>
-      ) : null}
-
-      {section.descriptors.length > 0 ? (
-        <ul className="flex flex-wrap gap-2 text-xs">
-          {section.descriptors.map((d) => (
-            <li
-              key={d.token}
-              className="rounded-full border border-border bg-bg px-2 py-0.5 text-text-secondary"
-            >
-              <span className="font-medium text-text">{d.token}</span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
 
       <ExemplarRail
         perspectiveSlug={section.perspective_slug}
@@ -130,27 +123,27 @@ function OtherLensRow({
   pageSize?: number
   initialLimit?: number
 }) {
+  const navigate = useNavigate()
   return (
     <details className="rounded-base border border-border bg-bg">
       <summary className="flex cursor-pointer list-none flex-wrap items-baseline gap-3 px-4 py-3 marker:content-none">
-        <span className="text-base font-semibold text-text">{lens.display_name}</span>
-        <span
-          className="cursor-help border-b border-dotted border-border text-sm font-semibold text-text-secondary"
-          title={formatStatTooltip(lens)}
-          tabIndex={0}
-        >
-          {lens.strength_label}
-        </span>
-        <span className="text-xs text-text-tertiary">
-          {Math.round(lens.coverage * 100)}% catalog coverage
-        </span>
+        <span className="text-sm font-semibold text-text">{lens.display_name}</span>
+        <span className="text-sm text-text-secondary">{shareInWords(lens)}</span>
         {lens.low_coverage ? (
-          <span className="rounded-full border border-warning/40 bg-warning/10 px-2 py-0.5 text-xs text-warning">
-            {IDENTITY_MIRROR_LOW_COVERAGE.replace('{pct}', String(Math.round(lens.coverage * 100)))}
+          <span className="text-xs text-warning">
+            {YOUR_STYLE_LOW_COVERAGE(Math.round(lens.coverage * 100))}
           </span>
         ) : null}
       </summary>
-      <div className="border-t border-border px-4 pb-4 pt-2">
+      <div className="space-y-3 border-t border-border px-4 pb-4 pt-2">
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          onClick={() => navigate(strongestForPhotosLink(lens.perspective_slug))}
+        >
+          {REDISCOVER_OPEN_IN_PHOTOS}
+        </Button>
         <ExemplarRail
           perspectiveSlug={lens.perspective_slug}
           initialTotal={lens.exemplar_total}
@@ -173,7 +166,7 @@ function MirrorContent({ data }: { data: MirrorResponse }) {
   if (data.sections.length === 0) {
     return (
       <p className="text-sm text-text-secondary" role="status">
-        {IDENTITY_MIRROR_EMPTY}
+        {YOUR_STYLE_EMPTY}
       </p>
     )
   }
@@ -208,7 +201,7 @@ function MirrorContent({ data }: { data: MirrorResponse }) {
       modal.exemplars.find((e) => e.image_key === listNav.openKey) ?? modal.exemplars[0]
     contextSlot = (
       <div>
-        <h3 className="mb-3 text-lg font-semibold text-text">{IDENTITY_MIRROR_WHY_HERE}</h3>
+        <h3 className="mb-3 text-lg font-semibold text-text">{YOUR_STYLE_WHY_HERE}</h3>
         <MirrorStandoutContext section={modal.section} exemplar={exemplar} />
       </div>
     )
@@ -219,10 +212,7 @@ function MirrorContent({ data }: { data: MirrorResponse }) {
 
   return (
     <>
-      <p className="text-sm text-text-secondary">
-        {IDENTITY_MIRROR_INTRO.replace('{count}', data.population.toLocaleString('en-US'))}
-      </p>
-      <div className="space-y-10">
+      <div className="divide-y divide-border [&>*]:py-4 [&>*:first-child]:pt-0">
         {data.sections.map((section) => (
           <TechniqueBlock
             key={section.perspective_slug}
@@ -239,8 +229,8 @@ function MirrorContent({ data }: { data: MirrorResponse }) {
       {data.other_lenses.length > 0 ? (
         <details className="rounded-base border border-border">
           <summary className="cursor-pointer list-none px-4 py-3 marker:content-none">
-            <h3 className="text-lg font-semibold text-text">{IDENTITY_MIRROR_OTHER_LENSES}</h3>
-            <p className="mt-1 text-sm text-text-secondary">{IDENTITY_MIRROR_OTHER_LENSES_SUMMARY}</p>
+            <h3 className="text-sm font-semibold text-text">{YOUR_STYLE_OTHER}</h3>
+            <p className="mt-1 text-sm text-text-secondary">{YOUR_STYLE_OTHER_SUMMARY}</p>
           </summary>
           <div className="space-y-3 border-t border-border px-4 py-4">
             {data.other_lenses.map((lens) => (
@@ -256,10 +246,6 @@ function MirrorContent({ data }: { data: MirrorResponse }) {
             ))}
           </div>
         </details>
-      ) : null}
-
-      {data.meta?.scores_are_advisory ? (
-        <p className="text-xs text-text-tertiary">{data.meta.scores_are_advisory}</p>
       ) : null}
 
       {modal && listNav.openKey ? (
@@ -280,12 +266,15 @@ export function MirrorPanel() {
   const data = useQuery(keys.identity.mirror(), () => IdentityAPI.getMirror())
 
   return (
-    <section className="space-y-3" aria-labelledby="identity-mirror-heading">
-      <h2 id="identity-mirror-heading" className="text-card-title text-text">
-        {IDENTITY_MIRROR_SECTION}
-      </h2>
+    <section className="space-y-3" aria-labelledby="your-style-heading">
       <Card padding="md">
-        <CardContent className="space-y-6 !text-text">
+        <CardContent className="space-y-4 !text-text">
+          <div>
+            <h2 id="your-style-heading" className="text-card-title text-text">
+              {YOUR_STYLE_TITLE}
+            </h2>
+            <p className="text-sm text-text-secondary">{YOUR_STYLE_INTRO}</p>
+          </div>
           <MirrorContent data={data} />
         </CardContent>
       </Card>

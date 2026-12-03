@@ -453,6 +453,25 @@ describe('CatalogTab', () => {
     )
   })
 
+  it('shows only the Worth showing photos a Rediscover link names, with a way back', async () => {
+    apiMocks.listCatalogMock.mockResolvedValue({
+      images: [catalogRow('strong', 1), catalogRow('other', 2)],
+      total: 2,
+    })
+    renderPhotos('/photos?worth_showing=true')
+    expect(await screen.findByRole('heading', { name: 'Worth showing' })).toBeInTheDocument()
+    expect(screen.getByText('2 photos')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Rediscover/ })).toHaveAttribute('href', '/rediscover')
+    await waitFor(() => expect(pageCalls().every((p) => p.worth_showing === true)).toBe(true))
+  })
+
+  it('shows the photos a perspective carries in Your style, by its name', async () => {
+    apiMocks.perspectivesListMock.mockResolvedValue([{ slug: 'street', display_name: 'Street' }])
+    renderPhotos('/photos?strongest_for=street')
+    expect(await screen.findByRole('heading', { name: 'Your style: Street' })).toBeInTheDocument()
+    await waitFor(() => expect(pageCalls().some((p) => p.strongest_for === 'street')).toBe(true))
+  })
+
   it('keeps the filters and the page when a photo is opened and closed, and when Photos is left and reopened', async () => {
     const keys = ['cat-a', 'cat-b', 'cat-c']
     apiMocks.listCatalogMock.mockImplementation(async (params: Record<string, unknown> = {}) =>

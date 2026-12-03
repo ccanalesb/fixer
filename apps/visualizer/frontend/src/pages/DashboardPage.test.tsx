@@ -11,7 +11,8 @@ import {
   SystemAPI,
 } from '../services/api'
 import {
-  EMPTY_BEST_PHOTOS_META,
+  EMPTY_MIRROR_RESPONSE,
+  EMPTY_POST_NEXT_META,
 } from '../__test-utils__/identityFixtures'
 import {
   FIRST_RUN_CHOOSE_FOLDER,
@@ -20,7 +21,8 @@ import {
   INSIGHTS_KPI_SCORING_9_PLUS,
   INSIGHTS_PAGE_TITLE,
   INSIGHTS_SECTION_EXPLORE,
-  INSIGHTS_SECTION_HIGHLIGHTS,
+  WORTH_SHOWING_TITLE,
+  YOUR_STYLE_TITLE,
   INSIGHTS_SECTION_NEXT_ACTIONS,
   INSIGHTS_SECTION_PERSPECTIVE_COVERAGE,
   INSIGHTS_FOOTER_TIMEZONE_FOLDER,
@@ -80,20 +82,20 @@ describe('DashboardPage', () => {
         },
       ],
     })
-    vi.spyOn(IdentityAPI, 'getBestPhotos').mockImplementation(() =>
-      Promise.resolve({
-        items: [],
-        total: 0,
-        meta: EMPTY_BEST_PHOTOS_META,
-      }),
-    )
+    vi.spyOn(IdentityAPI, 'getSuggestions').mockResolvedValue({
+      candidates: [],
+      total: 0,
+      meta: EMPTY_POST_NEXT_META,
+      empty_state: null,
+    })
+    vi.spyOn(IdentityAPI, 'getMirror').mockResolvedValue(EMPTY_MIRROR_RESPONSE)
   })
 
   afterEach(() => {
     vi.restoreAllMocks()
   })
 
-  it('renders insights title and section headings', async () => {
+  it('renders insights title and section headings, with Worth showing and Your style', async () => {
     render(
       <MemoryRouter>
         <Suspense fallback={null}>
@@ -106,22 +108,12 @@ describe('DashboardPage', () => {
       await screen.findByRole('heading', { level: 1, name: INSIGHTS_PAGE_TITLE }),
     ).toBeInTheDocument()
     await waitFor(() => {
-      expect(screen.getByRole('tab', { name: 'Unposted' })).toBeInTheDocument()
+      expect(IdentityAPI.getSuggestions).toHaveBeenCalled()
     })
-    expect(screen.getByRole('tab', { name: 'Posted' })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'All' })).toBeInTheDocument()
-    expect(IdentityAPI.getBestPhotos).toHaveBeenCalledWith(
-      expect.objectContaining({ limit: 8, posted: false }),
-    )
-    expect(IdentityAPI.getBestPhotos).toHaveBeenCalledWith(
-      expect.objectContaining({ limit: 8, posted: true }),
-    )
-    expect(IdentityAPI.getBestPhotos).toHaveBeenCalledWith({ limit: 8 })
     expect(SystemAPI.insightsSummary).toHaveBeenCalled()
     expect(screen.getByRole('link', { name: new RegExp(INSIGHTS_KPI_SCORING_9_PLUS) })).toBeInTheDocument()
-    expect(
-      screen.getByRole('heading', { level: 2, name: INSIGHTS_SECTION_HIGHLIGHTS }),
-    ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: WORTH_SHOWING_TITLE })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: YOUR_STYLE_TITLE })).toBeInTheDocument()
     expect(
       screen.getByRole('heading', { level: 2, name: INSIGHTS_SECTION_NEXT_ACTIONS }),
     ).toBeInTheDocument()
