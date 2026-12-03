@@ -116,7 +116,13 @@ function stageReadiness(kind: StageKind, s: ResolveStageResult): Readiness {
     case 'removed':
       return notReady(`${who} uses a provider that was removed.`, 'ai_helpers');
     case 'converting':
-      return notReady(`${who}'s model is still being prepared on this Mac.`, 'ai_helpers');
+      // Not a stop: the run waits for it, and nothing else runs on a photo before culling.
+      return {
+        ready: true,
+        message: `${who} waits for ${s.model ?? 'its model'}, still being prepared on this Mac. Nothing else runs on a photo before it.`,
+        repair: null,
+        provider_id: null,
+      };
     case 'no_questions':
       return notReady(`${who} has no questions yet.`, 'criteria');
     default:
@@ -287,9 +293,12 @@ export async function planWorkRequest(db: Db, request: WorkRequest): Promise<Wor
         active: current.culling_profiles.some((c) => c.profile_slug === p.slug),
       }))
     : [];
-  const cullReadiness = [stageReadiness('culling_profile', resolved.culling_profile), stageReadiness('score_forecast', resolved.score_forecast)].find(
-    (r) => !r.ready,
-  ) ?? READY;
+  const stageReadinesses = [
+    stageReadiness('culling_profile', resolved.culling_profile),
+    stageReadiness('score_forecast', resolved.score_forecast),
+  ];
+  const cullReadiness =
+    stageReadinesses.find((r) => !r.ready) ?? stageReadinesses.find((r) => r.message !== null) ?? READY;
   const cullModel = [stageModelLabel(resolved.culling_profile), stageModelLabel(resolved.score_forecast)]
     .filter((x): x is string => x !== null)
     .join(' · ');

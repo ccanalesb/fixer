@@ -9,6 +9,7 @@ import { decideAndStorePhoto, type CullContext } from '../../cull/persist.js';
 import { selectPhotosToCull } from '../../cull/select.js';
 import { CullingModels, resolveStageModelIds, stageModelsFrom, stagesOn } from '../../cull/stage-models.js';
 import { resolveLibraryStages, throwIfStageProblem } from '../../cull/stage-resolver.js';
+import { CullingModelPreparingError } from '../interruption.js';
 import { isRunChoice, pipelineSettingForRun, readRunProfileChoice } from '../../cull/run-pipeline.js';
 import { syncCurrentStages, syncStagesForPipeline } from '../../db/library/cull-sync-stages.js';
 import type { PhotoDecision, StageKind } from '../../cull/types.js';
@@ -90,6 +91,8 @@ export async function runCullPass(
   const pipeline = pipelineSettingForRun(db, readRunProfileChoice(metadata));
   const on = stagesOn(pipeline.config);
   const resolved = resolveLibraryStages(db, { config: pipeline.config });
+  const preparing = [resolved.culling_profile, resolved.score_forecast].find((s) => s.on && s.problem === 'converting');
+  if (preparing) throw new CullingModelPreparingError(preparing.model ?? 'The culling model');
   throwIfStageProblem(resolved);
   const stageModels = stageModelsFrom(resolved);
   const modelIds = await resolveStageModelIds(stageModels, on, readStoredStageModelIds(db));

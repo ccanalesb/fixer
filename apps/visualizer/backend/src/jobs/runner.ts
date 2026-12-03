@@ -18,7 +18,7 @@ import {
 } from '../db/jobs/jobs.js';
 import { CHECKPOINT_VERSION } from './checkpoint.js';
 import type { AiFailure } from '../providers/ai-failure.js';
-import { AI_PAUSE_META_KEY, AI_WAIT_META_KEY, interruptionFor } from './interruption.js';
+import { AI_PAUSE_META_KEY, AI_WAIT_META_KEY, cullingModelWait, interruptionFor } from './interruption.js';
 
 export type EmitProgress = (jobId: string, progress: number, currentStep: string) => void;
 
@@ -225,6 +225,19 @@ export class JobRunner {
         `Waiting for ${outcome.wait.provider_name ?? 'the AI service'}'s limit to reset, until ${outcome.wait.until} (${failure.detail})`,
       );
     }
+    this.clearCancelRegistration(jobId);
+  }
+
+  /** Make the run wait for its culling model to finish preparing; a cancel that landed meanwhile wins. */
+  waitForCullingModel(jobId: string, model: string): void {
+    const row = getJob(this.db, jobId, { logsLimit: 0 });
+    if (!row || row.status === 'cancelled') {
+      this.clearCancelRegistration(jobId);
+      return;
+    }
+    updateJobStatus(this.db, jobId, 'waiting');
+    this.mergeMetadata(jobId, { [AI_WAIT_META_KEY]: cullingModelWait(model), [AI_PAUSE_META_KEY]: null });
+    addJobLog(this.db, jobId, 'info', `Waiting for ${model} to finish preparing on this Mac`);
     this.clearCancelRegistration(jobId);
   }
 

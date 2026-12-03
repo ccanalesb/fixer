@@ -44,12 +44,40 @@ export interface AiPause {
 }
 
 export interface AiWait {
-  reason: 'limit' | 'ai_helper';
+  /** `culling_model`: the culling model is still being prepared on this Mac. */
+  reason: 'limit' | 'ai_helper' | 'culling_model';
   /** For a limit: when the run goes on. */
   until: string | null;
   provider_id: string | null;
   provider_name: string | null;
+  /** For the culling model: the model being prepared. */
+  model?: string | null;
   since: string;
+}
+
+/**
+ * Thrown before any photo is culled when a culling stage's model is still being prepared in this
+ * app: nothing else runs on a photo before culling, so the run waits for the model.
+ */
+export class CullingModelPreparingError extends Error {
+  readonly model: string;
+
+  constructor(model: string) {
+    super(`${model} is still being prepared on this Mac`);
+    this.name = 'CullingModelPreparingError';
+    this.model = model;
+  }
+}
+
+export function cullingModelWait(model: string, nowMs: number = Date.now()): AiWait {
+  return {
+    reason: 'culling_model',
+    until: null,
+    provider_id: null,
+    provider_name: null,
+    model,
+    since: new Date(nowMs).toISOString(),
+  };
 }
 
 function providerFacts(providerId: string | null): { name: string | null; where: ProviderWhere | null } {
@@ -149,5 +177,7 @@ export function readAiPause(meta: Record<string, unknown> | null | undefined): A
 
 export function readAiWait(meta: Record<string, unknown> | null | undefined): AiWait | null {
   const v = record(meta?.[AI_WAIT_META_KEY]);
-  return v && (v.reason === 'limit' || v.reason === 'ai_helper') ? (v as unknown as AiWait) : null;
+  return v && (v.reason === 'limit' || v.reason === 'ai_helper' || v.reason === 'culling_model')
+    ? (v as unknown as AiWait)
+    : null;
 }
