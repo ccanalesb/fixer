@@ -107,7 +107,16 @@ export async function runCatalogSyncPass(
   ctx: PassContext,
 ): Promise<CatalogSyncStageResult | null> {
   const prefix = ctx.logPrefix;
+  // A sync Fixer started on its own is not the photographer's work: one that cannot read the
+  // archive this time ends quietly, saying why, and the next one tries again.
+  const automatic = ctx.settle === 'job' && metadata['automatic'] === true;
+  const endQuietly = (message: string): null => {
+    runner.log(jobId, 'warning', `${prefix}status=skipped ${message}`);
+    runner.completeJob(jobId, { skipped: true, error: message, added: 0, stale: 0 });
+    return null;
+  };
   const unrunnable = (message: string, missingPath?: string): CatalogSyncStageResult | null => {
+    if (automatic) return endQuietly(message);
     if (ctx.settle === 'job') {
       runner.failJob(jobId, message, 'warning');
       return null;
@@ -157,6 +166,7 @@ export async function runCatalogSyncPass(
       runner.log(jobId, 'warning', `${prefix}status=failed error=${message}`);
       return { failed: true, error: message, added: 0, stale: 0 };
     }
+    if (automatic) return endQuietly(message);
     // A locked or unreadable catalog is the user's own setup, not a defect here.
     runner.failJob(jobId, message, isSyncError ? 'warning' : failureSeverityFromError(e));
     return null;

@@ -75,4 +75,16 @@ describe('the running-work indicator and the finish notice', () => {
     })
     expect(api.get).not.toHaveBeenCalled()
   })
+
+  it('stays quiet when a sync Fixer started on its own finishes', async () => {
+    api.list.mockResolvedValue({ total: 0, data: [], pagination: {} })
+    renderOnRediscover()
+    await screen.findByText('Activity')
+    act(() => {
+      socket.emit('job_updated', jobPayload({ id: 's', type: 'catalog_sync', status: 'running', metadata: { automatic: true } }))
+      socket.emit('job_updated', jobPayload({ id: 's', type: 'catalog_sync', status: 'completed', metadata: { automatic: true } }))
+    })
+    expect(api.get).not.toHaveBeenCalled()
+    expect(screen.getByText('Activity')).toBeTruthy()
+  })
 })

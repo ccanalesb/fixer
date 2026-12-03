@@ -32,6 +32,7 @@ export const keys = {
   cullingModels: () => ['culling-models'] as const,
   frameSubstance: (imageKey: string) => ['frameSubstance', imageKey] as const,
   dashboard: () => ['dashboard'] as const,
+  newShoot: () => ['review-and-start.new-shoot'] as const,
   identity: {
     mirror: () => ['identity', 'mirror'] as const,
     postNextAll: () => ['identity', 'post-next'] as const,
@@ -125,6 +126,11 @@ export function perspectivesChanged(): void {
 export function catalogCacheChanged(): void {
   invalidateAll(keys.catalog.cache.stats())
   invalidateAll(prefixOf(keys.catalog.cache.pipelineStatus(), 1))
+}
+
+/** Invalidate the new shoot Home offers: a sync may have found photos, and a run makes them no longer new. */
+export function newShootChanged(): void {
+  invalidateAll(keys.newShoot())
 }
 
 /** Invalidate first-run signals and related dashboard / catalog summaries after import jobs move. */

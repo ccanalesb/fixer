@@ -499,12 +499,14 @@ export function getPendingJobs(db: Db): JobRow[] {
 
 /** A job another run queued as its follow-up carries that run's id under this metadata key. */
 const PART_OF_RUN_SQL = "(CASE WHEN json_valid(metadata) THEN json_extract(metadata, '$.part_of_run') END)";
-const TOP_LEVEL_RUN_SQL = `${PART_OF_RUN_SQL} IS NULL`;
+/** A sync Fixer started on its own carries this metadata flag; it is housekeeping, not a run. */
+const AUTOMATIC_SQL = "(CASE WHEN json_valid(metadata) THEN json_extract(metadata, '$.automatic') END)";
+const TOP_LEVEL_RUN_SQL = `${PART_OF_RUN_SQL} IS NULL AND COALESCE(${AUTOMATIC_SQL}, 0) = 0`;
 const ACTIVE_SQL = "status IN ('running', 'pending')";
 
 /**
- * Jobs that are runs in their own right (not another run's follow-up), newest
- * first: the active ones, or every other one.
+ * Jobs that are runs in their own right (not another run's follow-up, nor a
+ * sync Fixer started on its own), newest first: the active ones, or every other one.
  */
 export function listRunJobs(
   db: Db,

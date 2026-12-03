@@ -6033,6 +6033,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/review-and-start/new-shoot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Photos found on sync since the last run */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NewShootResponse"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Draft kept: the last run's choices with the new shoot as the scope */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkRequestResponse"];
+                    };
+                };
+                /** @description No photos were found since the last run */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NoNewShootError"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/identity/best-photos": {
         parameters: {
             query?: never;
@@ -7795,6 +7876,24 @@ export interface components {
                 label: string;
                 photos: number;
             }[];
+        };
+        NewShootResponse: {
+            shoot: components["schemas"]["NewShoot"];
+        };
+        NewShoot: {
+            count: number;
+            when: string | null;
+            first_date: string | null;
+            last_date: string | null;
+            folder: string | null;
+            folder_name: string | null;
+            found_at: string;
+            label: string;
+        } | null;
+        NoNewShootError: {
+            error: string;
+            /** @enum {string} */
+            code: "no_new_shoot";
         };
         IdentityBestPhotosResponse: {
             items: components["schemas"]["IdentityBestPhotoItem"][];
