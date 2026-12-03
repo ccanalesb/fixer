@@ -2,6 +2,7 @@
  * Runs API models: a run is a top-level job as the photographer follows it.
  */
 import { z } from '@hono/zod-openapi';
+import { CriteriaMadeUnder } from './criteria.js';
 import { PaginationMeta } from './pagination.js';
 
 export const RunStatus = z
@@ -69,6 +70,9 @@ export const Run = z
     provider_model: z.string().nullable(),
     photo_run: z.boolean(),
     summary: RunSummary.nullable(),
+    criteria: CriteriaMadeUnder.nullable().openapi({
+      description: "On a run's own page, for a run that decides photos: the criteria they were decided under",
+    }),
     follow_ups: z.array(RunFollowUp),
     pause: RunPause.nullable(),
     wait: RunWait.nullable(),

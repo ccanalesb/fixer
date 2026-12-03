@@ -12,6 +12,7 @@ import { selectPhotosToCull } from '../cull/select.js';
 import type { StageKind } from '../cull/types.js';
 import { listCullProfiles } from '../db/library/cull-profiles-read.js';
 import { seedCullingDefaults } from '../db/library/cull-profiles.js';
+import { listCulledImageKeys } from '../db/library/cull-verdicts.js';
 import { listPerspectives } from '../db/library/scores.js';
 import {
   resolveDateWindow,
@@ -61,6 +62,11 @@ export interface WorkPlan {
     forecast: boolean;
     model: string | null;
     readiness: Readiness;
+    redecide_only: boolean;
+    /** Photos in scope decided again from stored answers, no AI. */
+    redecided: number;
+    /** Photos in scope whose stored answers are out of date: they need new answers from the AI. */
+    answers_needed: number;
   };
   describe: CapabilityCounts & { chosen: boolean; model: PlanModel; readiness: Readiness };
   score: CapabilityCounts & {
@@ -197,9 +203,9 @@ function describeWorkKeys(db: Db, request: WorkRequest, pairs: [string, string][
   return selectKeysWithDescribeWork(db, { force: request.redo.describe }, pairs);
 }
 
-function cullWork(db: Db, keys: readonly string[]): string[] {
+function cullWork(db: Db, keys: readonly string[]): { keys: string[]; needsAnswers: Set<string> } {
   const { pipeline, modelIds, stages } = readCurrentStages(db);
-  return selectPhotosToCull(db, { pipeline, stages, scoreForecastAvailable: modelIds.score_forecast !== null }, keys).keys;
+  return selectPhotosToCull(db, { pipeline, stages, scoreForecastAvailable: modelIds.score_forecast !== null }, keys);
 }
 
 export async function planWorkRequest(db: Db, request: WorkRequest): Promise<WorkPlan> {
@@ -220,8 +226,20 @@ export async function planWorkRequest(db: Db, request: WorkRequest): Promise<Wor
   const nonVoid = scopePairs(db, request, { excludeVoidSubstance: true }).map(([k]) => k);
   let cullNew = 0;
   let cullReused = 0;
-  if (cullOn) {
-    const undecided = cullWork(db, nonVoid);
+  let redecided = 0;
+  let answersNeeded = 0;
+  if (cullOn && request.redecide_only) {
+    const culled = new Set(listCulledImageKeys(db));
+    const { needsAnswers } = cullWork(db, nonVoid);
+    const decided = nonVoid.filter((k) => culled.has(k));
+    answersNeeded = decided.filter((k) => needsAnswers.has(k)).length;
+    redecided = decided.length - answersNeeded;
+    cullReused = nonVoid.length - decided.length;
+  } else if (cullOn) {
+    const work = cullWork(db, nonVoid);
+    const undecided = work.keys;
+    answersNeeded = undecided.filter((k) => work.needsAnswers.has(k)).length;
+    redecided = undecided.length - answersNeeded;
     cullReused = nonVoid.length - undecided.length;
     const withWork = new Set([...describeNew, ...scoreNew]);
     const runsOnAll = request.redo.cull || (!request.describe && !request.score);
@@ -260,7 +278,7 @@ export async function planWorkRequest(db: Db, request: WorkRequest): Promise<Wor
 
   const describeReadiness = request.describe ? vision.readiness : READY;
   const scoreLineReadiness = request.score ? scoreReadiness : READY;
-  const ready = cullReadiness.ready && describeReadiness.ready && scoreLineReadiness.ready;
+  const ready = (request.redecide_only || cullReadiness.ready) && describeReadiness.ready && scoreLineReadiness.ready;
 
   return {
     photos,
@@ -269,9 +287,12 @@ export async function planWorkRequest(db: Db, request: WorkRequest): Promise<Wor
       profiles,
       forecast: on.score_forecast,
       model: cullModel || null,
-      readiness: cullOn ? cullReadiness : READY,
+      readiness: cullOn && !request.redecide_only ? cullReadiness : READY,
       reused: cullReused,
       new: cullNew,
+      redecide_only: request.redecide_only,
+      redecided,
+      answers_needed: answersNeeded,
     },
     describe: {
       chosen: request.describe,

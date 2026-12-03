@@ -9,7 +9,7 @@ import {
   CULLING_FIX_IN_PROVIDERS,
   ACTIVITY_ROUTE,
   AI_HELPERS_STAGE_ROUTE,
-  PROCESSING_SETTINGS_STAGE_ROUTE,
+  AI_HELPERS_CULLING_MODEL_ROUTE,
   STAGE_DIALOG_TURN_BACK_ON,
   STAGE_DIALOG_TURN_OFF,
 } from '../../constants/strings'
@@ -40,7 +40,7 @@ export function StageFixLink({
   }
   if (problem === 'no_questions') {
     return (
-      <Link to={PROCESSING_SETTINGS_STAGE_ROUTE(stage)} className={LINK_BUTTON} onClick={onClick}>
+      <Link to={AI_HELPERS_CULLING_MODEL_ROUTE(stage)} className={LINK_BUTTON} onClick={onClick}>
         {label ?? CULLING_CREATE_QUESTIONS}
       </Link>
     )

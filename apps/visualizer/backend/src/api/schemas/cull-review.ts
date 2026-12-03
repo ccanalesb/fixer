@@ -10,6 +10,7 @@ export const CullUserActionSchema = z.enum([
 export const DecidingCriterionSchema = z
   .object({
     kind: z.enum(['culling_profile', 'score_forecast']),
+    subject: z.string().openapi({ description: "The culling profile's slug, or `forecast`: where Criteria edits it" }),
     name: z.string().nullable().openapi({ description: "The culling profile's name; null for the Forecast" }),
     version: z.number().int().nullable(),
     is_current: z.boolean(),

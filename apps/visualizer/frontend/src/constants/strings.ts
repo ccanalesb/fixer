@@ -8,7 +8,6 @@ export const countOf = (n: number, one: string, many: string): string =>
 // Navigation
 export const NAV_INSIGHTS = 'Insights'
 export const NAV_PHOTOS = 'Photos'
-export const NAV_PROCESSING = 'Processing'
 export const NAV_REDISCOVER = 'Rediscover'
 export const REDISCOVER_ROUTE = '/rediscover'
 export const NAV_SETTINGS = 'Settings'
@@ -71,13 +70,13 @@ export const LABEL_SCORES_PERSPECTIVES = 'Perspectives'
 export const SCORES_LOADING_PERSPECTIVES = 'Loading perspectives…'
 export const SCORES_FORCE_SAME_RUBRIC = 'Force re-score same rubric revision'
 export const SCORES_EMPTY_HINT =
-  'No critique scores for this image yet. Run scoring from the button below or use Processing → Descriptions to batch score.'
+  'No critique scores for this image yet. Run scoring from the button below or use Review and start to score many photos.'
 export const SCORES_VERSION_HISTORY = 'Version history'
 export const SCORES_LOADING_HISTORY = 'Loading history…'
 export const SCORES_NO_PRIOR_VERSIONS = 'No prior versions.'
 export const SCORES_OUTPUT_REPAIRED = 'Output was repaired before save'
 export const SCORES_NO_ACTIVE_PERSPECTIVES =
-  'No active perspectives to score. Add perspectives in Processing.'
+  'No active perspectives to score. Add perspectives in Criteria.'
 export const SCORES_FAILED_GENERIC = 'Scoring failed'
 export const LABEL_FOLDER = 'Folder'
 export const LABEL_SOURCE = 'Source'
@@ -116,7 +115,7 @@ export const BACKEND_DISCONNECTED_BANNER_BODY =
   'Lost connection to the server. New data may not load until the backend responds again. The app will keep retrying in the background.'
 export const BACKEND_BUSY_BANNER_TITLE = 'Backend busy'
 export const BACKEND_BUSY_BANNER_BODY =
-  'A background job is keeping the server busy. Pages may load slowly — cancel the job from Processing if you need the API back sooner. The app will keep retrying.'
+  'A background job is keeping the server busy. Pages may load slowly — cancel the job from Activity if you need the API back sooner. The app will keep retrying.'
 export const MSG_ERROR_PREFIX = 'Error:'
 
 // Generic Labels
@@ -144,7 +143,7 @@ export const DASHBOARD_MISSING = 'Missing'
 // Insights home (Phase 9)
 export const INSIGHTS_PAGE_TITLE = 'Insights'
 export const INSIGHTS_PAGE_SUBTITLE =
-  'Actionable catalog signals — top highlights, next steps, and shortcuts to Identity and Processing.'
+  'Actionable catalog signals — top highlights, next steps, and shortcuts to Rediscover and Criteria.'
 export const INSIGHTS_SECTION_SCORES = 'Scores & style'
 export const INSIGHTS_SECTION_NEXT_ACTIONS = 'Next actions'
 export const INSIGHTS_SECTION_PERSPECTIVE_COVERAGE = 'Perspective coverage'
@@ -156,8 +155,8 @@ export const INSIGHTS_FOOTER_TIMEZONE_FOLDER =
 export const INSIGHTS_QUICK_REDISCOVER_TITLE = 'Rediscover'
 export const INSIGHTS_QUICK_REDISCOVER_DESC =
   'Strong photos you haven’t posted, and what your best photos have in common.'
-export const INSIGHTS_QUICK_PROCESSING_TITLE = 'Processing'
-export const INSIGHTS_QUICK_PROCESSING_DESC = 'Matching, descriptions, scoring jobs, and perspectives.'
+export const INSIGHTS_QUICK_CRITERIA_TITLE = 'Criteria'
+export const INSIGHTS_QUICK_CRITERIA_DESC = 'Culling profiles, the Forecast and perspectives, with every version kept.'
 export const INSIGHTS_KPI_CATALOG_DESC = 'Lightroom Classic catalog entries'
 export const INSIGHTS_KPI_CATALOG_DESC_FOLDER = 'Photos in the folder'
 export const CATALOG_FILTER_LABEL_MIN_SCORE_ACTIVE = 'Min score (any active perspective)'
@@ -183,7 +182,7 @@ export const STACK_SUGGESTIONS_PAGE_TITLE = 'Stacks to confirm'
 export const STACK_SUGGESTIONS_PAGE_SUBTITLE =
   'Catalog similarity found images that belong together but were never grouped by date_taken.'
 export const STACK_SUGGESTIONS_EMPTY =
-  'No pending stack suggestions. Run catalog similarity from Processing when new images are embedded.'
+  'No pending stack suggestions. Run catalog similarity from Settings → Catalog cache when new images are embedded.'
 export const STACK_SUGGESTIONS_ACCEPT = 'Confirm stack'
 export const STACK_SUGGESTIONS_REJECT = 'Reject'
 export const STACK_SUGGESTIONS_TIME_GAP_SECONDS = (seconds: number) =>
@@ -284,7 +283,7 @@ export const CLIP_CONFIRM_JOB_IF_EMBED =
 export const CLIP_CONFIRM_JOB_NEEDS_INTERNET = 'That step needs an internet connection.'
 export const INSIGHTS_ACTION_FINISH_PASS = 'Undescribed + unscored'
 export const INSIGHTS_ACTION_FINISH_PASS_DESC =
-  'Images with no current score — run a score pass on Processing.'
+  'Images with no current score — run a score pass from Review and start.'
 export const INSIGHTS_COVERAGE_INACTIVE = 'Inactive'
 export const INSIGHTS_LINK_CATALOG = '/photos'
 export const INSIGHTS_LINK_SCORING_9_PLUS = '/photos?min_score_on_active=9'
@@ -635,11 +634,9 @@ export const PROCESSING_OPEN_ACTIVITY = 'Open Activity'
 export const ACTIVITY_ROUTE = '/activity'
 /** One run's results page. */
 export const RUN_RESULT_ROUTE = (runId: string) => `/activity/${encodeURIComponent(runId)}`
-export const PROCESSING_SETTINGS_ROUTE = '/processing?tab=settings'
-/** Processing → Settings, scrolled to a culling stage's row in Culling models. */
-export const PROCESSING_SETTINGS_STAGE_ROUTE = (stage: 'culling_profile' | 'score_forecast') =>
-  `/processing?tab=settings#stage-${stage}`
-export const PROCESSING_CATALOG_CACHE_ROUTE = '/processing?tab=cache'
+export const PROCESSING_SETTINGS_ROUTE = '/settings'
+export const CATALOG_CACHE_SECTION_ID = 'catalog-cache'
+export const PROCESSING_CATALOG_CACHE_ROUTE = `/settings#${CATALOG_CACHE_SECTION_ID}`
 
 /** Catalog Cache tab — composite pipeline + Advanced stage triggers (Phase 08 / CACHE-01). */
 export const CATALOG_CACHE_BUILD_CTA = 'Build catalog cache'
@@ -871,11 +868,13 @@ export const DECISION_FORECAST_VERSION = (version: number | null) =>
 export const DECISION_PROFILE_VERSION = (name: string | null, version: number | null) =>
   `${name ? `Culling profile “${name}”` : 'Culling profile'}${version === null ? '' : ` v${version}`}`
 export const DECISION_DECIDED_BY = (criterion: string) => `Decided by ${criterion}.`
+export const DECISION_CRITERION_HISTORY = (version: number | null) =>
+  version === null ? 'See its history' : `See v${version} in its history`
 export const DECISION_EARLIER_VERSION = 'This is an earlier version; the current one may decide differently.'
 export const DECISION_OPEN_CRITERION = (criterion: string) => `Open ${criterion}`
 export const DECISION_CLOSE_CRITERION = (criterion: string) => `Hide ${criterion}`
 export const DECISION_CRITERION_TEXT_UNKNOWN = 'The text of this version is no longer stored.'
-export const DECISION_EDIT_CRITERIA = 'Edit criteria in Processing → Perspectives'
+export const DECISION_EDIT_CRITERIA = 'Edit criteria in Criteria'
 export const PHOTOS_FILTER_DECISION = 'Decision'
 export const PHOTOS_FILTER_WHY = 'Why'
 export const PHOTOS_FILTER_KEPT_BY_YOU = 'Kept by you'
@@ -1090,12 +1089,12 @@ export const CULLING_MODEL_NOT_READY = "Its model isn't ready"
 export const CULLING_FIX_IN_PROVIDERS_LINK = 'fix it in AI helpers'
 export const TASK_ASSIGNMENTS_HEADING = 'Who answers each task'
 export const TASK_ASSIGNMENTS_LEAD =
-  'Pick a provider and one of its models. Culling stages are turned on in Settings.'
+  'Pick a provider and one of its models. Culling stages are turned on under Culling models.'
 export const TASK_DESCRIPTIONS = 'Descriptions'
 export const TASK_DESCRIPTIONS_SUB = 'Also used by AI score'
 export const TASK_CULLING_STAGE_SUB = 'Culling stage'
 export const TASK_FALLBACK_LABEL = 'If it fails, try next'
-export const TASK_OFF_IN_SETTINGS = 'Off in Settings'
+export const TASK_OFF_IN_SETTINGS = 'Off under Culling models'
 export const TASK_TURN_ON_IN_SETTINGS = 'Turn on'
 export const THIS_APP_CARD_TITLE = 'This app'
 export const THIS_APP_CARD_LEAD =
@@ -1140,10 +1139,9 @@ export const SCORE_FORECAST_EDIT_QUESTIONS = 'Edit them in Perspectives → Scor
 export const SCORE_FORECAST_SKIPPED = (names: string[]) =>
   `Not created, their scoring bands could not be read: ${names.join(', ')}.`
 export const STAGE_NO_QUESTIONS = 'no Score forecast questions yet'
-/** Processing → Perspectives, opened at the Score forecast questions. */
-export const SCORE_FORECAST_QUESTIONS_ID = 'score-forecast-questions'
-export const SCORE_FORECAST_QUESTIONS_ROUTE = `/processing?tab=perspectives#${SCORE_FORECAST_QUESTIONS_ID}`
-export const CULLING_PROFILES_ROUTE = '/processing?tab=perspectives'
+/** Criteria, opened at the Forecast. */
+export const SCORE_FORECAST_QUESTIONS_ROUTE = '/criteria#forecast'
+export const CULLING_PROFILES_ROUTE = '/criteria#culling-profiles'
 
 // Perspectives → Score forecast questions
 export const SFQ_SECTION = 'Score forecast questions'
@@ -1187,6 +1185,9 @@ export const AI_HELPERS_THIS_APP_ROUTE = `${AI_HELPERS_ROUTE}#${THIS_APP_SECTION
 /** AI helpers, advanced part, scrolled to a culling stage row in Who answers each task. */
 export const AI_HELPERS_STAGE_ROUTE = (stage: 'culling_profile' | 'score_forecast') =>
   `${AI_HELPERS_ROUTE}#task-${stage}`
+/** AI helpers, advanced part, scrolled to a culling stage's row in Culling models. */
+export const AI_HELPERS_CULLING_MODEL_ROUTE = (stage: 'culling_profile' | 'score_forecast') =>
+  `${AI_HELPERS_ROUTE}#stage-${stage}`
 export const PROVIDERS_GROUP_OPENAI = 'For descriptions and AI score · OpenAI-compatible'
 export const PROVIDERS_GROUP_SYSTEM_ONE = 'For culling · System One'
 export const PROVIDERS_GROUP_SYSTEM_ONE_EMPTY =
@@ -1241,7 +1242,7 @@ export const MODEL_CHANGE_LATER = 'Later'
 
 // A culling stage that is on but cannot run: Culling tab notes and the dialog before a job starts
 export const CULLING_CHECKING = 'Checking culling models…'
-export const CULLING_OPEN_SETTINGS = 'Open Settings'
+export const CULLING_OPEN_SETTINGS = 'Open Culling models'
 export const CULLING_OPEN_PROVIDERS = 'Open AI helpers'
 export const CULLING_FIX_IN_SETTINGS = 'Fix in Settings'
 export const CULLING_FIX_IN_PROVIDERS = 'Fix in AI helpers'
@@ -1361,8 +1362,8 @@ const withReturn = (route: string) => {
   return `${path}${sep}${REVIEW_AND_START_RETURN_PARAM}=${REVIEW_AND_START_RETURN_VALUE}${hash ? `#${hash}` : ''}`
 }
 export const REVIEW_AND_START_AI_HELPERS_ROUTE = withReturn(AI_HELPERS_ROUTE)
-export const REVIEW_AND_START_CULLING_CRITERIA_ROUTE = withReturn('/processing?tab=settings')
-export const REVIEW_AND_START_PERSPECTIVES_ROUTE = withReturn('/processing?tab=perspectives')
+export const REVIEW_AND_START_CULLING_CRITERIA_ROUTE = withReturn('/criteria#culling-profiles')
+export const REVIEW_AND_START_PERSPECTIVES_ROUTE = withReturn('/criteria#perspectives')
 /** Where a started run is followed: its results page in Activity. */
 export const runResultsRoute = (jobId: string) => RUN_RESULT_ROUTE(jobId)
 
@@ -1506,7 +1507,10 @@ export const RUN_NOTICE_RECOVERED = 'Fixer reopened and is continuing the work i
 // Lightroom marks: Settings, the write preview, and what a run wrote
 export const SETTINGS_ROUTE = '/settings'
 export const SETTINGS_TITLE = 'Settings'
-export const SETTINGS_LEAD = 'The archive and the app are still under Processing → Settings.'
+export const SETTINGS_LEAD = 'The archive, the app and what Fixer may write to Lightroom.'
+export const SETTINGS_GENERAL = 'General'
+export const SETTINGS_GENERAL_LEAD = 'The catalog and application preferences.'
+export const SETTINGS_CATALOG_CACHE = 'Catalog cache'
 export const LIGHTROOM_MARKS_SECTION = 'Lightroom marks'
 export const LIGHTROOM_MARKS_LEAD =
   'Nothing changes in Lightroom or your files unless you allow it here, and then only after you see a preview.'
@@ -1643,3 +1647,113 @@ export const RUN_WAIT_LIMIT = (name: string, left: string) =>
   `${name} lets your key send a set number of photos in a while. Fixer continues on its own in ${left}; nothing is lost.`
 export const RUN_WAIT_AI_HELPER =
   'These photos get their description and score once an AI helper can read photos. Fixer continues on its own.'
+
+// Criteria: culling profiles, the Forecast and perspectives, each saved as a version for the next run
+export const NAV_CRITERIA = 'Criteria'
+export const CRITERIA_ROUTE = '/criteria'
+export const CRITERIA_TITLE = 'Criteria'
+export const CRITERIA_LEAD =
+  'Starting criteria from Fixer, not learned from you. Edit them anytime; changes apply from the next run.'
+export const CRITERIA_PROFILES = 'Culling profiles'
+export const CRITERIA_PROFILES_LEAD =
+  'Questions the culling model answers for every photo, and the rule that sets photos aside.'
+export const CRITERIA_PROFILE_ACTIVE = (name: string) => `${name} active`
+export const CRITERIA_ACTIVE = 'Active'
+export const CRITERIA_OFF = 'Off'
+export const CRITERIA_NOT_MEASURED = 'Not measured'
+export const CRITERIA_EDIT = 'Edit'
+export const CRITERIA_EDIT_RUBRIC = 'Edit rubric'
+export const CRITERIA_DUPLICATE = 'Duplicate'
+export const CRITERIA_HISTORY = 'History'
+export const CRITERIA_PROFILE_SUMMARY = (questions: number, saved: string) =>
+  `${questions} ${questions === 1 ? 'question' : 'questions'} · saved ${saved}`
+export const CRITERIA_CULLING_ON = 'Use culling profiles'
+export const CRITERIA_CULLING_SETS_ASIDE = 'Culling sets photos aside (otherwise it only marks them)'
+export const CRITERIA_DUPLICATE_HINT = 'Duplicate a profile to try a variation.'
+export const CRITERIA_FORECAST = 'Forecast'
+export const CRITERIA_FORECAST_LEAD =
+  'A pre-check on photos the culling profile keeps. Photos not likely to reach the score on any active perspective are set aside before they are described.'
+export const CRITERIA_FORECAST_ON = 'Use the Forecast'
+export const CRITERIA_FORECAST_SUMMARY = (level: number, threshold: number) =>
+  `Keep photos with at least a ${Math.round(threshold * 1000) / 10}% chance of reaching ${level}+ on one active perspective.`
+export const CRITERIA_FORECAST_OFF = 'The Forecast is off: photos the culling profile keeps all go on to be described.'
+export const CRITERIA_FORECAST_LEVEL = 'Aims at'
+export const CRITERIA_FORECAST_THRESHOLD = 'Keeps photos with at least this chance (%)'
+export const CRITERIA_PERSPECTIVES = 'Perspectives'
+export const CRITERIA_PERSPECTIVES_LEAD = 'The lenses each kept photo is scored through, 1 to 10. Each one has a rubric.'
+export const CRITERIA_PERSPECTIVE_NAME = 'Name'
+export const CRITERIA_PERSPECTIVE_DESCRIPTION = 'Description'
+export const CRITERIA_RUBRIC = 'Rubric (markdown)'
+export const CRITERIA_SAVE = 'Save'
+export const CRITERIA_SAVING = 'Saving…'
+export const CRITERIA_CANCEL = 'Cancel'
+export const CRITERIA_RESTORE_FIXER = 'Restore Fixer’s version'
+export const CRITERIA_RESTORED_FIXER = 'Restored Fixer’s version'
+export const CRITERIA_WENT_BACK = (version: number) => `Went back to v${version}`
+export const CRITERIA_LOADED_NOTE = (note: string) =>
+  `${note}: loaded into the editor. Save to keep it as a new version; nothing is deleted.`
+export const CRITERIA_SAVE_NOTE =
+  'Saving makes a new version and applies from the next run. Photos already checked keep their decision until you apply it to them.'
+export const CRITERIA_SAVED = (what: string) =>
+  `${what} saved. It applies from the next run; photos already checked keep their decision.`
+export const CRITERIA_SAVED_SETUP = 'Saved. It applies from the next run; photos already checked keep their decision.'
+export const CRITERIA_APPLY = 'Apply to photos already checked…'
+export const CRITERIA_CLOSE = 'Close'
+export const CRITERIA_UNSAVED = 'You have unsaved changes to your criteria. Leave without saving?'
+export const CRITERIA_LOAD_FAILED = 'Could not load Criteria:'
+export const CRITERIA_IMPACT_TITLE = (scope: string, photos: number) =>
+  `If you apply this to ${scope} (${photos} ${photos === 1 ? 'photo' : 'photos'} already checked)`
+export const CRITERIA_IMPACT_PENDING = 'Working out what this would change…'
+export const CRITERIA_IMPACT_NONE_CHECKED = 'No photo has been checked yet, so nothing changes now.'
+export const CRITERIA_NO_AI = 'No AI · instant'
+export const CRITERIA_NEEDS_AI = 'Needs AI'
+export const CRITERIA_IMPACT_NO_CHANGE = 'No photo would change decision. No AI needed.'
+export const CRITERIA_IMPACT_INSTANT = (scope: string, toKept: number, toSetAside: number) =>
+  `In ${scope}: ${toKept} set aside would be kept and ${toSetAside} kept would be set aside. No AI needed.`
+export const CRITERIA_IMPACT_LATER = 'How many photos change decision is known once the AI has answered the changed questions.'
+export const CRITERIA_IMPACT_ANSWERS = (photos: number) =>
+  `Needs new answers from the AI for ${photos} ${photos === 1 ? 'photo' : 'photos'}.`
+export const CRITERIA_IMPACT_SCORES = (photos: number) =>
+  `Needs new scores from the AI for ${photos} ${photos === 1 ? 'photo' : 'photos'}.`
+export const CRITERIA_IMPACT_TIME = (estimate: string) => `Takes ${estimate} on this Mac, only when you apply it.`
+export const CRITERIA_CHECKED_TITLE = 'Photos already checked'
+export const CRITERIA_CHECKED_LEAD = 'Each keeps the decision it was made under until you apply newer criteria to it.'
+export const CRITERIA_CHECKED_NONE = 'No photo has been checked yet.'
+export const CRITERIA_CHECKED_SCOPE = (name: string, photos: number) => `${name} · ${photos} ${photos === 1 ? 'photo' : 'photos'}`
+export const CRITERIA_CHECKED_DEFAULT_NAME = 'Photos checked last'
+export const CRITERIA_NEWER_SAVED = 'Newer criteria saved'
+export const CRITERIA_UP_TO_DATE = 'Up to date'
+export const CRITERIA_COSTS_TITLE = 'What a change costs'
+export const CRITERIA_COSTS_INSTANT =
+  'Changing a rule, the Forecast’s chance or level, or which profiles are active re-decides from answers Fixer already has.'
+export const CRITERIA_COSTS_AI = 'Changing a question, its levels or a rubric needs new answers or scores from the AI.'
+export const CRITERIA_COSTS_LIGHTROOM = 'Either way, Lightroom gets nothing until you have seen a preview.'
+export const CRITERIA_HISTORY_TITLE = (name: string) => `${name}: history`
+export const CRITERIA_HISTORY_LEAD = 'Every save is a version. Going back to one saves it again as a new version.'
+export const CRITERIA_FIXERS_VERSION = 'Fixer’s version'
+export const CRITERIA_CURRENT = 'Current'
+export const CRITERIA_FULL_TEXT = 'Full text'
+export const CRITERIA_GO_BACK = (version: number) => `Go back to v${version}…`
+export const CRITERIA_HISTORY_LOADING = 'Loading history…'
+export const CRITERIA_VERSION_DATE = (iso: string) => {
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+/** `Default culling profile v3 · Forecast v2`. */
+export const CRITERIA_REFS = (refs: readonly { name: string; version: number }[]) =>
+  refs.length ? refs.map((r) => `${r.name} v${r.version}`).join(' · ') : 'no culling criteria'
+export const CRITERIA_MADE_UNDER = (madeUnder: string, current: string) => `Made under ${madeUnder}; current is ${current}.`
+export const CRITERIA_MADE_UNDER_CURRENT = (madeUnder: string) => `Made under ${madeUnder}, the current criteria.`
+export const CRITERIA_REDECIDE = 'Re-decide (no AI)'
+export const CRITERIA_RUN_AGAIN = (current: string) => `Run again with ${current}`
+export const CRITERIA_ROUTE_PROFILES = '/criteria#culling-profiles'
+export const CRITERIA_ROUTE_FORECAST = '/criteria#forecast'
+export const CRITERIA_ROUTE_PERSPECTIVES = '/criteria#perspectives'
+/** The Criteria page with one version of a criterion open, read only. */
+export const criterionVersionRoute = (kind: string, subject: string, version: number | null) =>
+  `/criteria?history=${encodeURIComponent(`${kind}:${subject}`)}${version === null ? '' : `&version=${version}`}`
+export const RS_REDECIDE_ONLY = 'Only decide again from stored answers (no AI)'
+export const RS_REDECIDE_COUNTS = (redecided: number, answersNeeded: number) =>
+  `${redecided} re-decided from stored answers, no AI` +
+  (answersNeeded ? ` · ${answersNeeded} need new answers and are left to do` : '')
+export const RS_REDECIDE_TAKES = 'A few seconds. No AI needed.'

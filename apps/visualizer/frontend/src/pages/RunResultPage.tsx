@@ -10,6 +10,7 @@ import { RunPhotosGrid } from '../components/activity/RunPhotosGrid'
 import { RunProgressBar } from '../components/activity/RunCard'
 import { RunTechnicalDetails } from '../components/activity/RunTechnicalDetails'
 import { RunLightroomMarks } from '../components/lightroom/RunLightroomMarks'
+import { MadeUnder } from '../components/criteria/MadeUnder'
 import { canResume, canStop, isMoving, useRunControls } from '../hooks/useRunControls'
 import { RunPausePanel } from '../components/activity/RunPausePanel'
 import { useLiveRun } from '../hooks/useRuns'
@@ -93,6 +94,11 @@ function Summary({ run, onPick }: { run: Run; onPick: (t: Tab) => void }) {
         </p>
       )}
       {runCulls(run) && <p className="mt-1 text-sm text-text-tertiary">{RUN_DISAGREE_HINT}</p>}
+      {run.criteria && run.status !== 'running' && run.status !== 'queued' ? (
+        <div className="mt-3 border-t border-border pt-3">
+          <MadeUnder madeUnder={run.criteria} runId={run.id} />
+        </div>
+      ) : null}
     </Card>
   )
 }

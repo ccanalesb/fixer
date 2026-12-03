@@ -14,7 +14,8 @@ export async function handleBatchRedecideCullVerdicts(
   jobId: string,
   rawMetadata: unknown,
 ): Promise<void> {
-  asMetadata(rawMetadata);
+  const metadata = asMetadata(rawMetadata);
+  const imageKeys = Array.isArray(metadata['image_keys']) ? metadata['image_keys'].map(String) : undefined;
   try {
     const dbPath = resolveLibraryDbOrFail(runner, jobId);
     if (dbPath === null) return;
@@ -23,6 +24,7 @@ export async function handleBatchRedecideCullVerdicts(
         const result = await redecideAllPhotos(db, {
           isCancelled: () => runner.isCancelled(jobId),
           onProgress: (pct, message) => runner.updateProgress(jobId, pct, message),
+          imageKeys,
         });
         runner.log(
           jobId,
