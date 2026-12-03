@@ -27,13 +27,15 @@ export const RunPause = z
   })
   .openapi('RunPause');
 
-/** What a waiting run waits for: a limit to reset, or an AI helper that can read photos. */
+/** What a waiting run waits for: a limit to reset, an AI helper that can read photos, or its culling model. */
 export const RunWait = z
   .object({
-    reason: z.enum(['limit', 'ai_helper']),
+    reason: z.enum(['limit', 'ai_helper', 'culling_model']),
     until: z.string().nullable(),
     provider_id: z.string().nullable(),
     provider_name: z.string().nullable(),
+    /** For the culling model: the model still being prepared on this Mac. */
+    model: z.string().nullable().optional(),
     since: z.string(),
   })
   .openapi('RunWait');

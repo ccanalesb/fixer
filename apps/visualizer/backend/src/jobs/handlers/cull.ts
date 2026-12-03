@@ -7,7 +7,7 @@
  */
 import {
   asMetadata,
-  failureSeverityFromError,
+  settleJobError,
   OWN_JOB,
   readIntOrNull,
   resolveDateWindow,
@@ -65,6 +65,6 @@ export async function handleBatchCullPhotosBeforeScoring(
       });
     });
   } catch (e) {
-    runner.failJob(jobId, e instanceof Error ? e.message : String(e), failureSeverityFromError(e));
+    settleJobError(runner, jobId, e);
   }
 }
