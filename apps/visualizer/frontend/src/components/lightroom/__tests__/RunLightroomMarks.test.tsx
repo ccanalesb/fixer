@@ -125,6 +125,35 @@ describe('Lightroom marks on a results page', () => {
     expect(api.write).not.toHaveBeenCalled()
   })
 
+  it('a describe run that set photos aside offers Write to Lightroom', async () => {
+    api.get.mockResolvedValue(
+      makeRun({
+        type: 'batch_describe',
+        decides: true,
+        status: 'finished',
+        progress: 100,
+        summary: { photos: 36, checked: 36, kept: 11, set_aside: 25, to_do: 0 },
+      }),
+    )
+    renderResult()
+    expect(await screen.findByRole('button', { name: WRITE_TO_LIGHTROOM })).toBeTruthy()
+  })
+
+  it('a describe run that set nothing aside offers no write', async () => {
+    api.get.mockResolvedValue(
+      makeRun({
+        type: 'batch_describe',
+        decides: false,
+        status: 'finished',
+        progress: 100,
+        summary: { photos: 36, checked: 36, kept: 0, set_aside: 0, to_do: 0 },
+      }),
+    )
+    renderResult()
+    expect(await screen.findByText(/Fixer worked on/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: WRITE_TO_LIGHTROOM })).toBeNull()
+  })
+
   it('without the authorization, points to Settings and offers no write', async () => {
     api.getSettings.mockResolvedValue(settings({ write_stars: false, write_reject: false }))
     renderResult()

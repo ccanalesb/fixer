@@ -39,44 +39,55 @@ const RUN_DOES: Record<string, string> = {
   single_score: 'Score one photo',
 }
 
-const CULLS = new Set(['batch_analyze', 'batch_cull_photos_before_scoring'])
+/** What a run is called and does when whether it sets photos aside is not what its type says by default. */
+const SETS_ASIDE_TOO: Record<string, { title: string; does: string }> = {
+  batch_describe: { title: 'Set aside and describe', does: 'Set aside, then describe' },
+  batch_score: { title: 'Set aside and score', does: 'Set aside, then score through your perspectives' },
+}
+const SETS_NOTHING_ASIDE: Record<string, { title: string; does: string }> = {
+  batch_analyze: { title: 'Describe and score', does: 'Describe and score' },
+}
+
 const USES_AI_HELPERS = new Set(['batch_analyze', 'batch_describe', 'batch_score', 'single_describe', 'single_score'])
 
 /** Runs on one photo: they finish without a notice, the photo shows the result. */
 export const SINGLE_PHOTO_RUN_TYPES = new Set(['single_describe', 'single_score'])
 
-export function runCulls(run: Pick<Run, 'type'>): boolean {
-  return CULLS.has(run.type)
+/** Whether the run keeps or sets aside its photos. */
+export function runCulls(run: Pick<Run, 'decides'>): boolean {
+  return run.decides
 }
 
-export function runTitle(run: Pick<Run, 'name' | 'type'>): string {
-  return run.name ?? RUN_TITLES[run.type] ?? run.type
+function variantOf(run: Pick<Run, 'type'> & Partial<Pick<Run, 'decides'>>): { title: string; does: string } | undefined {
+  if (run.decides === undefined) return undefined
+  return (run.decides ? SETS_ASIDE_TOO : SETS_NOTHING_ASIDE)[run.type]
 }
 
-export function runDoes(run: Pick<Run, 'type'>): string {
-  return RUN_DOES[run.type] ?? run.type
+/** Without whether the run sets photos aside, an unnamed run gets the name of its type. */
+export function runTitle(run: Pick<Run, 'name' | 'type'> & Partial<Pick<Run, 'decides'>>): string {
+  return run.name ?? variantOf(run)?.title ?? RUN_TITLES[run.type] ?? run.type
 }
 
-export function runModels(run: Pick<Run, 'type' | 'provider_id' | 'provider_model'>): string {
+export function runDoes(run: Pick<Run, 'type' | 'decides'>): string {
+  return variantOf(run)?.does ?? RUN_DOES[run.type] ?? run.type
+}
+
+export function runModels(run: Pick<Run, 'type' | 'decides' | 'provider_id' | 'provider_model'>): string {
   const chosen = run.provider_model
     ? `${run.provider_model}${run.provider_id ? ` (${run.provider_id})` : ''}`
     : null
   if (run.type === 'batch_cull_photos_before_scoring') return 'Your culling models'
-  if (run.type === 'batch_analyze') return chosen ? `Your culling models · ${chosen}` : 'Your culling models and AI helpers'
+  if (USES_AI_HELPERS.has(run.type) && run.decides) {
+    return chosen ? `Your culling models · ${chosen}` : 'Your culling models and AI helpers'
+  }
   if (USES_AI_HELPERS.has(run.type)) return chosen ?? 'Your AI helpers'
   return 'No AI is asked'
 }
 
-/** "412 photos in Street 4", or null for a run that does not work on a set of photos. */
-export function runPhotosLine(run: Pick<Run, 'summary' | 'name'>): string | null {
+/** "412 photos", or null for a run that does not work on a set of photos. Its name is its title. */
+export function runPhotosLine(run: Pick<Run, 'summary'>): string | null {
   if (!run.summary) return null
-  const photos = countOf(run.summary.photos, 'photo', 'photos')
-  return run.name ? `${photos} in ${run.name}` : photos
-}
-
-/** Photos the run has decided: kept plus set aside. */
-export function runChecked(run: Pick<Run, 'summary'>): number {
-  return run.summary ? run.summary.kept + run.summary.set_aside : 0
+  return countOf(run.summary.photos, 'photo', 'photos')
 }
 
 function phaseOf(currentStep: string | null | undefined): string {
@@ -154,6 +165,24 @@ export function waitingSentence(wait: Run['wait'], nowMs: number = Date.now()): 
   return `Waiting for ${possessive(name)} limit to reset, about ${minutesLeft(wait?.until, nowMs)} min`
 }
 
+function runningSentence(run: Run, withPercent: boolean): string {
+  const resumed = run.resumed_after_restart_at ? ' · continued after Fixer reopened' : ''
+  return `${phaseOf(run.current_step)}${withPercent ? ` · ${run.progress}%` : ''}${resumed}`
+}
+
+/** Where the run stands, shown beside how many of its photos are done: that count says how far it is. */
+export function runStatusBesideCount(run: Run, nowMs: number = Date.now()): string {
+  if (run.status === 'running' && run.summary && run.summary.to_do !== null) return runningSentence(run, false)
+  return runStatusSentence(run, nowMs)
+}
+
+/** How a past run ended, for its row: a finished run's badge already says it finished. */
+export function runOutcome(run: Run): string | null {
+  if (run.status !== 'finished') return runStatusSentence(run)
+  const s = run.summary
+  return s && runCulls(run) ? `${fmt(s.kept)} kept, ${fmt(s.set_aside)} set aside` : null
+}
+
 /** One sentence on where the run stands. */
 export function runStatusSentence(run: Run, nowMs: number = Date.now()): string {
   const s = run.summary
@@ -166,10 +195,8 @@ export function runStatusSentence(run: Run, nowMs: number = Date.now()): string 
       return run.resumed_after_restart_at
         ? 'Continues where it stopped when Fixer closed'
         : 'Waiting for the run before it to finish'
-    case 'running': {
-      const resumed = run.resumed_after_restart_at ? ' · continued after Fixer reopened' : ''
-      return `${phaseOf(run.current_step)} · ${run.progress}%${resumed}`
-    }
+    case 'running':
+      return runningSentence(run, true)
     case 'stopped':
       return s && s.to_do !== null ? `Stopped by you · ${fmt(s.to_do)} still to do` : 'Stopped by you'
     case 'failed':

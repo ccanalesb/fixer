@@ -47,6 +47,7 @@ function previewOf(overrides: Partial<LrWritebackPreview> = {}): LrWritebackPrev
     stars: 0,
     stars_removed: 0,
     reject: 0,
+    reject_set_aside_by_you: 0,
     reject_removed: 0,
     not_found: 0,
     protected_count: 0,

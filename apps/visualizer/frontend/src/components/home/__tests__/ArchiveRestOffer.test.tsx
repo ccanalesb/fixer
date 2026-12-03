@@ -45,7 +45,7 @@ beforeEach(() => {
   vi.restoreAllMocks()
   deleteMatching(() => true)
   vi.spyOn(RunsAPI, 'get').mockResolvedValue(
-    makeRun({ name: 'The last week', status: 'finished', summary: { photos: 120, kept: 70, set_aside: 50, to_do: 0 } }),
+    makeRun({ name: 'The last week', status: 'finished', summary: { photos: 120, checked: null, kept: 70, set_aside: 50, to_do: 0 } }),
   )
   vi.spyOn(ReviewAndStartAPI, 'current').mockResolvedValue({ request: REQUEST, source: 'last' } as never)
   vi.spyOn(ReviewAndStartAPI, 'plan').mockResolvedValue(restPlan)
