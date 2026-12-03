@@ -50,8 +50,11 @@ export const RunSummary = z
     }),
     kept: z.int(),
     set_aside: z.int(),
-    /** Null when not worked out: a finished run in a list. */
+    /** Null when not worked out: a finished describe or score run in a list. */
     to_do: z.int().nullable(),
+    kept_to_do: z.int().nullable().openapi({
+      description: 'Of to_do, the photos the run kept that still miss what it makes. Null with to_do',
+    }),
   })
   .openapi('RunSummary');
 
@@ -102,6 +105,9 @@ export const Run = z
         photos: z.int(),
         archive_prepared: z.int(),
         archive_photos: z.int(),
+        reading: z.boolean().openapi({
+          description: "Fixer is still reading the archive's files: photos and archive_photos are the ones found so far",
+        }),
       })
       .nullable()
       .openapi({

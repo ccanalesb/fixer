@@ -132,7 +132,7 @@ describe('Lightroom marks on a results page', () => {
         decides: true,
         status: 'finished',
         progress: 100,
-        summary: { photos: 36, checked: 36, kept: 11, set_aside: 25, to_do: 0 },
+        summary: { photos: 36, checked: 36, kept: 11, set_aside: 25, to_do: 0, kept_to_do: 0 },
       }),
     )
     renderResult()
@@ -146,7 +146,7 @@ describe('Lightroom marks on a results page', () => {
         decides: false,
         status: 'finished',
         progress: 100,
-        summary: { photos: 36, checked: 36, kept: 0, set_aside: 0, to_do: 0 },
+        summary: { photos: 36, checked: 36, kept: 0, set_aside: 0, to_do: 0, kept_to_do: 0 },
       }),
     )
     renderResult()

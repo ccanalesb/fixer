@@ -171,22 +171,54 @@ export function waitingSentence(wait: Run['wait'], nowMs: number = Date.now()): 
   return `Waiting for ${possessive(name)} limit to reset, about ${minutesLeft(wait?.until, nowMs)} min`
 }
 
+export interface RunProgress {
+  done: number
+  toDo: number
+  total: number
+  percent: number
+}
+
+/**
+ * How far a run is, in its photos: the one count its page, Activity and the header show.
+ * Null while it has no count of what is still to do.
+ */
+export function runProgress(run: Pick<Run, 'summary'>): RunProgress | null {
+  const s = run.summary
+  if (!s || s.to_do === null || s.photos === 0) return null
+  const toDo = Math.min(s.to_do, s.photos)
+  const done = s.photos - toDo
+  return { done, toDo, total: s.photos, percent: Math.floor((done / s.photos) * 100) }
+}
+
+/** The run's percent: from its photos when it counts them, else from its job. */
+export function runPercent(run: Pick<Run, 'summary' | 'progress'>): number {
+  return runProgress(run)?.percent ?? run.progress
+}
+
 function runningSentence(run: Run, withPercent: boolean): string {
   const resumed = run.resumed_after_restart_at ? ' · continued after Fixer reopened' : ''
-  return `${phaseOf(run.current_step)}${withPercent ? ` · ${run.progress}%` : ''}${resumed}`
+  return `${phaseOf(run.current_step)}${withPercent ? ` · ${runPercent(run)}%` : ''}${resumed}`
 }
 
 /** Where the run stands, shown beside how many of its photos are done: that count says how far it is. */
 export function runStatusBesideCount(run: Run, nowMs: number = Date.now()): string {
-  if (run.status === 'running' && run.summary && run.summary.to_do !== null) return runningSentence(run, false)
+  if (run.status === 'running' && runProgress(run)) return runningSentence(run, false)
   return runStatusSentence(run, nowMs)
+}
+
+/** What a finished run did: "63 kept, 349 set aside", and what it left to do. */
+function finishedCounts(run: Run): string | null {
+  const s = run.summary
+  if (!s) return null
+  const parts = runCulls(run) ? [`${fmt(s.kept)} kept`, `${fmt(s.set_aside)} set aside`] : []
+  if (s.to_do) parts.push(`${fmt(s.to_do)} still to do`)
+  return parts.length > 0 ? parts.join(', ') : null
 }
 
 /** How a past run ended, for its row: a finished run's badge already says it finished. */
 export function runOutcome(run: Run): string | null {
   if (run.status !== 'finished') return runStatusSentence(run)
-  const s = run.summary
-  return s && runCulls(run) ? `${fmt(s.kept)} kept, ${fmt(s.set_aside)} set aside` : null
+  return finishedCounts(run)
 }
 
 /** One sentence on where the run stands. */
@@ -212,21 +244,35 @@ export function runStatusSentence(run: Run, nowMs: number = Date.now()): string 
       const stopped = run.problem ? `Stopped, ${aiTrouble(run.problem)}` : 'Stopped by a problem'
       return s && s.to_do !== null && s.to_do > 0 ? `${stopped} · ${fmt(s.to_do)} still to do` : stopped
     }
-    case 'finished':
-      if (s && runCulls(run)) return `Finished · ${fmt(s.kept)} kept, ${fmt(s.set_aside)} set aside`
-      if (s) return `Finished · ${countOf(s.photos, 'photo', 'photos')}`
+    case 'finished': {
+      const counts = finishedCounts(run)
+      if (s && counts && runCulls(run)) return `Finished · ${counts}`
+      if (s) return `Finished · ${[countOf(s.photos, 'photo', 'photos'), counts].filter(Boolean).join(', ')}`
       return 'Finished'
+    }
   }
 }
 
-/** What has been decided so far, for a run that sets photos aside; null otherwise. */
+/** What has been decided so far, for a run that sets photos aside; how many are done otherwise. */
 export function runSoFar(run: Run): string | null {
   if (!run.summary) return null
   if (runCulls(run)) return `${fmt(run.summary.kept)} kept · ${fmt(run.summary.set_aside)} set aside`
-  if (run.summary.to_do !== null) {
-    return `${fmt(run.summary.photos - run.summary.to_do)} of ${fmt(run.summary.photos)} done`
+  const p = runProgress(run)
+  return p ? `${fmt(p.done)} of ${fmt(p.total)} done` : null
+}
+
+/** What a run makes of the photos it keeps, for "not described yet"; null for a run that only decides. */
+export function runMakes(run: Pick<Run, 'type'>): string | null {
+  switch (run.type) {
+    case 'batch_describe':
+      return 'described'
+    case 'batch_score':
+      return 'scored'
+    case 'batch_analyze':
+      return 'described and scored'
+    default:
+      return null
   }
-  return null
 }
 
 const whenFmt = (iso: string | null | undefined): string | null => {
@@ -259,7 +305,7 @@ export function activityIndicatorLabel(active: readonly Run[]): string {
   if (active.length === 0) return 'Activity'
   const first = active.find((r) => r.status === 'running') ?? active[0]!
   const where =
-    first.status === 'running' ? `${first.progress}%` : first.status === 'queued' ? 'queued' : first.status
+    first.status === 'running' ? `${runPercent(first)}%` : first.status === 'queued' ? 'queued' : first.status
   return `${active.length} running · ${runTitle(first)}, ${where}`
 }
 
