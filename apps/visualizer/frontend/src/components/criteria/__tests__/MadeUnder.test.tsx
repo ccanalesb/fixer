@@ -11,7 +11,10 @@ vi.mock('../../../services/api', () => ({
 
 const profile = (version: number) => ({ kind: 'culling_profile' as const, subject: 'default', name: 'Default culling profile', version })
 
-function renderMark(outdated: boolean, over: { redecidable?: number; chosen_for_run?: boolean } = {}) {
+function renderMark(
+  outdated: boolean,
+  over: { redecidable?: number; chosen_for_run?: boolean; made_under?: ReturnType<typeof profile>[] } = {},
+) {
   render(
     <MemoryRouter initialEntries={['/activity/run-1']}>
       <Routes>
@@ -20,7 +23,7 @@ function renderMark(outdated: boolean, over: { redecidable?: number; chosen_for_
           element={
             <MadeUnder
               madeUnder={{
-                made_under: [profile(3)],
+                made_under: over.made_under ?? [profile(3)],
                 current: [profile(outdated ? 4 : 3)],
                 outdated,
                 chosen_for_run: over.chosen_for_run ?? false,
@@ -67,5 +70,26 @@ describe('MadeUnder', () => {
     renderMark(false, { chosen_for_run: true })
     expect(screen.getByTestId('made-under')).toHaveTextContent('Made under Default culling profile v3, each at its latest version.')
     expect(screen.getByTestId('made-under')).not.toHaveTextContent('the current criteria')
+  })
+
+  it('photos decided with Set aside frames off say so, not that they were made under criteria', () => {
+    renderMark(true, { made_under: [] })
+    expect(screen.getByTestId('made-under')).toHaveTextContent(
+      'Decided while Set aside frames was off; current is Default culling profile v4.',
+    )
+    expect(screen.getByTestId('made-under')).not.toHaveTextContent('Made under')
+  })
+
+  it('with Set aside frames still off, photos decided that way say nothing was set aside', () => {
+    render(
+      <MemoryRouter>
+        <MadeUnder
+          madeUnder={{ made_under: [], current: [], outdated: false, chosen_for_run: false, decided_at: null, redecidable: 0 }}
+          runId={null}
+        />
+      </MemoryRouter>,
+    )
+    expect(screen.getByTestId('made-under')).toHaveTextContent('Decided while Set aside frames was off, so nothing was set aside.')
+    expect(screen.getByTestId('made-under')).not.toHaveTextContent('Made under')
   })
 })

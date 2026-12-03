@@ -179,7 +179,10 @@ export interface CheckedScope {
   keys: string[];
 }
 
-/** The photos the latest culling run checked, or every photo culling has checked when no run recorded its own. */
+/**
+ * The photos the latest culling run or re-decide checked, or every photo culling has checked when no run recorded
+ * its own. A re-decide counts: it is what decided them last.
+ */
 export function latestCheckedScope(db: Db): CheckedScope {
   const hasRunPhotos =
     db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'run_photos'").get() !== undefined;
@@ -187,7 +190,8 @@ export function latestCheckedScope(db: Db): CheckedScope {
     const row = db
       .prepare(
         `SELECT job_id FROM cull_runs
-         WHERE kind = 'job' AND job_id IS NOT NULL AND EXISTS (SELECT 1 FROM run_photos r WHERE r.job_id = cull_runs.job_id)
+         WHERE kind IN ('job', 'redecide') AND job_id IS NOT NULL
+           AND EXISTS (SELECT 1 FROM run_photos r WHERE r.job_id = cull_runs.job_id)
          ORDER BY run_id DESC LIMIT 1`,
       )
       .get() as { job_id: string } | undefined;
