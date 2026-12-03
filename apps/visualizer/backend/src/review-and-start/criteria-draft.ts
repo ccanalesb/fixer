@@ -10,7 +10,7 @@ import { DEFAULT_WORK_REQUEST, type WorkRequest } from './request.js';
 import { lastStartedRequest, saveDraft } from './store.js';
 
 export interface CriteriaDraftChoice {
-  /** The run whose photos to take; null takes the photos checked last. */
+  /** The run whose photos to take, keeping its own choice of profiles; null takes the photos checked last, under Criteria's. */
   run_id: string | null;
   redecide_only: boolean;
   /** Score these photos again through one perspective, after its rubric changed. */
@@ -20,7 +20,7 @@ export interface CriteriaDraftChoice {
 /**
  * Keeps the draft and returns true; false when there are no photos to take.
  * `runName` names the run as Activity does, for the scope's label; `runProfiles` gives the culling
- * profiles the run chose, which deciding its photos again keeps.
+ * profiles a named run chose, which deciding its photos again keeps.
  */
 export function draftForCriteria(
   db: Db,
@@ -32,7 +32,7 @@ export function draftForCriteria(
   if (scope.keys.length === 0) return false;
   const last = lastStartedRequest(db) ?? DEFAULT_WORK_REQUEST;
   const scoring = choice.perspective_slug !== null && !choice.redecide_only;
-  const profiles = runProfiles(scope.job_id);
+  const profiles = choice.run_id === null ? NO_RUN_CHOICE : runProfiles(choice.run_id);
   const request: WorkRequest = {
     ...last,
     scope: {

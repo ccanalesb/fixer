@@ -14,6 +14,7 @@ import {
   CRITERIA_PERSPECTIVE_DESCRIPTION,
   CRITERIA_REDECIDE,
   CRITERIA_SAVE,
+  CULL_PROFILE_NAME,
 } from '../../constants/strings'
 
 const question = {
@@ -62,6 +63,7 @@ const instant: CriteriaEffect = {
   scores_needed: 0,
   estimate: { seconds: 0, basis: 'typical' },
   forecast_questions: [],
+  with_forecast_update: null,
 }
 
 const saved = { version: 1, saved_at: '2026-11-01T10:00:00Z', by_fixer: true, has_fixer_version: true }
@@ -176,7 +178,7 @@ describe('Criteria', () => {
     expect(await screen.findByText(/Forecast v3 saved\. It applies from the next run/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: CRITERIA_APPLY }))
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/review-and-start'))
-    expect(api.draftForCriteria).toHaveBeenCalledWith({ run_id: 'job-1', redecide_only: true, perspective_slug: null })
+    expect(api.draftForCriteria).toHaveBeenCalledWith({ run_id: null, redecide_only: true, perspective_slug: null })
   })
 
   it('going back to an earlier version loads it into the editor and saves it as a new version', async () => {
@@ -208,7 +210,7 @@ describe('Criteria', () => {
     expect(mark).toHaveTextContent('Made under Forecast v1; current is Forecast v2.')
     fireEvent.click(within(mark).getByRole('button', { name: CRITERIA_REDECIDE }))
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/review-and-start'))
-    expect(api.draftForCriteria).toHaveBeenCalledWith({ run_id: 'job-1', redecide_only: true })
+    expect(api.draftForCriteria).toHaveBeenCalledWith({ run_id: null, redecide_only: true })
   })
 
   it('with two active profiles, setting a photo aside only if all say so shows how many photos change', async () => {
@@ -223,6 +225,22 @@ describe('Criteria', () => {
     fireEvent.click(screen.getByRole('radio', { name: CRITERIA_COMBINE_ALL }))
     expect(await screen.findByTestId('impact')).toHaveTextContent('In Street 4: 12 set aside would be kept')
     expect(api.effect).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'setup', profiles_combine: 'all' }))
+  })
+
+  it('saving a profile that is off says it applies once it is turned on', async () => {
+    api.overview.mockResolvedValue({
+      ...overview,
+      profiles: [profile('street', 'Street'), profile('weddings', 'Weddings')],
+      setup: { ...overview.setup, active_profiles: ['street'] },
+    })
+    api.save.mockResolvedValue({ version: 2, forecast_version: null })
+    renderPage()
+    const weddings = await screen.findByTestId('profile-weddings')
+    fireEvent.click(within(weddings).getByRole('button', { name: 'Edit' }))
+    fireEvent.change(within(weddings).getByLabelText(CULL_PROFILE_NAME), { target: { value: 'Weddings 2' } })
+    await screen.findByTestId('impact')
+    fireEvent.click(screen.getByRole('button', { name: CRITERIA_SAVE }))
+    expect(await screen.findByText('Weddings 2 v2 saved. It is off: it applies from the first run after you turn it on.')).toBeInTheDocument()
   })
 
   it('with one active profile, there is no choice of how profiles combine', async () => {
@@ -271,5 +289,31 @@ describe('Criteria', () => {
       ),
     )
     expect(await screen.findByText(/Street v2 and Forecast v3 saved/)).toBeInTheDocument()
+  })
+
+  it('updating the forecast question too says the photos need new answers, and applying runs them again', async () => {
+    api.overview.mockResolvedValue({ ...overview, perspectives: [street], forecast: { ...overview.forecast, content: { ...forecastContent, questions: [streetQuestion] } } })
+    api.effect.mockResolvedValue({
+      ...instant,
+      instant: { to_kept: 0, to_set_aside: 0 },
+      forecast_questions: [
+        { id: 'street', name: 'Street', linked: true, before: streetQuestion, after: { ...streetQuestion, instructions: 'Candid moments' } },
+      ],
+      with_forecast_update: { instant: null, answers_needed: 412, scores_needed: 0, estimate: { seconds: 300, basis: 'typical' } },
+    })
+    api.save.mockResolvedValue({ version: 2, forecast_version: 3 })
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: CRITERIA_EDIT_RUBRIC }))
+    fireEvent.change(screen.getByLabelText(CRITERIA_PERSPECTIVE_DESCRIPTION), { target: { value: 'Candid moments' } })
+    const follow = await screen.findByTestId('forecast-follow')
+    expect(screen.getByTestId('impact')).toHaveTextContent('No AI needed')
+    fireEvent.click(within(follow).getByRole('button', { name: CRITERIA_FOLLOW_UPDATE }))
+    expect(screen.getByTestId('impact')).toHaveTextContent('412 photos')
+    expect(screen.getByTestId('impact')).not.toHaveTextContent('No AI needed')
+    fireEvent.click(screen.getByRole('button', { name: CRITERIA_SAVE }))
+    fireEvent.click(await screen.findByRole('button', { name: CRITERIA_APPLY }))
+    await waitFor(() =>
+      expect(api.draftForCriteria).toHaveBeenCalledWith({ run_id: null, redecide_only: false, perspective_slug: 'street' }),
+    )
   })
 })

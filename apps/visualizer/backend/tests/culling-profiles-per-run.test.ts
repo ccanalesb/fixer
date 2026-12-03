@@ -25,6 +25,9 @@ import { planWorkRequest } from '../src/review-and-start/plan.js';
 import { DEFAULT_WORK_REQUEST, jobForRequest, type WorkRequest } from '../src/review-and-start/request.js';
 import { recordStarted, currentWorkRequest } from '../src/review-and-start/store.js';
 import { buildRunView } from '../src/runs/run-view.js';
+import { draftForCriteria } from '../src/review-and-start/criteria-draft.js';
+import { REDECIDE_JOB_TYPE } from '../src/review-and-start/request.js';
+import { NO_RUN_CHOICE, readRunProfileChoice, type RunProfileChoice } from '../src/cull/run-pipeline.js';
 
 const fakeModels = vi.hoisted(() => ({}) as import('./helpers/fake-app-models.js').FakeModelState);
 
@@ -62,6 +65,16 @@ async function runJob(type: string, metadata: Record<string, unknown> = {}): Pro
     return jobId;
   } finally {
     db.close();
+  }
+}
+
+function runProfiles(jobId: string | null): RunProfileChoice {
+  if (jobId === null) return NO_RUN_CHOICE;
+  const jobs = initJobsDb(jobsDbPath);
+  try {
+    return readRunProfileChoice(getJob(jobs, jobId)?.metadata ?? {});
+  } finally {
+    jobs.close();
   }
 }
 
@@ -214,5 +227,46 @@ describe('a run that chooses its culling profiles', () => {
     expect(withLib((db) => getCurrentPipelineSetting(db).version)).toBeGreaterThan(before);
     const made = withLib((db) => criteriaMadeUnder(db, ['a']))!;
     expect(made.outdated).toBe(true);
+  });
+
+  it('on Criteria, its photos are compared with every active profile, and applying uses them', async () => {
+    await addPhoto('a');
+    const { type, metadata } = jobForRequest(weddingsOnly);
+    await runJob(type, metadata);
+
+    const checked = withLib((db) => criteriaOverview(db).checked);
+    expect(checked.made_under!.made_under.filter((r) => r.kind === 'culling_profile').map((r) => r.name)).toEqual(['Weddings']);
+    expect(checked.made_under!.current.filter((r) => r.kind === 'culling_profile').map((r) => r.name)).toEqual(['Street', 'Weddings']);
+    expect(checked.made_under!.outdated).toBe(true);
+
+    withLib((db) => {
+      expect(draftForCriteria(db, { run_id: null, redecide_only: true, perspective_slug: null }, () => null, runProfiles)).toBe(true);
+      expect(currentWorkRequest(db).request).toMatchObject({ culling_profiles: null, profiles_combine: null });
+    });
+    await runJob(REDECIDE_JOB_TYPE, jobForRequest(withLib((db) => currentWorkRequest(db).request)).metadata);
+    expect(withLib((db) => criteriaOverview(db).checked.made_under!.outdated)).toBe(false);
+  });
+
+  it('its results page keeps naming the criteria it ran under after its photos are decided again', async () => {
+    await addPhoto('a');
+    const { type, metadata } = jobForRequest(weddingsOnly);
+    const jobId = await runJob(type, metadata);
+    withLib((db) => {
+      const content = readCriterionContent(db, 'culling_profile', 'weddings')!;
+      const level_sets = Object.fromEntries(Object.entries(content.rule.level_sets).map(([n, v]) => [n, { ...v, fails_at_most: 1 }]));
+      applyCriteriaDraft(db, { kind: 'culling_profile', subject: 'weddings', content: { ...content, rule: { ...content.rule, level_sets } } });
+      expect(draftForCriteria(db, { run_id: jobId, redecide_only: true, perspective_slug: null }, () => null, runProfiles)).toBe(true);
+    });
+    await runJob(REDECIDE_JOB_TYPE, jobForRequest(withLib((db) => currentWorkRequest(db).request)).metadata);
+
+    const jobs = initJobsDb(jobsDbPath);
+    try {
+      const view = withLib((db) => buildRunView(getJob(jobs, jobId)!, { libraryDb: db, detail: true }));
+      expect(view.criteria!.made_under.find((r) => r.kind === 'culling_profile')).toMatchObject({ subject: 'weddings', version: 2 });
+      expect(view.criteria!.current.find((r) => r.kind === 'culling_profile')).toMatchObject({ subject: 'weddings', version: 3 });
+      expect(view.criteria!.outdated).toBe(true);
+    } finally {
+      jobs.close();
+    }
   });
 });

@@ -116,6 +116,7 @@ criteriaRoutes.openapi(effectRoute, (c) => {
       scores_needed: effect.scores_needed,
       estimate: effect.estimate,
       forecast_questions: effect.forecast_questions,
+      with_forecast_update: effect.with_forecast_update,
     },
     200,
   );

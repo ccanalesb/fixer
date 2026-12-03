@@ -50,7 +50,9 @@ export function matchesFixer<K extends CriterionKind>(
 ): boolean {
   if (fixer === null) return false;
   if (kind === 'perspective') {
-    return (content as PerspectiveContent).prompt_markdown === (fixer as PerspectiveContent).prompt_markdown;
+    const c = content as PerspectiveContent;
+    const f = fixer as PerspectiveContent;
+    return c.prompt_markdown === f.prompt_markdown && c.description === f.description;
   }
   if (kind === 'forecast') {
     const c = content as ForecastContent;
