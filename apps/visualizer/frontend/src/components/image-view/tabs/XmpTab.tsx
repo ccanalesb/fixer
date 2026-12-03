@@ -25,6 +25,8 @@ import {
 } from '../../../constants/strings'
 import { formatDateTime } from '../../../utils/date'
 import { ActionArea, ActionRow, Fact, FactsBlock, StatusBlock } from '../detail-blocks'
+import { WrittenByFixer } from './WrittenByFixer'
+import { fetchWritebackReadout } from './writebackReadout'
 
 function ValueWithSource({ value, source }: { value: ReactNode; source?: string | null }) {
   return (
@@ -102,19 +104,6 @@ function rejectLine(
       }
     />
   )
-}
-
-type WritebackReadout =
-  | { detail: LrWritebackPhotoDetailResponse; error: null }
-  | { detail: null; error: string }
-
-/** A failed read stays visible: it must not look like "nothing written". */
-async function fetchWritebackReadout(imageKey: string): Promise<WritebackReadout> {
-  try {
-    return { detail: await LrWritebackAPI.getPhoto(imageKey), error: null }
-  } catch (e) {
-    return { detail: null, error: e instanceof Error ? e.message : String(e) }
-  }
 }
 
 /** Folder catalog: ratings, labels and keywords read from XMP/IPTC, with each field's source. */
@@ -210,6 +199,7 @@ export function XmpTab({ image }: { image: ImageView }) {
           )}
         </p>
       ) : null}
+      {writeback ? <WrittenByFixer detail={writeback} isFolder /> : null}
       {readout.error ? (
         <p className="text-xs text-error" role="alert">
           {XMP_WRITEBACK_LOAD_ERROR} {readout.error}

@@ -48,8 +48,8 @@ function decideReject(
   if (!verdict) return { want: false, why: 'no_verdict' };
   const own = userDecision(db, imageKey);
   if (own === 'kept') return { want: false, why: 'sent_by_hand' };
-  // Set aside by you writes a reject only from a preview the photographer confirms, never on its own.
-  if (own === 'set_aside') return { want: false, why: 'set_aside_by_hand' };
+  // Set aside by you earns a reject like a filtered photo; it reaches Lightroom, as every write does, only from a confirmed preview.
+  if (own === 'set_aside') return { want: true, why: 'set_aside_by_hand' };
   if (!getCurrentPipelineSetting(db).config.culling_profiles_enabled) return { want: false, why: 'profile_off' };
   if (verdict.culling_profile_verdict === 'filtered') return { want: true, why: 'filtered' };
   if (isFrameSubstanceVoid(db, imageKey)) return { want: true, why: 'void_frame' };

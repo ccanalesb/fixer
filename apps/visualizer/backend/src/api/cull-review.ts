@@ -173,19 +173,10 @@ const keepRoute = createRoute({
 cullReviewRoutes.openapi(keepRoute, async (c) => {
   const db = c.get('libraryDb');
   const keys = [...new Set(c.req.valid('json').image_keys)];
-  const changed: string[] = [];
+  // A Fixer reject already in Lightroom stays until the photographer removes it from a preview.
   for (const key of keys) {
     if (userDecision(db, key) === 'kept') continue;
     recordCullUserAction(db, key, 'sent_by_hand');
-    changed.push(key);
-  }
-  if (changed.length > 0) {
-    try {
-      const { enqueueLrWritebackIfEnabled } = await import('../jobs/handlers/lr-writeback.js');
-      enqueueLrWritebackIfEnabled(db, { imageKeys: changed });
-    } catch (e) {
-      process.stderr.write(`lightroom write-back after keep: ${e instanceof Error ? e.message : String(e)}\n`);
-    }
   }
   const workKeys = [...batchKeysWithSendWork(db, keys)];
   let jobId: string | null = null;

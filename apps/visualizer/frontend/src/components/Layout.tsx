@@ -10,6 +10,8 @@ import {
   NAV_IDENTITY,
   NAV_PHOTOS,
   NAV_PROCESSING,
+  NAV_SETTINGS,
+  SETTINGS_ROUTE,
 } from '../constants/strings';
 
 export function Layout() {
@@ -54,6 +56,16 @@ export function Layout() {
 
             <div className="flex items-center gap-3">
               <ActivityIndicator />
+              <NavLink
+                to={SETTINGS_ROUTE}
+                className={({ isActive }) =>
+                  `px-3 py-1.5 rounded-base text-sm font-medium transition-all duration-150 ${
+                    isActive ? 'bg-surface text-text font-semibold' : 'text-text-secondary hover:bg-surface hover:text-text'
+                  }`
+                }
+              >
+                {NAV_SETTINGS}
+              </NavLink>
               <ThemeToggle />
             </div>
           </div>

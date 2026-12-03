@@ -12,8 +12,16 @@ import {
   getLrWritebackSettings,
   patchLrWritebackSettings,
 } from '../db/library/lr-writeback-settings.js';
-import { getJob, initJobsDb } from '../db/jobs/jobs.js';
+import { getActiveJobs, getJob, initJobsDb } from '../db/jobs/jobs.js';
+import { listRunPhotoKeys } from '../db/library/run-photos.js';
+import { runOfCurrentWrite, summarizeRunWrites } from '../db/library/lr-writeback-writes.js';
+import { previewLrWriteback } from '../lightroom/writeback-preview.js';
+import { undoRunWrites } from '../lightroom/writeback-undo.js';
+import { isPhotoRunType } from '../runs/run-view.js';
+import { PART_OF_RUN_META_KEY, RUN_NAME_META_KEY } from '../jobs/handlers/run-scope.js';
+import type { Db } from '../db/connection.js';
 import {
+  LR_WRITEBACK_JOB_TYPE,
   cancelActiveLrWritebackJobs,
   enqueueLrWritebackWrite,
   findActiveLrWritebackJob,
@@ -31,6 +39,10 @@ import { jsonBody, withValidationError } from './route-helpers.js';
 import { ErrorBody } from './schemas/errors.js';
 import {
   LrWritebackPhotoDetailSchema,
+  LrWritebackPreviewSchema,
+  LrWritebackRunUndoSchema,
+  LrWritebackRunWritesSchema,
+  LrWritebackScopeBody,
   LrWritebackSettingsPatchSchema,
   LrWritebackSettingsSchema,
   LrWritebackWriteResponse,
@@ -40,7 +52,7 @@ export const lrWritebackRoutes = createOpenApiApp<LibraryEnv>();
 
 lrWritebackRoutes.use('/cull/lightroom-writeback/*', libraryDb({ writeForMethods: ['PATCH', 'POST'] }));
 
-function withJobsDb<T>(fn: (db: import('../db/connection.js').Db) => T): T {
+function withJobsDb<T>(fn: (db: Db) => T): T {
   const db = initJobsDb(config.VISUALIZER_DB);
   try {
     return fn(db);
@@ -121,33 +133,154 @@ lrWritebackRoutes.openapi(patchSettingsRoute, (c) => {
   return c.json(settingsPayload(db), 200);
 });
 
+/**
+ * The photos a write covers: a run's own photos when it recorded them, every
+ * decided photo for a run that decides the whole archive (a re-decide) or when no
+ * run is named, or the photos asked for.
+ */
+function resolveWriteScope(
+  db: Db,
+  jobsDb: Db,
+  body: { run_id?: string; image_keys?: string[] },
+): { runId: string | null; imageKeys: string[] | undefined } {
+  if (body.image_keys?.length) return { runId: body.run_id ?? null, imageKeys: [...new Set(body.image_keys)] };
+  if (!body.run_id) return { runId: null, imageKeys: undefined };
+  const job = getJob(jobsDb, body.run_id, { logsLimit: 0 });
+  if (!job) throw new HttpError(404, 'Run not found');
+  if (isPhotoRunType(job.type)) return { runId: job.id, imageKeys: listRunPhotoKeys(db, job.id) };
+  return { runId: job.id, imageKeys: undefined };
+}
+
+const previewRoute = createRoute({
+  method: 'post',
+  path: '/cull/lightroom-writeback/preview',
+  tags: ['cull'],
+  request: { body: { content: jsonBody(LrWritebackScopeBody) } },
+  responses: withValidationError({
+    200: {
+      description: 'What a write would change; nothing is written',
+      content: jsonBody(LrWritebackPreviewSchema),
+    },
+    404: { description: 'Run not found', content: jsonBody(ErrorBody) },
+  }),
+});
+
+lrWritebackRoutes.openapi(previewRoute, async (c) => {
+  const db = c.get('libraryDb');
+  const body = c.req.valid('json');
+  const scope = withJobsDb((jobsDb) => resolveWriteScope(db, jobsDb, body));
+  return c.json(await previewLrWriteback(db, { imageKeys: scope.imageKeys, kinds: body.kinds }), 200);
+});
+
 const writeRoute = createRoute({
   method: 'post',
   path: '/cull/lightroom-writeback/write',
   tags: ['cull'],
+  request: { body: { content: jsonBody(LrWritebackScopeBody) } },
   responses: withValidationError({
-    200: { description: 'Write-back job enqueued', content: jsonBody(LrWritebackWriteResponse) },
+    200: { description: 'The confirmed write, queued', content: jsonBody(LrWritebackWriteResponse) },
+    400: { description: 'Nothing to write', content: jsonBody(ErrorBody) },
+    404: { description: 'Run not found', content: jsonBody(ErrorBody) },
+    409: { description: 'A write is already queued or running', content: jsonBody(ErrorBody) },
   }),
 });
 
 lrWritebackRoutes.openapi(writeRoute, (c) => {
   const db = c.get('libraryDb');
+  const body = c.req.valid('json');
   const settings = getLrWritebackSettings(db);
-  if (!settings.write_stars && !settings.write_reject) {
-    throw new HttpError(400, 'Enable at least one write-back switch first.');
+  const kinds = (body.kinds ?? ['stars', 'reject']).filter((k) =>
+    k === 'stars' ? settings.write_stars : settings.write_reject,
+  );
+  if (kinds.length === 0) {
+    throw new HttpError(400, 'Allow Fixer to write stars or the reject in Settings first.');
   }
   const jobId = withJobsDb((jobsDb) => {
-    const hadActive = Boolean(findActiveLrWritebackJob(jobsDb));
-    const id = enqueueLrWritebackWrite(jobsDb);
-    if (!hadActive) {
-      const job = getJob(jobsDb, id);
-      if (job) {
-        emitJobEvent('job_created', compactJobPayload(job as unknown as Record<string, unknown>) as never);
-      }
+    if (findActiveLrWritebackJob(jobsDb)) {
+      throw new HttpError(409, 'Fixer is already writing. Wait for it to finish, then preview again.');
     }
+    const scope = resolveWriteScope(db, jobsDb, body);
+    if (scope.imageKeys && scope.imageKeys.length === 0) throw new HttpError(400, 'This run has no photos to write.');
+    const id = enqueueLrWritebackWrite(jobsDb, {
+      runId: scope.runId,
+      imageKeys: scope.imageKeys,
+      kinds: body.kinds ? kinds : null,
+    });
+    const job = getJob(jobsDb, id);
+    if (job) emitJobEvent('job_created', compactJobPayload(job as unknown as Record<string, unknown>) as never);
     return id;
   });
   return c.json({ job_id: jobId }, 200);
+});
+
+const runWritesRoute = createRoute({
+  method: 'get',
+  path: '/cull/lightroom-writeback/runs/{run_id}',
+  tags: ['cull'],
+  request: { params: z.object({ run_id: z.string() }) },
+  responses: withValidationError({
+    200: { description: 'What the run wrote to Lightroom or the files', content: jsonBody(LrWritebackRunWritesSchema) },
+  }),
+});
+
+lrWritebackRoutes.openapi(runWritesRoute, (c) => {
+  const db = c.get('libraryDb');
+  const runId = c.req.valid('param').run_id;
+  const writing = withJobsDb((jobsDb) =>
+    getActiveJobs(jobsDb).some(
+      (j) => j.type === LR_WRITEBACK_JOB_TYPE && (j.id === runId || j.metadata?.[PART_OF_RUN_META_KEY] === runId),
+    ),
+  );
+  return c.json({ run_id: runId, ...summarizeRunWrites(db, runId), writing }, 200);
+});
+
+const runUndoPreviewRoute = createRoute({
+  method: 'get',
+  path: '/cull/lightroom-writeback/runs/{run_id}/undo-preview',
+  tags: ['cull'],
+  request: { params: z.object({ run_id: z.string() }) },
+  responses: withValidationError({
+    200: {
+      description: 'What undoing everything the run wrote would put back; nothing is written',
+      content: jsonBody(LrWritebackRunUndoSchema),
+    },
+  }),
+});
+
+lrWritebackRoutes.openapi(runUndoPreviewRoute, async (c) => {
+  const db = c.get('libraryDb');
+  const runId = c.req.valid('param').run_id;
+  const status = describeCatalogWriteStatus(db);
+  const outcome = await undoRunWrites(db, status.path, runId, {
+    apply: false,
+    unavailableReason: status.available ? null : (status.reason ?? 'The catalog cannot be read right now.'),
+  });
+  return c.json(outcome, 200);
+});
+
+const runUndoRoute = createRoute({
+  method: 'post',
+  path: '/cull/lightroom-writeback/runs/{run_id}/undo',
+  tags: ['cull'],
+  request: { params: z.object({ run_id: z.string() }) },
+  responses: withValidationError({
+    200: { description: 'What undo put back', content: jsonBody(LrWritebackRunUndoSchema) },
+    400: { description: 'The catalog cannot be written now', content: jsonBody(ErrorBody) },
+    409: { description: 'A write is queued or running', content: jsonBody(ErrorBody) },
+  }),
+});
+
+lrWritebackRoutes.openapi(runUndoRoute, async (c) => {
+  const db = c.get('libraryDb');
+  const runId = c.req.valid('param').run_id;
+  const status = describeCatalogWriteStatus(db);
+  if (!status.available || !status.path) {
+    throw new HttpError(400, status.reason ?? 'Catalog unavailable for write-back.');
+  }
+  if (withJobsDb((jobsDb) => Boolean(findActiveLrWritebackJob(jobsDb)))) {
+    throw new HttpError(409, 'Fixer is writing right now. Wait for it to finish, then undo.');
+  }
+  return c.json(await undoRunWrites(db, status.path, runId, { apply: true }), 200);
 });
 
 const photoDetailRoute = createRoute({
@@ -168,7 +301,15 @@ lrWritebackRoutes.openapi(photoDetailRoute, async (c) => {
   if (!status.available || !status.path) {
     throw new HttpError(400, status.reason ?? 'Catalog unavailable for write-back.');
   }
-  return c.json(await buildWritebackPhotoDetail(db, status.path, imageKey, settings), 200);
+  const detail = await buildWritebackPhotoDetail(db, status.path, imageKey, settings);
+  const ref = (kind: WritebackKind) => {
+    const id = runOfCurrentWrite(db, imageKey, kind);
+    if (!id) return null;
+    const job = withJobsDb((jobsDb) => getJob(jobsDb, id, { logsLimit: 0 }));
+    const name = job?.metadata?.[RUN_NAME_META_KEY];
+    return { id, name: typeof name === 'string' && name.trim() ? name : null, type: job?.type ?? null };
+  };
+  return c.json({ ...detail, written_by: { stars: ref('stars'), reject: ref('reject') } }, 200);
 });
 
 const turnOnPreviewRoute = createRoute({

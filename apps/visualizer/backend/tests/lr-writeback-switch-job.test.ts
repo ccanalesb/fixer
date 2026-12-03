@@ -14,7 +14,6 @@ import {
   LR_WRITEBACK_JOB_TYPE,
   enqueueLrWritebackWrite,
   handleLrWriteback,
-  maybeEnqueueLrWriteback,
 } from '../src/jobs/handlers/lr-writeback.js';
 import { JobRunner } from '../src/jobs/runner.js';
 import { tick } from '../src/jobs/processor.js';
@@ -26,6 +25,12 @@ import { makeFakeCatalog } from './helpers/fake-catalog.js';
 
 const app = createApp();
 const json = async <T>(res: Response): Promise<T> => (await res.json()) as T;
+const postWrite = () =>
+  app.request('/api/cull/lightroom-writeback/write', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({}),
+  });
 
 let fx: LibraryFixture;
 let dir: string;
@@ -111,7 +116,7 @@ describe('POST /api/cull/lightroom-writeback/write', () => {
     patchLrWritebackSettings(db, { write_reject: true });
     db.close();
 
-    const res = await app.request('/api/cull/lightroom-writeback/write', { method: 'POST' });
+    const res = await postWrite();
     expect(res.status).toBe(200);
     const body = await json<{ job_id: string }>(res);
     expect(body.job_id).toBeTruthy();
@@ -122,15 +127,14 @@ describe('POST /api/cull/lightroom-writeback/write', () => {
     expect(pending[0]!.id).toBe(body.job_id);
   });
 
-  it('returns the same job_id when one is already pending', async () => {
+  it('refuses a second write while one is queued', async () => {
     const db = openLibraryDb(fx.dbPath);
     patchLrWritebackSettings(db, { write_stars: true });
     db.close();
-    const first = await app.request('/api/cull/lightroom-writeback/write', { method: 'POST' });
-    const firstBody = await json<{ job_id: string }>(first);
-    const second = await app.request('/api/cull/lightroom-writeback/write', { method: 'POST' });
-    const secondBody = await json<{ job_id: string }>(second);
-    expect(secondBody.job_id).toBe(firstBody.job_id);
+    const first = await postWrite();
+    expect(first.status).toBe(200);
+    const second = await postWrite();
+    expect(second.status).toBe(409);
     const jobsDb = initJobsDb(jobsDbPath);
     const pending = getPendingJobs(jobsDb).filter((j) => j.type === LR_WRITEBACK_JOB_TYPE);
     jobsDb.close();
@@ -199,30 +203,10 @@ describe('lr_writeback handler', () => {
     jobsDb.close();
   }
 
-  it('dedupes via enqueue helper', () => {
+  it('records the scope it was given', () => {
     const jobsDb = initJobsDb(jobsDbPath);
-    const a = enqueueLrWritebackWrite(jobsDb);
-    const b = enqueueLrWritebackWrite(jobsDb);
-    expect(a).toBeTruthy();
-    expect(b).toBe(a);
-    jobsDb.close();
-  });
-
-  it('maybeEnqueue skips when a full run is already pending', () => {
-    const jobsDb = initJobsDb(jobsDbPath);
-    createJob(jobsDb, LR_WRITEBACK_JOB_TYPE, {});
-    expect(maybeEnqueueLrWriteback(jobsDb)).toBeNull();
-    expect(maybeEnqueueLrWriteback(jobsDb, { imageKeys: ['a'] })).toBeNull();
-    jobsDb.close();
-  });
-
-  it('maybeEnqueue enqueues full run when only a keyed run is pending', () => {
-    const jobsDb = initJobsDb(jobsDbPath);
-    createJob(jobsDb, LR_WRITEBACK_JOB_TYPE, { image_keys: ['only-one'] });
-    const id = maybeEnqueueLrWriteback(jobsDb);
-    expect(id).toBeTruthy();
-    const pending = getPendingJobs(jobsDb).filter((j) => j.type === LR_WRITEBACK_JOB_TYPE);
-    expect(pending).toHaveLength(2);
+    const id = enqueueLrWritebackWrite(jobsDb, { runId: 'run-1', imageKeys: ['a'], kinds: ['reject'] });
+    expect(getJob(jobsDb, id)!.metadata).toMatchObject({ image_keys: ['a'], kinds: ['reject'], part_of_run: 'run-1' });
     jobsDb.close();
   });
 });
