@@ -677,7 +677,7 @@ export const CATALOG_CACHE_STAT_SIZE_HELPER = 'Disk space used'
 export const CATALOG_CACHE_PROGRESS_LABEL = 'Cache Progress'
 export const CATALOG_CACHE_LOCATION_PREFIX = 'Cache Location:'
 export const CATALOG_CACHE_NAS_TROUBLESHOOTING =
-  'Network share (NAS) paths must be mounted and readable on this Mac. If the embed job skips most images, check that the photos in your catalog open from this Mac.'
+  'Network share (NAS) paths must be mounted and readable on this Mac. If preparing your photos skips most of them, check that the photos in your catalog open from this Mac.'
 export const CATALOG_CACHE_NAS_TROUBLESHOOTING_LINK_LABEL = 'Storage & mount troubleshooting'
 export const CATALOG_CACHE_NAS_TROUBLESHOOTING_DOC_URL =
   'https://github.com/ccanalesb/fixer/blob/master/docs/STORAGE_MOUNT_REQUIREMENTS.md'
@@ -1104,7 +1104,7 @@ export const TASK_TURN_ON_IN_SETTINGS = 'Turn on'
 export const THIS_APP_CARD_TITLE = 'This app'
 export const THIS_APP_CARD_LEAD =
   'What this app serves on its own System One endpoint. Add one as a folder in Hugging Face format ' +
-  '(model.safetensors, processor/, config) or a Hugging Face id; it is converted once in a job, which needs uv. ' +
+  '(model.safetensors, processor/, config) or a Hugging Face id. Fixer converts it once, in the background; that needs the uv tool installed on this Mac. ' +
   'Today only SmolVLM (Idefics3) models with a decision head convert.'
 export const THIS_APP_BUILT_IN = 'Built in'
 export const THIS_APP_USED_BY = (names: string) => `Used by ${names}`

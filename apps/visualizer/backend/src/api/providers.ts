@@ -113,7 +113,7 @@ providersRoutes.openapi(createRouteDef, async (c) => {
     const body = parsed.data;
     const protocol = body.protocol ?? 'openai';
     if (protocol === 'system_one' && body.auth.mode === 'none') {
-      return c.json({ error: 'System One providers require an API key or bearer auth' }, 400);
+      return c.json({ error: 'A System One server needs an API key: add the one it gave you.' }, 400);
     }
     const created = await registry.createProvider({
       name: body.name,
