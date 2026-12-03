@@ -187,6 +187,13 @@ describe('setup on Home', () => {
     })
   })
 
+  it('with Score unticked, says Continue waits for describing only', async () => {
+    renderSetup(view({ step: 'ai', capabilities: { cull: false, describe: true, score: false, rediscover: false } }))
+    expect(
+      await screen.findByText('Continue unlocks when describing has a model that answers its test.'),
+    ).toBeInTheDocument()
+  })
+
   it('opens on the criteria step with the choices kept, says so, and that preparation continues', () => {
     renderSetup(view({ step: 'criteria', capabilities: { cull: true, describe: true, score: false, rediscover: false } }))
 
