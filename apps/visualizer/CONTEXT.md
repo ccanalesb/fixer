@@ -16,6 +16,8 @@
 | **job-type registry** | `jobs/registry.ts` — explicit `JOB_TYPES` list co-locating handler, catalog requirement, and checkpoint helpers per type. Single registration surface; mirrors ADR-0006. See ADR-0010. |
 | **job transitions seam** | `jobs/transitions.ts` — pure cancel/retry status legality and `updateJobStatus` targets. Routes delegate via `transitionCancel` / `transitionRetry`; no status-rule literals in `api/jobs.ts`. See ADR-0010. |
 | **checkpoint** | Persisted job progress snapshot merged into job metadata so interrupted jobs can resume. |
+| **run** | A job as the photographer follows it in **Activity**: one top-level job, named by `metadata.run_name` (the photographer's name, or the folder all its photos share). A job another run queued as its follow-up carries `metadata.part_of_run` and shows inside that run, not as a run of its own. A photo run (analyze, cull, describe, score) records the photos it works on in `library.db`'s `run_photos` once, so a resumed run keeps its scope. **Stop** is cancel and keeps what is done; **Resume** is retry and continues with the same request. Read through `GET /api/runs` (`runs/run-view.ts`). |
+| **results page** | `/activity/<run id>`: a run's summary (kept, set aside, still to do) above the Photos grid scoped to the run; each number filters the grid to exactly those photos (`GET /api/images/catalog?run=&run_decision=`, which lists burst members too). Still to do is a photo not decided yet, or one not set aside that still misses the description or score the run makes. |
 | **emit_progress** | SocketIO callback passed into job runner and handlers to push real-time progress to the frontend. |
 | **catalog** | Where the photos come from, named by `catalog_path` in `config.yaml`; one is open at a time. Two kinds: a **Lightroom catalog** (a path ending in `.lrcat`, a Lightroom Classic catalog file, read and written through `lightroom/`) or a **folder catalog** (any other path, a root folder of photo files whose EXIF and XMP are read and written through `folder/`). Each catalog has its own **library DB**; switching catalogs opens another library and leaves the previous one untouched (ADR-0023). Never a synonym for the **library DB**, which mirrors it, nor for an **image filepath**. Beware: several existing identifiers say "catalog" when they mean one of the other two — `catalogRequiringJobTypes()` gates on the library DB, and `utils/path-resolve.ts`'s `resolveCatalogImageFilePath` resolves image filepaths. The configured catalog path, either kind, comes from `resolveConfiguredCatalogPath()` in `config.ts`. |
 | **data folder** | User-writable state for one install: `config.yaml`, `providers.json`, `visualizer.db`, `models/`, thumbnails, and each catalog's library under `catalogs/<name>/` (`library.db` plus `vision-cache/`). In a source install both `LT_DATA_DIR` and `LT_RESOURCES_DIR` default to the repo root; the desktop host sets `LT_DATA_DIR` to app-local data. Per-file env vars (`LIBRARY_DB`, `DATABASE_PATH`, `LT_CONFIG_YAML`, `LT_PROVIDERS_JSON`, …) still override the defaults. |
@@ -76,6 +78,7 @@ Paths are relative to `apps/visualizer/backend/src/`.
 | `jobs/transitions.ts` | Pure cancel/retry state machine (`transitionCancel`, `transitionRetry`) |
 | `jobs/checkpoint.ts` | Checkpoint merge logic |
 | `api/jobs.ts` | REST endpoints for job CRUD and cancellation (zod + OpenAPI — ADR-0013) |
+| `api/runs.ts`, `runs/` | Runs for Activity and the results page: the view of a job in plain facts, and a run's photos by decision |
 | `api/images/` | Catalog and stack image route groups (`catalog`, `stacks`, `frame-substance`) |
 | `api/descriptions.ts` | Description fetch/trigger endpoints |
 | `api/scores.ts` | Score endpoints per image/perspective |
@@ -98,7 +101,8 @@ Paths are relative to `apps/visualizer/backend/src/`.
 | File / Dir | Role |
 |---|---|
 | `src/App.tsx` | Route definitions (React Router 6) |
-| `src/pages/` | Page components: Dashboard, Images, Processing, Identity |
+| `src/pages/` | Page components: Dashboard, Images, Processing, Identity, Activity, a run's results |
+| `src/components/activity/` | The header's running-work indicator, the finish notice, run cards and the results grid; run words in `src/utils/runWords.ts` |
 | `src/components/` | Shared UI components |
 | `src/services/` | API client (`api.ts`) and WebSocket service |
 | `src/hooks/` | Custom hooks (e.g. `useJobSocket` — invalidates `jobs.list` on server-emitted `job_created`) |

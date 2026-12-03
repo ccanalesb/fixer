@@ -55,7 +55,7 @@ import {
   LR_WRITEBACK_WRITTEN,
   LR_WRITEBACK_WRITING_JOB_LINK,
   LR_WRITEBACK_WRITING_PROGRESS,
-  PROCESSING_JOB_QUEUE_ROUTE,
+  ACTIVITY_ROUTE,
 } from '../../constants/strings'
 
 const LR_WRITEBACK_JOB_TYPE = 'lr_writeback'
@@ -411,7 +411,7 @@ export function LightroomWritebackSection() {
           <Spinner sizeClass="h-4 w-4" />
           <span>
             {copy.writingProgress}{' '}
-            <Link to={PROCESSING_JOB_QUEUE_ROUTE} className="text-primary underline">
+            <Link to={ACTIVITY_ROUTE} className="text-primary underline">
               {LR_WRITEBACK_WRITING_JOB_LINK}
             </Link>
           </span>

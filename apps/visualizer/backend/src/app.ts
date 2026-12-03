@@ -14,6 +14,7 @@ import { appModelsRoutes } from './api/app-models.js';
 import { descriptionsRoutes } from './api/descriptions.js';
 import { identityRoutes } from './api/identity.js';
 import { jobsRoutes } from './api/jobs.js';
+import { runsRoutes } from './api/runs.js';
 import { cullingModelsRoutes } from './api/culling-models.js';
 import { catalogRoutes } from './api/images/catalog.js';
 import { stacksRoutes } from './api/images/stacks.js';
@@ -49,6 +50,7 @@ export function createApp() {
   // `/images/catalog/{image_key}` catch-all, or they are matched as image keys.
   // `catalogRoutes` declares them in that order internally.
   app.route('/api', jobsRoutes);
+  app.route('/api', runsRoutes);
   app.route('/api', catalogRoutes);
   app.route('/api', stacksRoutes);
   app.route('/api', systemRoutes);

@@ -99,6 +99,10 @@ export const CatalogListQuery = z
     decision: z.enum(['kept', 'set_aside', 'not_checked']).optional(),
     why: z.enum(['you', 'culling_profile', 'score_forecast']).optional(),
     kept_by_you: z.enum(['true', 'false']).optional(),
+    /** A run's id: only the photos it works on. */
+    run: z.string().optional(),
+    /** With `run`: only its kept, set-aside or still-to-do photos. */
+    run_decision: z.enum(['kept', 'set_aside', 'to_do']).optional(),
   })
   .passthrough()
   .openapi('CatalogListQuery');

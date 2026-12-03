@@ -58,6 +58,7 @@ import { catalogThumbnailRoots, isPathUnderAllowedRoots } from './common.js';
 import { buildFolderXmpDetail } from '../../folder/xmp-detail.js';
 import { registerFrameSubstanceRoutes } from './frame-substance.js';
 import { parseCatalogListParams, parseCatalogSimilarParams } from './query-params.js';
+import { runPhotoKeysForRun } from '../../runs/run-photos-filter.js';
 import {
   catalogThumbnailUrl,
   clipSimilarityWhyMatchedLine,
@@ -158,8 +159,14 @@ function listCatalogImages(c: Parameters<Parameters<typeof catalogRoutes.openapi
     queries: (n: string) => c.req.queries(n),
   });
   if (!parsed.ok) return c.json({ error: parsed.error }, 400);
-  const { filters, scorePerspectiveRaw, sortByScore, sortByDate, limitRaw, offsetRaw } =
+  const { filters, scorePerspectiveRaw, sortByScore, sortByDate, limitRaw, offsetRaw, runId, runDecision } =
     parsed.value;
+
+  if (runId !== null) {
+    const keys = runPhotoKeysForRun(db, runId, runDecision);
+    if (keys === null) return c.json({ error: 'Run not found' }, 404);
+    filters.onlyKeys = keys;
+  }
 
   const sp = validateScorePerspectiveExists(db, scorePerspectiveRaw || null);
   if (sp.error) return c.json({ error: sp.error }, 400);
@@ -204,6 +211,7 @@ function listCatalogImages(c: Parameters<Parameters<typeof catalogRoutes.openapi
 const listResponses = withValidationError({
   200: { description: 'OK', content: jsonBody(CatalogListResponse) },
   400: { description: 'Bad Request', content: jsonBody(ErrorBody) },
+  404: { description: 'Run not found', content: jsonBody(ErrorBody) },
 });
 
 // Both forms are in the contract; neither is a redirect to the other.

@@ -3,7 +3,6 @@ import { create } from 'zustand'
 export const PROCESSING_TAB_IDS = [
   'perspectives',
   'cache',
-  'jobs',
   'providers',
   'settings',
 ] as const

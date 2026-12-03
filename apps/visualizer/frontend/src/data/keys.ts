@@ -45,6 +45,11 @@ export const keys = {
   folderXmp: {
     photo: (imageKey: string) => ['folder-xmp.photo', imageKey] as const,
   },
+  runs: {
+    all: () => ['runs'] as const,
+    list: (state: 'active' | 'past', offset: number) => ['runs', 'list', state, offset] as const,
+    detail: (id: string) => ['runs', 'detail', id] as const,
+  },
   jobs: {
     listAll: () => ['jobs.list'] as const,
     list: (params?: { status?: string; limit?: number; offset?: number }) =>

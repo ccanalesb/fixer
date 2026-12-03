@@ -1,0 +1,84 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { deleteMatching } from '../../../data/cache'
+import { useSocketStore } from '../../../stores/socketStore'
+import { RunResultPage } from '../../../pages/RunResultPage'
+import { catalogRow, fakeSocket, makeRun } from './runFixtures'
+
+const api = vi.hoisted(() => ({ get: vi.fn(), listCatalog: vi.fn(), retry: vi.fn(), cancel: vi.fn(), getCatalog: vi.fn() }))
+
+vi.mock('../../../services/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../services/api')>()
+  return {
+    ...actual,
+    RunsAPI: { ...actual.RunsAPI, get: api.get },
+    ImagesAPI: { ...actual.ImagesAPI, listCatalog: api.listCatalog },
+    JobsAPI: { ...actual.JobsAPI, retry: api.retry, cancel: api.cancel },
+    ConfigAPI: { ...actual.ConfigAPI, getCatalog: api.getCatalog },
+  }
+})
+
+const SET_ASIDE = ['s1', 's2', 's3']
+const KEPT = ['k1']
+
+function renderResult() {
+  render(
+    <MemoryRouter initialEntries={['/activity/run-1']}>
+      <Routes>
+        <Route path="/activity/:runId" element={<RunResultPage />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+beforeEach(() => {
+  deleteMatching(() => true)
+  vi.clearAllMocks()
+  useSocketStore.setState({ socket: fakeSocket() as never, connected: true, connect: () => {} })
+  api.getCatalog.mockResolvedValue({ catalog_kind: 'folder' })
+  api.listCatalog.mockImplementation((params: { run_decision?: string }) => {
+    const keys =
+      params.run_decision === 'set_aside' ? SET_ASIDE : params.run_decision === 'kept' ? KEPT : [...KEPT, ...SET_ASIDE]
+    return Promise.resolve({ total: keys.length, images: keys.map(catalogRow) })
+  })
+})
+
+describe('a run’s results page', () => {
+  it('opens on every photo of the run, and a number in the summary shows exactly those photos', async () => {
+    api.get.mockResolvedValue(
+      makeRun({ status: 'finished', progress: 100, summary: { photos: 4, kept: 1, set_aside: 3, to_do: 0 } }),
+    )
+    renderResult()
+
+    expect(await screen.findByRole('heading', { name: /Street 4/ })).toBeTruthy()
+    await waitFor(() => expect(api.listCatalog).toHaveBeenCalledWith(expect.objectContaining({ run: 'run-1' })))
+    expect(await screen.findAllByRole('img')).toHaveLength(4)
+
+    fireEvent.click(screen.getByRole('button', { name: '3 set aside' }))
+    await waitFor(() =>
+      expect(api.listCatalog).toHaveBeenLastCalledWith(
+        expect.objectContaining({ run: 'run-1', run_decision: 'set_aside' }),
+      ),
+    )
+    await waitFor(() => expect(screen.getAllByRole('img')).toHaveLength(3))
+    expect(screen.getByRole('tab', { name: 'Set aside' }).getAttribute('aria-selected')).toBe('true')
+  })
+
+  it('a stopped run shows what was done and how many are still to do, and Resume continues it', async () => {
+    api.get.mockResolvedValue(
+      makeRun({ status: 'stopped', progress: 30, summary: { photos: 4, kept: 1, set_aside: 1, to_do: 2 } }),
+    )
+    api.retry.mockResolvedValue({})
+    renderResult()
+
+    expect(await screen.findByText('Stopped by you · 2 still to do')).toBeTruthy()
+    expect(screen.getByText('2 of 4 done; these are below.')).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Still to do' })).toBeTruthy()
+
+    api.get.mockResolvedValue(makeRun({ status: 'queued', progress: 0 }))
+    fireEvent.click(screen.getByRole('button', { name: 'Resume' }))
+    await waitFor(() => expect(api.retry).toHaveBeenCalledWith('run-1'))
+    expect(await screen.findByRole('button', { name: 'Stop' })).toBeTruthy()
+  })
+})

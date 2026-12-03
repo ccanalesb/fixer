@@ -34,7 +34,7 @@ function renderPageTab(initialPath: string, storedTab: 'perspectives') {
     () =>
       usePageTab({
         pagePath: '/processing',
-        tabIds: ['perspectives', 'jobs'] as const,
+        tabIds: ['perspectives', 'cache'] as const,
         defaultTab: 'perspectives',
         storedTab: usePageUiStore((s) => s.processingTab),
         setStoredTab: usePageUiStore((s) => s.setProcessingTab),

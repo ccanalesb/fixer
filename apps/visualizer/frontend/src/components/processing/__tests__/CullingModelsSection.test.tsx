@@ -25,7 +25,7 @@ import {
   CULLING_PROFILE_FILTER,
   CULLING_PROFILE_FILTER_UNAVAILABLE,
   CULLING_PROFILE_STAGE,
-  PROCESSING_JOB_QUEUE_ROUTE,
+  ACTIVITY_ROUTE,
   SCORE_FORECAST_CREATE_FROM_PERSPECTIVES,
   SCORE_FORECAST_EDIT_QUESTIONS,
   SCORE_FORECAST_HOW_TITLE,
@@ -197,7 +197,7 @@ const stageSwitch = (name: string) => screen.findByRole('checkbox', { name })
 
 async function expectQueued() {
   expect(await screen.findByText(CULLING_MODELS_SAVED, { exact: false })).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: CULLING_MODELS_VIEW_QUEUE })).toHaveAttribute('href', PROCESSING_JOB_QUEUE_ROUTE)
+  expect(screen.getByRole('link', { name: CULLING_MODELS_VIEW_QUEUE })).toHaveAttribute('href', ACTIVITY_ROUTE)
 }
 
 describe('CullingModelsSection — settings model summary', () => {
@@ -336,7 +336,7 @@ describe('CullingModelsSection', () => {
     renderSection()
     fireEvent.change(await screen.findByRole('combobox', { name: SCORE_FORECAST_LEVEL }), { target: { value: '7' } })
     expect(await screen.findByText(CULLING_MODELS_SAVED_JOB_WAITING, { exact: false })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: CULLING_MODELS_VIEW_QUEUE })).toHaveAttribute('href', PROCESSING_JOB_QUEUE_ROUTE)
+    expect(screen.getByRole('link', { name: CULLING_MODELS_VIEW_QUEUE })).toHaveAttribute('href', ACTIVITY_ROUTE)
   })
 
   it('a failed save says so and shows the setting as stored', async () => {
