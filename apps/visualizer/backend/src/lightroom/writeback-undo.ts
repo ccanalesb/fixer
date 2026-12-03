@@ -86,16 +86,27 @@ async function openUndoSession(db: Db, catalogPath: string, writing: boolean): P
   };
 }
 
-function markUndone(db: Db, row: LrWritebackStateRow): void {
+/** Fixer put the earlier mark back: the photo is unwritten again, and a later write offers it after its preview. */
+function markPutBack(db: Db, row: LrWritebackStateRow): void {
   libraryWrite(db, () => {
     upsertWritebackState(db, {
       ...row,
-      status: 'undone',
+      status: 'pending',
       written_pick: null,
       written_rating: null,
       written_at: null,
     });
   });
+}
+
+/**
+ * The photographer changed the mark since Fixer wrote it, as a write would find it: their own mark
+ * keeps Fixer's off, and a mark they cleared is not written again.
+ */
+function markChangedByHand(db: Db, row: LrWritebackStateRow, live: LivePickRating): void {
+  const own = row.kind === 'reject' ? (live.pick ?? 0) !== 0 : live.rating !== null;
+  const cleared = { ...row, status: 'undone' as const, written_pick: null, written_rating: null, written_at: null };
+  libraryWrite(db, () => upsertWritebackState(db, own ? { ...row, status: 'skipped' } : cleared));
 }
 
 export async function undoWritebackKind(
@@ -120,7 +131,7 @@ export async function undoWritebackKind(
     }
     const failed = await session.undo(row);
     if (failed) return { ok: false, reason: failed };
-    markUndone(db, row);
+    markPutBack(db, row);
     return { ok: true };
   } finally {
     await session.close();
@@ -205,6 +216,7 @@ export async function undoRunWrites(
         if (!row || row.status !== 'written') continue;
         if (!live || !liveMatchesWritten(kind, live, row)) {
           changed = true;
+          if (opts.apply && live) markChangedByHand(db, row, live);
           continue;
         }
         if (opts.apply) {
@@ -213,7 +225,7 @@ export async function undoRunWrites(
             failed = true;
             continue;
           }
-          markUndone(db, row);
+          markPutBack(db, row);
         }
         photo[kind] = true;
       }

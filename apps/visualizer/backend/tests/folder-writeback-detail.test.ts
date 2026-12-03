@@ -207,7 +207,7 @@ describe('folder write-back detail and undo', () => {
       expect(Number(tags.Rating)).toBe(3);
       const row = db.prepare('SELECT rating FROM images WHERE key = ?').get(imageKey) as { rating: number };
       expect(row.rating).toBe(3);
-      expect(getWritebackState(db, imageKey, 'stars')?.status).toBe('undone');
+      expect(getWritebackState(db, imageKey, 'stars')?.status).toBe('pending');
     } finally {
       db.close();
     }
