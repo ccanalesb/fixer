@@ -360,7 +360,7 @@ function CriteriaPageInner({ embedded }: { embedded: boolean }) {
                 size="sm"
                 variant="primary"
                 disabled={applying}
-                onClick={() => void apply({ run_id: checked.job_id, redecide_only: saved.redecideOnly, perspective_slug: saved.perspective })}
+                onClick={() => void apply({ run_id: null, redecide_only: saved.redecideOnly, perspective_slug: saved.perspective })}
               >
                 {CRITERIA_APPLY}
               </Button>
@@ -622,7 +622,7 @@ function CriteriaPageInner({ embedded }: { embedded: boolean }) {
                     <Badge>{CRITERIA_UP_TO_DATE}</Badge>
                   )}
                 </div>
-                <MadeUnder madeUnder={checked.made_under} runId={checked.job_id} />
+                <MadeUnder madeUnder={checked.made_under} runId={null} />
               </div>
             )}
           </Card>

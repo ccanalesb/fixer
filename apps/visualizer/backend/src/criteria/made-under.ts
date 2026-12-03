@@ -27,7 +27,7 @@ export interface CriteriaMadeUnder {
   outdated: boolean;
   /** When the latest of those decisions was made. */
   decided_at: string | null;
-  /** The culling profiles were chosen for one run: `current` holds the same criteria at their current versions. */
+  /** The culling profiles were chosen for one run. On that run's results, `current` holds the same criteria at their current versions. */
   chosen_for_run: boolean;
 }
 
@@ -86,7 +86,31 @@ export function currentCriteria(db: Db): CriterionRef[] {
   return pipe ? currentRefsFor(db, pipe.config) : [];
 }
 
-/** Null when none of the photos was decided by culling. */
+/**
+ * The criteria of pipeline setting `psv` against the current ones: Criteria's, or with `againstRunChoice`
+ * and a setting a run chose, the same criteria at their current versions.
+ */
+function madeUnderSetting(db: Db, psv: number, decidedAt: string | null, againstRunChoice: boolean): CriteriaMadeUnder | null {
+  const config = pipelineAt(db, psv);
+  if (!config) return null;
+  const madeUnder = refsFor(
+    db,
+    config,
+    (kind, subject) => criterionVersionAt(db, kind, subject, psv)?.version ?? null,
+    (slug) => profileName(db, slug, slug),
+  );
+  const chosenForRun = isRunChoice(db, psv);
+  const current = chosenForRun && againstRunChoice ? currentRefsFor(db, config) : currentCriteria(db);
+  return {
+    made_under: madeUnder,
+    current,
+    outdated: canonicalJson(madeUnder) !== canonicalJson(current),
+    decided_at: decidedAt,
+    chosen_for_run: chosenForRun,
+  };
+}
+
+/** What the photos are decided under now, against Criteria's current criteria. Null when culling decided none. */
 export function criteriaMadeUnder(db: Db, keys: readonly string[]): CriteriaMadeUnder | null {
   if (keys.length === 0) return null;
   const rows = db
@@ -97,24 +121,22 @@ export function criteriaMadeUnder(db: Db, keys: readonly string[]): CriteriaMade
     )
     .all(JSON.stringify(keys)) as { psv: number; n: number; at: string }[];
   if (rows.length === 0) return null;
-  const psv = rows[0]!.psv;
-  const config = pipelineAt(db, psv);
-  if (!config) return null;
-  const madeUnder = refsFor(
-    db,
-    config,
-    (kind, subject) => criterionVersionAt(db, kind, subject, psv)?.version ?? null,
-    (slug) => profileName(db, slug, slug),
-  );
-  const chosenForRun = isRunChoice(db, psv);
-  const current = chosenForRun ? currentRefsFor(db, config) : currentCriteria(db);
-  return {
-    made_under: madeUnder,
-    current,
-    outdated: canonicalJson(madeUnder) !== canonicalJson(current),
-    decided_at: rows.reduce<string | null>((latest, r) => (latest === null || r.at > latest ? r.at : latest), null),
-    chosen_for_run: chosenForRun,
-  };
+  const decidedAt = rows.reduce<string | null>((latest, r) => (latest === null || r.at > latest ? r.at : latest), null);
+  return madeUnderSetting(db, rows[0]!.psv, decidedAt, false);
+}
+
+/**
+ * What a culling run decided under, whatever decided its photos since; a run that chose its own profiles is
+ * compared with the same profiles at their current versions. Null when the run did no culling.
+ */
+export function runMadeUnder(db: Db, jobId: string): CriteriaMadeUnder | null {
+  const row = db
+    .prepare(
+      `SELECT pipeline_setting_version AS psv, COALESCE(finished_at, started_at) AS at FROM cull_runs
+       WHERE kind = 'job' AND job_id = ? ORDER BY run_id DESC LIMIT 1`,
+    )
+    .get(jobId) as { psv: number; at: string } | undefined;
+  return row ? madeUnderSetting(db, row.psv, row.at, true) : null;
 }
 
 export interface CheckedScope {
