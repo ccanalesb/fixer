@@ -249,7 +249,7 @@ async function runJob(db: Db, activeRunner: JobRunner, job: JobRow, opts: { trac
     if (entry) {
       try {
         const cacheReady = entry.needsCatalogCache
-          ? await ensureCatalogCache(activeRunner, jobId, jobType)
+          ? await ensureCatalogCache(activeRunner, jobId, jobType, job.metadata)
           : true;
         if (cacheReady) await entry.handler(activeRunner, jobId, job.metadata);
       } catch (e) {
@@ -284,6 +284,12 @@ async function runJob(db: Db, activeRunner: JobRunner, job: JobRow, opts: { trac
  * Job types that run beside the queue, one at a time: they wait on a child process rather than the
  * event loop, for minutes, and the runs waiting for them must not queue behind archive preparation.
  */
+/** Pending jobs in the order they run: archive preparation after the runs that work on photos. */
+export function inQueueOrder(jobs: JobRow[]): JobRow[] {
+  const preparing = (j: JobRow): number => (j.type === 'catalog_cache_build' ? 1 : 0);
+  return [...jobs].sort((a, b) => preparing(a) - preparing(b));
+}
+
 const BESIDE_THE_QUEUE: ReadonlySet<string> = new Set([APP_MODEL_INSTALL_JOB_TYPE]);
 let besideRunning: Promise<void> | null = null;
 
@@ -316,7 +322,7 @@ export async function tick(db: Db, activeRunner: JobRunner, opts: { awaitBeside?
 
   const beside = startBesideTheQueue(db, activeRunner);
 
-  for (const job of getPendingJobs(db)) {
+  for (const job of inQueueOrder(getPendingJobs(db))) {
     if (BESIDE_THE_QUEUE.has(job.type)) continue;
     await runJob(db, activeRunner, job, { trackHealth: true });
   }

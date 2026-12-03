@@ -28,6 +28,7 @@
 import type { Db } from '../../db/connection.js';
 import {
   catalogCacheBuilt,
+  firstCatalogImportCompleted,
   getLibraryMeta,
   markCatalogCacheBuilt,
   markFirstCatalogImportCompleted,
@@ -44,7 +45,9 @@ import {
   failureSeverityFromError,
   readIntOrNull,
   resolveDateWindow,
+  resolveFolderScope,
   resolveLibraryDbOrFail,
+  selectCatalogKeys,
   withLibraryDb,
   chainStage,
   type PassContext,
@@ -56,6 +59,9 @@ import {
   type BatchCatalogSimilarityResult,
   type BatchStackDetectResult,
 } from './stacks.js';
+
+/** How often a preparation checks, between photos, whether a run is queued. */
+const YIELD_CHECK_MS = 1000;
 
 interface CacheStages {
   sync: PassContext;
@@ -168,12 +174,16 @@ export async function ensureCatalogCache(
   runner: JobRunner,
   jobId: string,
   jobType: string,
+  metadata: Record<string, unknown> = {},
 ): Promise<boolean> {
   try {
     const dbPath = resolveLibraryDbOrFail(runner, jobId);
     if (dbPath === null) return false;
     const banner: Banner = (text, level = 'info') => runner.log(jobId, level, `[cache] ${text}`);
     const done = await withLibraryDb(dbPath, async (db) => {
+      if (!firstCatalogImportCompleted(db) && runner.archivePreparationQueued()) {
+        return prepareRunPhotosFirst(runner, jobId, metadata, db, banner);
+      }
       banner(`checking the catalog cache before ${jobType}`);
       const result = await runCacheStages(runner, jobId, {}, db, CHECK_STAGES, banner, {
         skipRankingWhenCurrent: true,
@@ -196,6 +206,42 @@ export async function ensureCatalogCache(
     runner.failJob(jobId, e instanceof Error ? e.message : String(e), failureSeverityFromError(e));
     return false;
   }
+}
+
+/** The photos a run works on, by its scope: the ones chosen, else its folder, dates and rating. */
+export function runScopeCatalogKeys(db: Db, metadata: Record<string, unknown>): string[] {
+  const chosen = metadata['image_keys'];
+  if (Array.isArray(chosen) && chosen.length > 0) return chosen.map(String);
+  const { months, year } = resolveDateWindow(metadata);
+  return selectCatalogKeys(db, {
+    months,
+    year,
+    minRating: readIntOrNull(metadata['min_rating']),
+    folder: resolveFolderScope(metadata),
+    undescribedOnly: false,
+  }).map(([k]) => k);
+}
+
+/**
+ * While the archive's first preparation waits behind it, a run prepares only its own photos (read, then previews and
+ * image features) and leaves the rest, and bursts and near-duplicates, to the archive's preparation.
+ */
+async function prepareRunPhotosFirst(
+  runner: JobRunner,
+  jobId: string,
+  metadata: Record<string, unknown>,
+  db: Db,
+  banner: Banner,
+): Promise<boolean> {
+  banner('the archive is still being prepared: preparing this run\'s photos first');
+  runner.setCurrentStep(jobId, 'Preparing your photos');
+  const sync = await runCatalogSyncPass(runner, jobId, {}, db, CHECK_STAGES.sync);
+  if (sync === null) return false;
+  const keys = runScopeCatalogKeys(db, metadata);
+  const embed = await runEmbedPass(runner, jobId, { image_type: 'catalog', image_keys: keys }, db, CHECK_STAGES.embed);
+  if (embed === null) return false;
+  banner(`this run's photos prepared: ${keys.length} photos, embedded=${embed.embedded} skipped=${embed.skipped}`);
+  return true;
 }
 
 async function runBuild(
@@ -225,6 +271,7 @@ async function runBuild(
     skipRankingWhenCurrent: false,
     stopWhenSourceMissing: true,
     resume: { done, save },
+    yieldToRuns: true,
   });
   if (result === null || result.ranking === null) return;
 
@@ -269,10 +316,31 @@ async function runCacheStages(
   db: Db,
   stages: CacheStages,
   banner: Banner,
-  opts: { skipRankingWhenCurrent: boolean; stopWhenSourceMissing?: boolean; resume?: BuildResume },
+  opts: {
+    skipRankingWhenCurrent: boolean;
+    stopWhenSourceMissing?: boolean;
+    resume?: BuildResume;
+    /** Stop between stages, and between photos while embedding, when a run is queued; queue again after it. */
+    yieldToRuns?: boolean;
+  },
 ): Promise<CacheStagesResult | null> {
   const { months, year } = resolveDateWindow(metadata);
   const done: DoneStages = { ...(opts.resume?.done ?? {}) };
+
+  let lastYieldCheck = 0;
+  const runQueued = (): boolean => {
+    if (!opts.yieldToRuns) return false;
+    const now = Date.now();
+    if (now - lastYieldCheck < YIELD_CHECK_MS) return false;
+    lastYieldCheck = now;
+    return runner.photoRunQueued();
+  };
+  /** Between stages: give way to a queued run. */
+  const gaveWay = (): boolean => {
+    if (!opts.yieldToRuns || !runner.photoRunQueued()) return false;
+    runner.yieldToRun(jobId);
+    return true;
+  };
 
   /**
    * A stage's result: the one a resumed build already recorded, or a fresh run.
@@ -332,7 +400,7 @@ async function runCacheStages(
       (sync.error === undefined ? '' : ` error=${sync.error}`),
     syncFell ? 'warning' : 'info',
   );
-  if (cancelled()) return null;
+  if (cancelled() || gaveWay()) return null;
 
   // Each stage reads `force` under its own name, because a chain re-run usually
   // means "re-embed" or "re-stack", not both.
@@ -340,7 +408,7 @@ async function runCacheStages(
   const embed = await stageOnce('embed', stages.embed, () => {
     banner('stage=embed status=start');
     const embedMetadata = { ...metadata, image_type: 'catalog', force: metadata['force_embed'] };
-    return runEmbedPass(runner, jobId, embedMetadata, db, stages.embed);
+    return runEmbedPass(runner, jobId, embedMetadata, db, { ...stages.embed, shouldYield: runQueued });
   });
   if (embed === null || embed === undefined) return null;
   banner(
@@ -360,7 +428,7 @@ async function runCacheStages(
   if (unembedded > 0) {
     banner(`stage=embed warning=incomplete_embeddings count=${unembedded} proceeding`, 'warning');
   }
-  if (cancelled()) return null;
+  if (cancelled() || gaveWay()) return null;
 
   // Similarity is recomputed from scratch each time, so a check that found nothing
   // new leaves the last full run's ranking in place unless an earlier sync set the mark.
@@ -389,7 +457,7 @@ async function runCacheStages(
       `images_skipped_no_date=${stack.images_skipped_no_date} ` +
       `images_skipped_already_stacked=${stack.images_skipped_already_stacked}`,
   );
-  if (cancelled()) return null;
+  if (cancelled() || gaveWay()) return null;
 
   runner.setCurrentStep(jobId, 'Catalog similarity');
   banner('stage=similarity status=start');

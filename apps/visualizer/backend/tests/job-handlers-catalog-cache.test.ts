@@ -12,10 +12,11 @@ import { makeFakeCatalog } from './helpers/fake-catalog.js';
 import { LibraryFixture } from './helpers/library-fixture.js';
 import { CATALOG_KIND_META_KEY, CATALOG_PATH_META_KEY } from '../src/catalog-library.js';
 import type { Db } from '../src/db/connection.js';
-import { createJob, getJob, initJobsDb, updateJobStatus } from '../src/db/jobs/jobs.js';
+import { createJob, getJob, getPendingJobs, initJobsDb, updateJobStatus, type JobRow } from '../src/db/jobs/jobs.js';
 import { JobRunner } from '../src/jobs/runner.js';
 import {
   RESUMED_AFTER_RESTART_META_KEY,
+  inQueueOrder,
   recoverOrphanedJobs,
   tick,
 } from '../src/jobs/processor.js';
@@ -480,5 +481,37 @@ describe('a build whose photos are on a disconnected drive', () => {
 
     expect(job.status).toBe('completed');
     expect(job.metadata[SOURCE_UNAVAILABLE_META_KEY]).toBeUndefined();
+  });
+});
+
+describe('a build while a run is queued', () => {
+  it('gives way to the run, then goes on from where it was without preparing photos again', async () => {
+    await seedCatalogBursts();
+    const job = await withJobsDb(async (db) => {
+      const jobId = createJob(db, 'catalog_cache_build', {});
+      enc.onEncode = () => {
+        if (getPendingJobs(db).length === 0) createJob(db, 'batch_describe', {});
+      };
+      await tick(db, new JobRunner(db));
+      enc.onEncode = null;
+      const gaveWay = getJob(db, jobId)!;
+      expect(gaveWay.status).toBe('pending');
+      expect(logMessages(gaveWay)).toContain('Paused to prepare the photos of a run first; continuing after it');
+      expect(banners(gaveWay)).not.toContain('[catalog-cache-build] stage=stack status=start');
+
+      for (const queued of getPendingJobs(db)) if (queued.id !== jobId) updateJobStatus(db, queued.id, 'cancelled');
+      await tick(db, new JobRunner(db));
+      return getJob(db, jobId)!;
+    });
+
+    expect(job.status).toBe('completed');
+    expect(enc.paths).toHaveLength(4);
+    expect(banners(job)).toContain('[catalog-cache-build] stage=sync status=resumed already done before the restart');
+    expect(countOf('image_stack_members')).toBe(4);
+  });
+
+  it('runs after the runs queued with it', () => {
+    const queued = [{ type: 'catalog_cache_build' }, { type: 'batch_describe' }, { type: 'batch_score' }] as JobRow[];
+    expect(inQueueOrder(queued).map((j) => j.type)).toEqual(['batch_describe', 'batch_score', 'catalog_cache_build']);
   });
 });
