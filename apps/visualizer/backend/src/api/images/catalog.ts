@@ -58,6 +58,8 @@ import { catalogThumbnailRoots, isPathUnderAllowedRoots } from './common.js';
 import { buildFolderXmpDetail } from '../../folder/xmp-detail.js';
 import { registerFrameSubstanceRoutes } from './frame-substance.js';
 import { parseCatalogListParams, parseCatalogSimilarParams } from './query-params.js';
+import { worthShowingKeys } from '../../identity/suggest-post.js';
+import { lensExemplarKeys } from '../../identity/mirror.js';
 import {
   catalogThumbnailUrl,
   clipSimilarityWhyMatchedLine,
@@ -158,8 +160,16 @@ function listCatalogImages(c: Parameters<Parameters<typeof catalogRoutes.openapi
     queries: (n: string) => c.req.queries(n),
   });
   if (!parsed.ok) return c.json({ error: parsed.error }, 400);
-  const { filters, scorePerspectiveRaw, sortByScore, sortByDate, limitRaw, offsetRaw } =
-    parsed.value;
+  const {
+    filters,
+    scorePerspectiveRaw,
+    sortByScore,
+    sortByDate,
+    worthShowing,
+    strongestForRaw,
+    limitRaw,
+    offsetRaw,
+  } = parsed.value;
 
   const sp = validateScorePerspectiveExists(db, scorePerspectiveRaw || null);
   if (sp.error) return c.json({ error: sp.error }, 400);
@@ -175,9 +185,24 @@ function listCatalogImages(c: Parameters<Parameters<typeof catalogRoutes.openapi
 
   const { limit, offset } = clampPagination(limitRaw, offsetRaw);
 
+  let keysIn: string[] | null = null;
+  if (worthShowing) keysIn = worthShowingKeys(db);
+  if (strongestForRaw) {
+    let strongest: string[];
+    try {
+      strongest = lensExemplarKeys(db, strongestForRaw);
+    } catch (e) {
+      if (e instanceof RangeError) return c.json({ error: e.message }, 400);
+      throw e;
+    }
+    const inList = keysIn === null ? null : new Set(keysIn);
+    keysIn = inList === null ? strongest : strongest.filter((k) => inList.has(k));
+  }
+
   try {
     const { rows, total } = queryCatalogImages(db, {
       ...filters,
+      keysIn,
       scorePerspective: sp.slug,
       sortByScore,
       sortByDate,

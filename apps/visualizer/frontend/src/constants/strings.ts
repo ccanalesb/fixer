@@ -9,7 +9,8 @@ export const countOf = (n: number, one: string, many: string): string =>
 export const NAV_INSIGHTS = 'Insights'
 export const NAV_PHOTOS = 'Photos'
 export const NAV_PROCESSING = 'Processing'
-export const NAV_IDENTITY = 'Identity'
+export const NAV_REDISCOVER = 'Rediscover'
+export const REDISCOVER_ROUTE = '/rediscover'
 
 // Tab labels
 export const TAB_CATALOG = 'Catalog'
@@ -146,20 +147,16 @@ export const INSIGHTS_PAGE_TITLE = 'Insights'
 export const INSIGHTS_PAGE_SUBTITLE =
   'Actionable catalog signals — top highlights, next steps, and shortcuts to Identity and Processing.'
 export const INSIGHTS_SECTION_SCORES = 'Scores & style'
-export const INSIGHTS_SECTION_HIGHLIGHTS = 'Top scored photos'
 export const INSIGHTS_SECTION_NEXT_ACTIONS = 'Next actions'
 export const INSIGHTS_SECTION_PERSPECTIVE_COVERAGE = 'Perspective coverage'
 export const INSIGHTS_SECTION_EXPLORE = 'Explore'
-export const INSIGHTS_TOP_PHOTOS_TAB_UNPOSTED = 'Unposted'
-export const INSIGHTS_TOP_PHOTOS_TAB_POSTED = 'Posted'
-export const INSIGHTS_TOP_PHOTOS_TAB_ALL = 'All'
-export const INSIGHTS_TOP_PHOTOS_REGION_ARIA = 'Top scored photos'
 export const INSIGHTS_FOOTER_TIMEZONE =
   'Timestamps on catalog images follow Lightroom Classic capture metadata where available.'
 export const INSIGHTS_FOOTER_TIMEZONE_FOLDER =
   "Timestamps follow each file's capture date, else its modification date."
-export const INSIGHTS_QUICK_IDENTITY_TITLE = 'Identity'
-export const INSIGHTS_QUICK_IDENTITY_DESC = 'Mirror signature, and post-next suggestions.'
+export const INSIGHTS_QUICK_REDISCOVER_TITLE = 'Rediscover'
+export const INSIGHTS_QUICK_REDISCOVER_DESC =
+  'Strong photos you haven’t posted, and what your best photos have in common.'
 export const INSIGHTS_QUICK_PROCESSING_TITLE = 'Processing'
 export const INSIGHTS_QUICK_PROCESSING_DESC = 'Matching, descriptions, scoring jobs, and perspectives.'
 export const INSIGHTS_KPI_CATALOG_DESC = 'Lightroom Classic catalog entries'
@@ -256,8 +253,8 @@ export const FIRST_RUN_LIBRARY_EMPTY_TITLE = 'Your library is empty'
 export const FIRST_RUN_GO_TO_SETUP = 'Go to setup'
 export const FIRST_RUN_PHOTOS_EMPTY_HINT =
   'Choose a folder or your Lightroom Classic catalog to browse your photos.'
-export const FIRST_RUN_IDENTITY_EMPTY_HINT =
-  'Identity is built from scores on your photos. Start by choosing where your photos are.'
+export const FIRST_RUN_REDISCOVER_EMPTY_HINT =
+  'Rediscover is built from scores on your photos. Start by choosing where your photos are.'
 export const FIRST_RUN_READING_CATALOG =
   'Reading your photos… they appear here when that step finishes.'
 export const FIRST_RUN_IMPORT_STILL_RUNNING = 'Import still running —'
@@ -383,8 +380,8 @@ export const CATALOG_FILTER_PRESENCE_ALL = 'All'
 export const CATALOG_FILTER_POSTED = 'Posted'
 export const CATALOG_FILTER_NOT_POSTED = 'Not Posted'
 
-export const IMAGE_DETAIL_POSTED_LABEL = 'Posted to Instagram'
-export const IMAGE_DETAIL_POSTED_ARIA = 'Mark whether this photo has been posted to Instagram'
+export const IMAGE_DETAIL_POSTED_LABEL = 'Mark as posted'
+export const IMAGE_DETAIL_POSTED_ARIA = 'Mark whether this photo has been posted'
 
 export const CATALOG_FILTER_ANALYZED_ALL = 'All'
 export const CATALOG_FILTER_ANALYZED_ONLY = 'Analyzed only'
@@ -562,32 +559,40 @@ export const ADVANCED_WORKERS_DESCRIPTION = 'Process multiple images in parallel
 export const ADVANCED_WORKERS_MIN = '1 (sequential)'
 export const ADVANCED_WORKERS_MAX = '4 (parallel)'
 
-// Identity (Phase 8 / 08-02)
-export const IDENTITY_PAGE_TITLE = 'Identity'
-export const IDENTITY_PAGE_SUBTITLE =
-  'Your photographic signature from critique scores, and what to post next.'
-export const IDENTITY_MIRROR_SECTION = 'Mirror'
-export const IDENTITY_MIRROR_INTRO =
-  'Across your {count} analyzed catalog photos with multi-lens coverage. Each technique below is one your photos win on more often than chance — shown through the peak photos that prove it. Click any photo to see what makes it stand out.'
-export const IDENTITY_MIRROR_EMPTY =
-  'Not enough multi-lens scored catalog data yet. Score images on at least two active perspectives.'
-export const IDENTITY_MIRROR_LOW_COVERAGE = 'scored on ~{pct}% of your catalog'
-export const IDENTITY_MIRROR_WHY_HERE = "Why it's here"
-export const IDENTITY_MIRROR_STANDOUT = 'Standout dimension'
-export const IDENTITY_MIRROR_OTHER_LENSES = 'Other lenses'
-export const IDENTITY_MIRROR_OTHER_LENSES_SUMMARY =
-  'Active perspectives that did not clear the distinctive-signature bar. Expand to browse exemplars.'
-export const IDENTITY_DIVIDER_BACKWARD = 'Who you are'
-export const IDENTITY_DIVIDER_FORWARD = 'What to post next'
-export const IDENTITY_SECTION_ADVISOR = 'Advisor'
-export const IDENTITY_INTRO_ADVISOR =
-  'Unposted catalog photos ranked by peak within-perspective percentile, with the lens that drives each ranking and whether it matches your Mirror signature.'
-export const IDENTITY_ADVISOR_HELP =
-  'Coverage-eligible images you have not posted yet. Signature labels are informational only — ranking uses peak percentile alone.'
-export const IDENTITY_ADVISOR_EMPTY_FALLBACK = 'No suggestions right now.'
-export const IDENTITY_SIGNATURE_LABEL = 'signature'
-export const IDENTITY_BEST_PHOTOS_EMPTY_FALLBACK =
-  'No eligible ranked photos yet. Run scoring on more perspectives per image to meet coverage.'
+// Rediscover
+export const REDISCOVER_PAGE_TITLE = 'Rediscover'
+export const REDISCOVER_PAGE_SUBTITLE =
+  'Strong work you haven’t shown, and what your best photos have in common.'
+export const REDISCOVER_OPEN_IN_PHOTOS = 'Open in Photos'
+export const REDISCOVER_BACK = 'Rediscover'
+export const REDISCOVER_SHOW_ALL_PHOTOS = 'All photos'
+export const WORTH_SHOWING_TITLE = 'Worth showing'
+export const WORTH_SHOWING_INTRO = 'Strong photos you haven’t posted, ranked by your perspectives.'
+export const WORTH_SHOWING_HOME_INTRO = 'Strong photos you haven’t posted, by your perspectives.'
+export const WORTH_SHOWING_EMPTY = 'Nothing to suggest yet. Photos appear here once they are scored.'
+export const WORTH_SHOWING_MARK_POSTED = 'Mark as posted'
+export const WORTH_SHOWING_MARK_POSTED_ARIA = (filename: string) => `Mark ${filename} as posted`
+export const WORTH_SHOWING_MARKED = (n: number) =>
+  `${n} marked as posted; ${n === 1 ? 'it leaves' : 'they leave'} this list.`
+export const WORTH_SHOWING_UNDO = 'Undo'
+export const WORTH_SHOWING_LOAD_MORE = 'Load more'
+export const YOUR_STYLE_TITLE = 'Your style'
+export const YOUR_STYLE_INTRO = 'What recurs in your strongest work.'
+export const YOUR_STYLE_EMPTY =
+  'Not enough scored photos yet. Your style appears once photos are scored on at least two perspectives.'
+export const YOUR_STYLE_STRONGEST_SHARE = (name: string, winPct: number, chancePct: number) =>
+  `${name} is the perspective your photos score highest on in ${winPct}% of them, against about ${chancePct}% by chance.`
+export const YOUR_STYLE_NOTES_MENTION = (words: string) => `The notes on these photos often mention ${words}.`
+export const YOUR_STYLE_EVEN =
+  'No perspective stands out yet; your strengths are fairly even. This is simply the one that leads.'
+export const YOUR_STYLE_LOW_COVERAGE = (pct: number) => `Only about ${pct}% of your photos are scored on it`
+export const YOUR_STYLE_OTHER = 'Other perspectives'
+export const YOUR_STYLE_OTHER_SUMMARY = 'Perspectives that don’t stand out in your work. Expand to see their strongest photos.'
+export const YOUR_STYLE_WHY_HERE = 'Why it’s here'
+export const YOUR_STYLE_HOME_SENTENCE = (names: string) =>
+  `${names} ${names.includes(' and ') ? 'are your strongest perspectives' : 'is your strongest perspective'}.`
+export const PHOTOS_LIST_WORTH_SHOWING = 'Worth showing'
+export const PHOTOS_LIST_STRONGEST_FOR = (name: string) => `Your style: ${name}`
 export const IDENTITY_LABEL_AGGREGATE = 'Aggregate'
 export const IDENTITY_LABEL_PEAK = 'Peak'
 export const IDENTITY_LABEL_PERSPECTIVES_COVERED = 'Perspectives scored'
@@ -602,11 +607,6 @@ export const IDENTITY_FINGERPRINT_EVIDENCE = 'Example images'
 export const IDENTITY_FINGERPRINT_EMPTY =
   'Not enough scored catalog data to chart. Score images across active perspectives.'
 export const IDENTITY_FINGERPRINT_LOW_DATA = 'Some perspectives have no scores yet.'
-export const IDENTITY_ACTION_OPEN_CATALOG = 'Open in catalog'
-export const IDENTITY_REASON_CODE_LABELS: Record<string, string> = {
-  high_score_unposted: 'High peak (unposted)',
-  eligible_unposted: 'Eligible unposted',
-}
 
 // Cache Status
 export const CACHE_TITLE = 'Vision Cache'

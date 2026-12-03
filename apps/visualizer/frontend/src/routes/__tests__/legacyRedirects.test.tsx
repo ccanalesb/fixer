@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
-import { ImagesRedirect, ProcessingRoute } from '../legacyRedirects'
+import { IdentityRedirect, ImagesRedirect, ProcessingRoute } from '../legacyRedirects'
 
 function PhotosProbe() {
   const { pathname, search } = useLocation()
@@ -15,6 +15,8 @@ function visit(path: string) {
         <Route path="/images" element={<ImagesRedirect />} />
         <Route path="/processing" element={<ProcessingRoute />} />
         <Route path="/photos" element={<PhotosProbe />} />
+        <Route path="/identity" element={<IdentityRedirect />} />
+        <Route path="/rediscover" element={<PhotosProbe />} />
       </Routes>
     </MemoryRouter>,
   )
@@ -34,5 +36,9 @@ describe('old links into Photos', () => {
 
   it('an Images link keeps its filters', () => {
     expect(visit('/images?tab=catalog&burst_stack=true')).toBe('/photos?burst_stack=true')
+  })
+
+  it('an Identity link opens Rediscover', () => {
+    expect(visit('/identity')).toBe('/rediscover')
   })
 })

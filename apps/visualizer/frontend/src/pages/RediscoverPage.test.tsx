@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { IdentityPage } from './IdentityPage'
+import { RediscoverPage } from './RediscoverPage'
 import { ConfigAPI, IdentityAPI, SystemAPI } from '../services/api'
 import { deleteMatching } from '../data/cache'
 import {
@@ -10,14 +10,12 @@ import {
 } from '../__test-utils__/identityFixtures'
 import {
   FIRST_RUN_GO_TO_SETUP,
-  FIRST_RUN_IDENTITY_EMPTY_HINT,
-  IDENTITY_ADVISOR_EMPTY_FALLBACK,
-  IDENTITY_DIVIDER_BACKWARD,
-  IDENTITY_DIVIDER_FORWARD,
-  IDENTITY_MIRROR_EMPTY,
-  IDENTITY_PAGE_TITLE,
-  IDENTITY_SECTION_ADVISOR,
-  IDENTITY_MIRROR_SECTION,
+  FIRST_RUN_REDISCOVER_EMPTY_HINT,
+  REDISCOVER_PAGE_TITLE,
+  WORTH_SHOWING_EMPTY,
+  WORTH_SHOWING_TITLE,
+  YOUR_STYLE_EMPTY,
+  YOUR_STYLE_TITLE,
 } from '../constants/strings'
 
 const completedImportPipeline = {
@@ -36,7 +34,7 @@ const completedImportPipeline = {
   },
 }
 
-describe('IdentityPage', () => {
+describe('RediscoverPage', () => {
   beforeEach(() => {
     deleteMatching(() => true)
     vi.spyOn(ConfigAPI, 'getCatalog').mockResolvedValue({
@@ -76,27 +74,23 @@ describe('IdentityPage', () => {
     vi.restoreAllMocks()
   })
 
-  it('renders page title and section headings in narrative order', async () => {
+  it('shows Worth showing first, then Your style', async () => {
     render(
       <MemoryRouter>
-        <IdentityPage />
+        <RediscoverPage />
       </MemoryRouter>,
     )
 
-    expect(screen.getByRole('heading', { level: 1, name: IDENTITY_PAGE_TITLE })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: REDISCOVER_PAGE_TITLE })).toBeInTheDocument()
     expect(
-      await screen.findByRole('heading', { level: 2, name: IDENTITY_MIRROR_SECTION }),
+      await screen.findByRole('heading', { level: 2, name: WORTH_SHOWING_TITLE }),
     ).toBeInTheDocument()
     expect(
-      await screen.findByRole('heading', { level: 2, name: IDENTITY_SECTION_ADVISOR }),
+      await screen.findByRole('heading', { level: 2, name: YOUR_STYLE_TITLE }),
     ).toBeInTheDocument()
 
     const body = document.body.innerHTML
-    expect(body.indexOf(IDENTITY_MIRROR_SECTION) < body.indexOf(IDENTITY_SECTION_ADVISOR)).toBe(
-      true,
-    )
-    expect(screen.getByText(IDENTITY_DIVIDER_BACKWARD)).toBeInTheDocument()
-    expect(screen.getByText(IDENTITY_DIVIDER_FORWARD)).toBeInTheDocument()
+    expect(body.indexOf(WORTH_SHOWING_TITLE) < body.indexOf(YOUR_STYLE_TITLE)).toBe(true)
   })
 
   it('points to setup when the library has no photos', async () => {
@@ -123,27 +117,27 @@ describe('IdentityPage', () => {
 
     render(
       <MemoryRouter>
-        <IdentityPage />
+        <RediscoverPage />
       </MemoryRouter>,
     )
 
-    expect(await screen.findByText(FIRST_RUN_IDENTITY_EMPTY_HINT)).toBeInTheDocument()
+    expect(await screen.findByText(FIRST_RUN_REDISCOVER_EMPTY_HINT)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: FIRST_RUN_GO_TO_SETUP })).toBeInTheDocument()
-    expect(screen.queryByText(IDENTITY_MIRROR_EMPTY)).not.toBeInTheDocument()
+    expect(screen.queryByText(YOUR_STYLE_EMPTY)).not.toBeInTheDocument()
   })
 
   it('shows empty-state copy when APIs return no data', async () => {
     render(
       <MemoryRouter>
-        <IdentityPage />
+        <RediscoverPage />
       </MemoryRouter>,
     )
 
     await waitFor(() => {
-      expect(screen.getByText(IDENTITY_MIRROR_EMPTY)).toBeInTheDocument()
+      expect(screen.getByText(YOUR_STYLE_EMPTY)).toBeInTheDocument()
     })
     await waitFor(() => {
-      expect(screen.getByText(IDENTITY_ADVISOR_EMPTY_FALLBACK)).toBeInTheDocument()
+      expect(screen.getByText(WORTH_SHOWING_EMPTY)).toBeInTheDocument()
     })
   })
 })

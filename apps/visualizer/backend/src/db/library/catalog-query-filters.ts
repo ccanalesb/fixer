@@ -55,6 +55,8 @@ export interface CatalogImageFilters {
   hasRepetition?: boolean | null;
   /** `present` — on disk or in the catalog; `missing` — gone from folder or Lightroom catalog. */
   catalogPresence?: 'present' | 'missing' | null;
+  /** Only these photos: a named list such as Worth showing, resolved to its keys. */
+  keysIn?: readonly string[] | null;
 }
 
 /**
@@ -74,6 +76,12 @@ export function appendQueryCatalogImageFilters(
   f: CatalogImageFilters = {},
 ): void {
   if (f.cullCatalog === true) clauses.push(CULL_CATALOG_SQL);
+
+  // One JSON binding rather than a placeholder per key: a list can hold thousands.
+  if (f.keysIn) {
+    clauses.push('i.key IN (SELECT value FROM json_each(?))');
+    bindings.push(JSON.stringify(f.keysIn));
+  }
 
   if (f.decision) {
     clauses.push(`${photoDecisionSql('i.key')} = ?`);
