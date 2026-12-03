@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -9,6 +9,7 @@ import {
   collectNpmPackagesFromNodeModules,
   findLicenseFileInDir,
   formatSection,
+  loadOnnxRuntimeThirdPartyNotices,
   readPackageLicense,
   sharpLibvipsPackageName,
   sharpLibvipsReleaseVersion,
@@ -19,6 +20,25 @@ test('findLicenseFileInDir prefers LICENSE', () => {
   writeFileSync(join(dir, 'NOTICE'), 'notice');
   writeFileSync(join(dir, 'LICENSE'), 'license text');
   assert.equal(findLicenseFileInDir(dir), join(dir, 'LICENSE'));
+  rmSync(dir, { recursive: true });
+});
+
+test('ONNX Runtime notices are vendored for the onnxruntime-node the backend pins', () => {
+  const backendPkg = JSON.parse(
+    readFileSync(new URL('../../visualizer/backend/package.json', import.meta.url), 'utf8'),
+  );
+  const version = backendPkg.dependencies['onnxruntime-node'];
+  const notices = loadOnnxRuntimeThirdPartyNotices(version);
+  assert.equal(notices.version, version);
+  assert.match(notices.licenseText, /^THIRD PARTY SOFTWARE NOTICES AND INFORMATION/);
+});
+
+test('ONNX Runtime notices name the file to vendor when a version has none', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tpl-'));
+  assert.throws(
+    () => loadOnnxRuntimeThirdPartyNotices('9.9.9', dir),
+    /onnxruntime-9\.9\.9-ThirdPartyNotices\.txt.*onnxruntime 9\.9\.9 wheel on PyPI/,
+  );
   rmSync(dir, { recursive: true });
 });
 

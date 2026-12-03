@@ -9,6 +9,7 @@ import {
 } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 export const CONVERSION_NOTICE_LINE =
   'The first model conversion downloads Python, PyTorch, Transformers and their dependencies under their own licenses.';
@@ -600,9 +601,21 @@ export async function loadNodeRuntimeLicense(nodeVersion, fetchImpl = fetch) {
   };
 }
 
-export async function loadOnnxRuntimeThirdPartyNotices(ortVersion, fetchImpl = fetch) {
-  const url = `https://raw.githubusercontent.com/microsoft/onnxruntime/v${ortVersion}/ThirdPartyNotices.txt`;
-  const licenseText = await fetchText(url, fetchImpl);
+export const ONNX_RUNTIME_NOTICES_DIR = fileURLToPath(new URL('../notices/', import.meta.url));
+
+/**
+ * The notices file vendored for `ortVersion`. It is no longer downloadable from
+ * GitHub; the onnxruntime wheel on PyPI ships the same file.
+ */
+export function loadOnnxRuntimeThirdPartyNotices(ortVersion, noticesDir = ONNX_RUNTIME_NOTICES_DIR) {
+  const path = join(noticesDir, `onnxruntime-${ortVersion}-ThirdPartyNotices.txt`);
+  if (!existsSync(path)) {
+    throw new Error(
+      `No ONNX Runtime ${ortVersion} notices at ${path}. Copy onnxruntime/ThirdPartyNotices.txt ` +
+        `out of the onnxruntime ${ortVersion} wheel on PyPI to that path.`,
+    );
+  }
+  const licenseText = readFileSync(path, 'utf8');
   return {
     name: 'ONNX Runtime',
     version: ortVersion,
@@ -719,7 +732,7 @@ export async function buildThirdPartyNotices(options) {
     npmCache,
   );
   const nodeRuntime = await loadNodeRuntimeLicense(nodeVersion, fetchImpl);
-  const ortNotices = await loadOnnxRuntimeThirdPartyNotices(ortPkg.version, fetchImpl);
+  const ortNotices = loadOnnxRuntimeThirdPartyNotices(ortPkg.version);
   const uv = await loadUvLicenses(uvVersion, fetchImpl);
 
   const parts = [
