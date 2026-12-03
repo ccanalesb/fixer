@@ -13,6 +13,7 @@ import {
   WORTH_SHOWING_TITLE,
   YOUR_STYLE_EMPTY,
   YOUR_STYLE_HOME_SENTENCE,
+  YOUR_STYLE_NONE_LEADS,
   YOUR_STYLE_TITLE,
   NAV_REDISCOVER,
 } from '../../constants/strings'
@@ -85,7 +86,11 @@ function YourStyleSentence() {
   const names = data.sections.slice(0, 2).map((s) => s.display_name)
   return (
     <p className="text-sm text-text">
-      {names.length > 0 ? YOUR_STYLE_HOME_SENTENCE(listInWords(names)) : YOUR_STYLE_EMPTY}
+      {names.length > 0
+        ? YOUR_STYLE_HOME_SENTENCE(listInWords(names))
+        : data.other_lenses.length > 0
+          ? YOUR_STYLE_NONE_LEADS
+          : YOUR_STYLE_EMPTY}
     </p>
   )
 }

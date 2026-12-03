@@ -18,6 +18,8 @@ import {
   YOUR_STYLE_EVEN,
   YOUR_STYLE_INTRO,
   YOUR_STYLE_LOW_COVERAGE,
+  YOUR_STYLE_NEVER_HIGHEST,
+  YOUR_STYLE_NONE_LEADS,
   YOUR_STYLE_NOTES_MENTION,
   YOUR_STYLE_OTHER,
   YOUR_STYLE_OTHER_SUMMARY,
@@ -29,19 +31,19 @@ import { strongestForPhotosLink } from '../../routes/photosLink'
 import { ExemplarRail } from './ExemplarRail'
 import { STYLE_WORDS_LIMIT, lensStandingInWords, listInWords } from './styleWords'
 
-function shareInWords(section: Pick<MirrorTechniqueSection, 'display_name' | 'win_rate' | 'chance_rate'>): string {
-  return YOUR_STYLE_STRONGEST_SHARE(
-    section.display_name,
-    Math.round(section.win_rate * 100),
-    Math.round(section.chance_rate * 100),
-  )
+type ShareFields = Pick<MirrorTechniqueSection, 'display_name' | 'win_rate' | 'chance_rate' | 'votes'>
+
+function shareInWords(section: ShareFields): string {
+  const chancePct = Math.round(section.chance_rate * 100)
+  if (section.votes === 0) return YOUR_STYLE_NEVER_HIGHEST(section.display_name, chancePct)
+  return YOUR_STYLE_STRONGEST_SHARE(section.display_name, Math.round(section.win_rate * 100), chancePct)
 }
 
 function MirrorStandoutContext({
   section,
   exemplar,
 }: {
-  section: Pick<MirrorTechniqueSection, 'display_name' | 'win_rate' | 'chance_rate'>
+  section: ShareFields
   exemplar: MirrorExemplar
 }) {
   return (
@@ -158,12 +160,12 @@ function OtherLensRow({
 
 function MirrorContent({ data }: { data: MirrorResponse }) {
   const [modal, setModal] = useState<{
-    section: Pick<MirrorTechniqueSection, 'perspective_slug' | 'display_name' | 'win_rate' | 'chance_rate' | 'z_score'>
+    section: ShareFields & Pick<MirrorTechniqueSection, 'perspective_slug' | 'z_score'>
     exemplars: MirrorExemplar[]
   } | null>(null)
   const listNav = useListNav(modal?.exemplars.map((e) => e.image_key) ?? [])
 
-  if (data.sections.length === 0) {
+  if (data.sections.length === 0 && data.other_lenses.length === 0) {
     return (
       <p className="text-sm text-text-secondary" role="status">
         {YOUR_STYLE_EMPTY}
@@ -182,6 +184,7 @@ function MirrorContent({ data }: { data: MirrorResponse }) {
         display_name: section.display_name,
         win_rate: section.win_rate,
         chance_rate: section.chance_rate,
+        votes: section.votes,
         z_score: section.z_score,
       },
       exemplars,
@@ -212,6 +215,11 @@ function MirrorContent({ data }: { data: MirrorResponse }) {
 
   return (
     <>
+      {data.sections.length === 0 ? (
+        <p className="text-sm text-text-secondary" role="status">
+          {YOUR_STYLE_NONE_LEADS}
+        </p>
+      ) : null}
       <div className="divide-y divide-border [&>*]:py-4 [&>*:first-child]:pt-0">
         {data.sections.map((section) => (
           <TechniqueBlock
