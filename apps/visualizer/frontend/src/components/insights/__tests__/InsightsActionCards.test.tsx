@@ -34,4 +34,12 @@ describe('Home next actions', () => {
     expect(card('Not scored yet')).toHaveTextContent('68')
     expect(screen.queryByText(/Undescribed/)).toBeNull()
   })
+
+  it('says why frames are unjudged in words', () => {
+    renderCards({ ...SUMMARY, frame_substance_unknown: { never_judged: 40, decode_failed: 2, '': 1 } })
+    expect(card('Flagged frames')).toHaveTextContent(
+      'Unjudged — not checked yet: 40, preview could not be read: 2, reason not recorded: 1.',
+    )
+    expect(card('Flagged frames')).not.toHaveTextContent(/never_judged|decode_failed/)
+  })
 })

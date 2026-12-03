@@ -177,6 +177,14 @@ export const INSIGHTS_ACTION_FRAME_SUBSTANCE_DESC =
   'Void or illegible frames withheld from ranking (net of overrides).'
 export const INSIGHTS_ACTION_FRAME_SUBSTANCE_BREACH =
   'Latest detector run breached blast-radius guard'
+const FRAME_UNJUDGED_REASONS: Record<string, string> = {
+  never_judged: 'not checked yet',
+  no_cache_row: 'no preview yet',
+  cache_file_missing: 'preview file missing',
+  oversized_sentinel: 'too large to preview',
+  decode_failed: 'preview could not be read',
+}
+export const FRAME_UNJUDGED_REASON = (reason: string) => FRAME_UNJUDGED_REASONS[reason] ?? 'reason not recorded'
 export const INSIGHTS_LINK_CONFIRM_STACKS = '/stacks/confirm'
 export const STACK_SUGGESTIONS_PAGE_TITLE = 'Stacks to confirm'
 export const STACK_SUGGESTIONS_PAGE_SUBTITLE =
