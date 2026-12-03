@@ -11,17 +11,20 @@ type PhotoState = { openPhoto?: string | null; photoPushed?: boolean }
 export function useHistoryListNav(keys: string[]) {
   const location = useLocation()
   const navigate = useNavigate()
-  const state = (location.state ?? {}) as PhotoState & Record<string, unknown>
-  const openKey = typeof state.openPhoto === 'string' ? state.openPhoto : null
-  const pushed = state.photoPushed === true
+  const rawState = location.state as (PhotoState & Record<string, unknown>) | null
+  const openKey = typeof rawState?.openPhoto === 'string' ? rawState.openPhoto : null
+  const pushed = rawState?.photoPushed === true
 
   const show = useCallback(
     (key: string | null, push: boolean) =>
       navigate(
         { pathname: location.pathname, search: location.search, hash: location.hash },
-        { replace: !push, state: { ...state, openPhoto: key, photoPushed: key !== null && (push || pushed) } },
+        {
+          replace: !push,
+          state: { ...(rawState ?? {}), openPhoto: key, photoPushed: key !== null && (push || pushed) },
+        },
       ),
-    [navigate, location.pathname, location.search, location.hash, state, pushed],
+    [navigate, location.pathname, location.search, location.hash, rawState, pushed],
   )
 
   const open = useCallback((key: string) => show(key, openKey === null), [show, openKey])
