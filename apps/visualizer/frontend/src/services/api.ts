@@ -1316,8 +1316,12 @@ export const CriteriaAPI = {
   /** What the draft would do to the photos checked last; saves nothing. */
   effect: (draft: CriteriaDraft) =>
     request<CriteriaEffect>('/criteria/effect', { method: 'POST', body: JSON.stringify({ draft }) }),
-  save: (draft: CriteriaDraft, note?: string) =>
-    request<{ version: number | null }>('/criteria/save', { method: 'POST', body: JSON.stringify({ draft, note }) }),
+  /** `updateForecast`: a rubric's save also updates the Forecast questions that follow it. */
+  save: (draft: CriteriaDraft, note?: string, updateForecast?: boolean) =>
+    request<components['schemas']['SaveCriteriaResponse']>('/criteria/save', {
+      method: 'POST',
+      body: JSON.stringify({ draft, note, ...(updateForecast ? { update_forecast: true } : {}) }),
+    }),
 }
 
 export type LrWritebackSettingsResponse = components['schemas']['LrWritebackSettingsResponse']

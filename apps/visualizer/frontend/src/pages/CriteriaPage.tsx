@@ -15,6 +15,9 @@ import { Card } from '../components/ui/Card'
 import { Badge } from '../components/ui/badges'
 import { Button } from '../components/ui/Button'
 import { ForecastFields } from '../components/criteria/ForecastFields'
+import { ForecastFollow, type FollowChoice } from '../components/criteria/ForecastFollow'
+import { followsRubric } from '../components/cull/forecastQuestionsDraft'
+import { minimalNewProfileBody } from '../components/cull/minimalProfile'
 import { fromForecastEdit, toForecastEdit, type ForecastEdit } from '../components/criteria/forecastEdit'
 import { HistoryPanel } from '../components/criteria/HistoryPanel'
 import { ImpactBox } from '../components/criteria/ImpactBox'
@@ -40,7 +43,12 @@ import {
   CRITERIA_COSTS_LIGHTROOM,
   CRITERIA_COSTS_TITLE,
   CRITERIA_CULLING_ON,
+  CRITERIA_COMBINE_ALL,
+  CRITERIA_COMBINE_ANY,
+  CRITERIA_COMBINE_TITLE,
   CRITERIA_CULLING_SETS_ASIDE,
+  CRITERIA_FOLLOW_CHOOSE,
+  CRITERIA_FOLLOWS_RUBRIC,
   CRITERIA_DUPLICATE,
   CRITERIA_DUPLICATE_HINT,
   CRITERIA_EDIT,
@@ -53,6 +61,8 @@ import {
   CRITERIA_LEAD,
   CRITERIA_LOADED_NOTE,
   CRITERIA_NEEDS_AI,
+  CRITERIA_NEW_BLANK_PROFILE,
+  CRITERIA_NEW_PROFILE_NAME,
   CRITERIA_NEWER_SAVED,
   CRITERIA_NO_AI,
   CRITERIA_NOT_MEASURED,
@@ -69,12 +79,14 @@ import {
   CRITERIA_SAVE_NOTE,
   CRITERIA_SAVED,
   CRITERIA_SAVED_SETUP,
+  CRITERIA_SAVED_WITH_FORECAST,
   CRITERIA_SAVING,
   CRITERIA_TITLE,
   CRITERIA_UNSAVED,
   CRITERIA_UP_TO_DATE,
   CRITERIA_VERSION_DATE,
   CRITERIA_WENT_BACK,
+  CRITERIA_WRITTEN_BY_YOU,
 } from '../constants/strings'
 
 type CullingSetup = CriteriaOverview['setup']
@@ -125,8 +137,8 @@ function contentEditing(kind: CriterionKind, subject: string, content: Criterion
 }
 
 function freeSlug(base: string, taken: readonly string[]): string {
-  let slug = `${base}-copy`
-  for (let n = 2; taken.includes(slug); n++) slug = `${base}-copy-${n}`
+  let slug = base
+  for (let n = 2; taken.includes(slug); n++) slug = `${base}-${n}`
   return slug
 }
 
@@ -148,6 +160,7 @@ function CriteriaPageInner() {
   const [fieldErrors, setFieldErrors] = useState<{ field: string; message: string }[]>([])
   const [saved, setSaved] = useState<{ message: string; redecideOnly: boolean; perspective: string | null } | null>(null)
   const [historyOpen, setHistoryOpen] = useState<HistoryOpen | null>(null)
+  const [followChoice, setFollowChoice] = useState<FollowChoice>(null)
   const { apply, busy: applying, error: applyError } = useApplyToChecked()
 
   const draft = editing ? draftOf(editing) : null
@@ -155,6 +168,9 @@ function CriteriaPageInner() {
   const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(base)
   const { effect, error: effectError } = useCriteriaEffect(dirty ? draft : null)
   useUnsavedChangesGuard(dirty, CRITERIA_UNSAVED)
+  const follow = editing?.kind === 'perspective' && dirty && effect ? effect.forecast_questions : []
+  const offersUpdate = follow.some((f) => f.after !== null)
+  const mustChoose = offersUpdate && followChoice === null
 
   useEffect(() => {
     const id = location.hash.slice(1)
@@ -184,6 +200,7 @@ function CriteriaPageInner() {
     if (dirty && !window.confirm(CRITERIA_UNSAVED)) return
     setError(null)
     setFieldErrors([])
+    setFollowChoice(null)
     setEditing(next)
   }
 
@@ -193,7 +210,11 @@ function CriteriaPageInner() {
     setError(null)
     setFieldErrors([])
     try {
-      const { version } = await CriteriaAPI.save(draft, editingNote(editing))
+      const { version, forecast_version } = await CriteriaAPI.save(
+        draft,
+        editingNote(editing),
+        offersUpdate && followChoice === 'update',
+      )
       const label =
         editing.kind === 'culling_profile'
           ? editing.content.name
@@ -201,11 +222,17 @@ function CriteriaPageInner() {
             ? editing.content.display_name
             : CRITERIA_FORECAST
       setSaved({
-        message: editing.kind === 'setup' || version === null ? CRITERIA_SAVED_SETUP : CRITERIA_SAVED(`${label} v${version}`),
+        message:
+          editing.kind === 'setup' || version === null
+            ? CRITERIA_SAVED_SETUP
+            : forecast_version !== null
+              ? CRITERIA_SAVED_WITH_FORECAST(`${label} v${version}`, forecast_version)
+              : CRITERIA_SAVED(`${label} v${version}`),
         redecideOnly: effect !== null && effect.instant !== null && effect.answers_needed === 0 && effect.scores_needed === 0,
         perspective: editing.kind === 'perspective' ? editing.subject : null,
       })
       setEditing(null)
+      setFollowChoice(null)
       criteriaChanged()
     } catch (e) {
       if (e instanceof ApiRequestError) setFieldErrors([...e.validationErrors])
@@ -234,9 +261,20 @@ function CriteriaPageInner() {
   const duplicate = async (slug: string, name: string) => {
     try {
       await CullingProfilesAPI.duplicate(slug, {
-        new_slug: freeSlug(slug, overview.profiles.map((p) => p.slug)),
+        new_slug: freeSlug(`${slug}-copy`, overview.profiles.map((p) => p.slug)),
         new_name: `${name} (copy)`,
       })
+      criteriaChanged()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    }
+  }
+
+  const newBlankProfile = async () => {
+    try {
+      await CullingProfilesAPI.create(
+        minimalNewProfileBody(freeSlug('new-profile', overview.profiles.map((p) => p.slug)), CRITERIA_NEW_PROFILE_NAME),
+      )
       criteriaChanged()
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -267,13 +305,14 @@ function CriteriaPageInner() {
         <p className="rounded-base bg-accent-light px-3 py-2 text-sm text-text">{CRITERIA_LOADED_NOTE(editingNote(editing)!)}</p>
       ) : null}
       {dirty ? <ImpactBox effect={effect} error={effectError} /> : null}
+      <ForecastFollow follow={follow} choice={followChoice} onChoose={setFollowChoice} />
       {error ? (
         <p className="text-sm text-error" role="alert">
           {error}
         </p>
       ) : null}
       <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" variant="primary" disabled={!dirty || saving} onClick={() => void save()}>
+        <Button size="sm" variant="primary" disabled={!dirty || saving || mustChoose} onClick={() => void save()}>
           {saving ? CRITERIA_SAVING : CRITERIA_SAVE}
         </Button>
         <Button size="sm" variant="ghost" onClick={() => startEditing(null)}>
@@ -281,6 +320,7 @@ function CriteriaPageInner() {
         </Button>
         {extra}
       </div>
+      {mustChoose ? <p className="text-xs text-text-secondary">{CRITERIA_FOLLOW_CHOOSE}</p> : null}
       <p className="text-xs text-text-tertiary">{CRITERIA_SAVE_NOTE}</p>
     </div>
   )
@@ -422,8 +462,37 @@ function CriteriaPageInner() {
                 )
               })}
             </div>
+            {setupDraft.active_profiles.length > 1 ? (
+              <fieldset className="mt-3 space-y-1 rounded-base border border-border bg-surface px-3.5 py-2.5 text-sm text-text">
+                <legend className="sr-only">{CRITERIA_COMBINE_TITLE}</legend>
+                <div aria-hidden className="text-xs font-semibold uppercase tracking-wide text-text-tertiary">
+                  {CRITERIA_COMBINE_TITLE}
+                </div>
+                {(
+                  [
+                    ['any', CRITERIA_COMBINE_ANY],
+                    ['all', CRITERIA_COMBINE_ALL],
+                  ] as const
+                ).map(([value, label]) => (
+                  <label key={value} className="flex items-center gap-2">
+                    <input
+                      type="radio"
+                      name="profiles-combine"
+                      checked={setupDraft.profiles_combine === value}
+                      onChange={() => editSetup((s) => ({ ...s, profiles_combine: value }))}
+                    />
+                    {label}
+                  </label>
+                ))}
+              </fieldset>
+            ) : null}
             {editing?.kind === 'setup' ? saveBar() : null}
-            <p className="mt-3 text-xs text-text-tertiary">{CRITERIA_DUPLICATE_HINT}</p>
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              <Button size="sm" variant="secondary" onClick={() => void newBlankProfile()}>
+                {CRITERIA_NEW_BLANK_PROFILE}
+              </Button>
+              <p className="text-xs text-text-tertiary">{CRITERIA_DUPLICATE_HINT}</p>
+            </div>
           </Card>
 
           <Card>
@@ -459,7 +528,20 @@ function CriteriaPageInner() {
                 <div className="divide-y divide-border">
                   {fc.content.questions.map((q) => (
                     <div key={q.id} className="py-2">
-                      <div className="font-medium text-text">{q.name}</div>
+                      <div className="flex flex-wrap items-center gap-2 font-medium text-text">
+                        {q.name}
+                        {q.perspective_slug !== null ? (
+                          followsRubric(q) ? (
+                            <Badge>
+                              {CRITERIA_FOLLOWS_RUBRIC(
+                                perspectiveOptions.find((p) => p.slug === q.perspective_slug)?.name ?? q.perspective_slug,
+                              )}
+                            </Badge>
+                          ) : (
+                            <Badge variant="accent">{CRITERIA_WRITTEN_BY_YOU}</Badge>
+                          )
+                        ) : null}
+                      </div>
                       <p className="text-text-secondary">{q.instructions}</p>
                     </div>
                   ))}

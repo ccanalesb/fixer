@@ -52,7 +52,11 @@ export const toSaved = (draft: DraftQuestion[]): ScoreForecastQuestion[] =>
     levels: q.levels,
     optional: q.optional,
     applies: q.optional ? (q.applies ?? '') : null,
+    ...(q.linked === undefined ? {} : { linked: q.linked }),
   }))
+
+/** Whether a rubric edit offers to update the question: it names a perspective and was not written by hand. */
+export const followsRubric = (q: ScoreForecastQuestion) => q.perspective_slug !== null && q.linked !== false
 
 export const draftChanged = (draft: DraftQuestion[], saved: ScoreForecastQuestion[]) =>
   JSON.stringify(toSaved(draft)) !== JSON.stringify(toSaved(toDraft(saved)))

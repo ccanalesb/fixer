@@ -67,8 +67,12 @@ export interface PipelineSettingConfig {
   /** A photo a culling profile's rule filters is not described or scored. */
   culling_profiles_filter_enabled: boolean;
   culling_profiles: PipelineProfile[];
+  /** With several culling profiles: set a photo aside when any of them says so, or only when all do. Absent is "any". */
+  profiles_combine?: ProfilesCombine;
   score_forecast: ScoreForecastSetting;
 }
+
+export type ProfilesCombine = 'any' | 'all';
 
 /** A stage at its current version, with exactly what its model is asked. */
 export interface ResolvedStage {

@@ -5,7 +5,7 @@
  * below 0.111. A new library has no models, so both stages start off; the culling profile's filter starts on, so
  * turning the culling profile on filters with its rule.
  */
-import type { PipelineSettingConfig, ProfileRule, ScoreForecastSetting } from './types.js';
+import type { PipelineSettingConfig, ProfileRule, ProfilesCombine, ScoreForecastSetting } from './types.js';
 
 export const DEFAULT_SCORE_FORECAST: ScoreForecastSetting = {
   enabled: false,
@@ -54,5 +54,17 @@ export function parsePipelineSetting(raw: unknown): PipelineSettingConfig {
     }
     parseProfileRule(r.rule);
   }
+  if (raw.profiles_combine !== undefined && raw.profiles_combine !== 'any' && raw.profiles_combine !== 'all') {
+    throw new Error("cull pipeline setting: profiles_combine must be 'any' or 'all'");
+  }
   return raw as unknown as PipelineSettingConfig;
+}
+
+/** How several culling profiles combine; a setting saved before the choice existed combines with "any". */
+export const profilesCombine = (config: PipelineSettingConfig): ProfilesCombine => config.profiles_combine ?? 'any';
+
+/** The config with `combine`, written only when it is "all" so a setting that never chose stays as it was. */
+export function withProfilesCombine(config: PipelineSettingConfig, combine: ProfilesCombine): PipelineSettingConfig {
+  const { profiles_combine: _, ...rest } = config;
+  return combine === 'all' ? { ...rest, profiles_combine: 'all' } : rest;
 }

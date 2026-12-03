@@ -4,6 +4,8 @@
  * The same request is stored as a draft while the photographer edits it, turned into a plan
  * (counts, readiness, estimate) and finally into one job.
  */
+import { RUN_COMBINE_META_KEY, RUN_PROFILES_META_KEY } from '../cull/run-pipeline.js';
+import type { ProfilesCombine } from '../cull/types.js';
 
 export type ScopeKind = 'all' | 'folder' | 'dates' | 'selection';
 
@@ -37,6 +39,10 @@ export interface WorkRequest {
   backfill_visual_tags: boolean;
   /** Decide again from the answers already stored, under the current criteria: no AI, nothing described or scored. */
   redecide_only: boolean;
+  /** Culling profiles chosen for this run only; null uses Criteria's active ones. */
+  culling_profiles: string[] | null;
+  /** How this run combines several profiles; null combines them as Criteria does. */
+  profiles_combine: ProfilesCombine | null;
 }
 
 export const DEFAULT_WORK_REQUEST: WorkRequest = {
@@ -50,6 +56,8 @@ export const DEFAULT_WORK_REQUEST: WorkRequest = {
   max_workers: 4,
   backfill_visual_tags: false,
   redecide_only: false,
+  culling_profiles: null,
+  profiles_combine: null,
 };
 
 /** A stored request, read leniently: anything missing or malformed takes the default. */
@@ -82,6 +90,9 @@ export function normalizeWorkRequest(raw: unknown): WorkRequest {
     max_workers: Math.min(workers, 16),
     backfill_visual_tags: Boolean(r['backfill_visual_tags']),
     redecide_only: Boolean(r['redecide_only']),
+    culling_profiles:
+      Array.isArray(r['culling_profiles']) && r['culling_profiles'].length > 0 ? r['culling_profiles'].map(String) : null,
+    profiles_combine: r['profiles_combine'] === 'any' || r['profiles_combine'] === 'all' ? r['profiles_combine'] : null,
   };
 }
 
@@ -111,6 +122,8 @@ export function scopeMetadata(request: WorkRequest): Record<string, unknown> {
     metadata['provider_id'] = request.model.provider_id;
     if (request.model.model) metadata['provider_model'] = request.model.model;
   }
+  if (request.culling_profiles?.length) metadata[RUN_PROFILES_META_KEY] = [...request.culling_profiles];
+  if (request.profiles_combine) metadata[RUN_COMBINE_META_KEY] = request.profiles_combine;
   return metadata;
 }
 

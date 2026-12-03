@@ -3,6 +3,8 @@ import { z } from '@hono/zod-openapi';
 import { ProfileDefinitionSchema, ProfileRuleSchema } from './culling-profiles.js';
 import { ScoreForecastQuestionSchema } from './score-forecast-questions.js';
 
+export const ProfilesCombineSchema = z.enum(['any', 'all']).openapi('ProfilesCombine');
+
 export const CriterionKindSchema = z.enum(['culling_profile', 'forecast', 'perspective']).openapi('CriterionKind');
 
 export const ProfileContentSchema = z
@@ -44,6 +46,9 @@ export const CullingSetupSchema = z
     active_profiles: z.array(z.string()).openapi({ description: 'In the order they run' }),
     culling_profiles_enabled: z.boolean(),
     culling_profiles_filter_enabled: z.boolean(),
+    profiles_combine: ProfilesCombineSchema.default('any').openapi({
+      description: 'With several active profiles: set a photo aside when any says so, or only when all do',
+    }),
   })
   .openapi('CullingSetup');
 
@@ -57,6 +62,9 @@ export const CriteriaMadeUnder = z
     current: z.array(CriterionRef),
     outdated: z.boolean(),
     decided_at: z.string().nullable(),
+    chosen_for_run: z.boolean().openapi({
+      description: 'The culling profiles were chosen for one run; current holds the same criteria at their current versions',
+    }),
   })
   .openapi('CriteriaMadeUnder');
 
@@ -108,6 +116,16 @@ export const CriteriaDraftSchema = z
   ])
   .openapi('CriteriaDraft');
 
+export const ForecastQuestionFollowSchema = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    linked: z.boolean().openapi({ description: 'False when written by hand: Fixer leaves it as it is' }),
+    before: ScoreForecastQuestionSchema,
+    after: ScoreForecastQuestionSchema.nullable().openapi({ description: 'Written from the edited rubric; null when written by hand' }),
+  })
+  .openapi('ForecastQuestionFollow');
+
 export const CriteriaEffectRequest = z.object({ draft: CriteriaDraftSchema }).openapi('CriteriaEffectRequest');
 
 export const CriteriaEffectResponse = z
@@ -120,6 +138,9 @@ export const CriteriaEffectResponse = z
     answers_needed: z.number().int(),
     scores_needed: z.number().int(),
     estimate: z.object({ seconds: z.number().int(), basis: z.enum(['measured', 'typical']) }),
+    forecast_questions: z
+      .array(ForecastQuestionFollowSchema)
+      .openapi({ description: 'A rubric draft: the Forecast questions that follow the perspective, before and after' }),
   })
   .openapi('CriteriaEffect');
 
@@ -127,11 +148,22 @@ export const SaveCriteriaRequest = z
   .object({
     draft: CriteriaDraftSchema,
     note: z.string().optional().openapi({ description: 'What changed, when the photographer went back to a version or restored Fixer’s' }),
+    update_forecast: z
+      .boolean()
+      .optional()
+      .openapi({ description: 'A rubric save also updates the Forecast questions that follow it' }),
   })
   .openapi('SaveCriteriaRequest');
 
 export const SaveCriteriaResponse = z
-  .object({ version: z.number().int().nullable().openapi({ description: 'The new version; null for which profiles run' }) })
+  .object({
+    version: z.number().int().nullable().openapi({ description: 'The new version; null for which profiles run' }),
+    forecast_version: z
+      .number()
+      .int()
+      .nullable()
+      .openapi({ description: 'The Forecast version the save made by updating its questions; null when it did not' }),
+  })
   .openapi('SaveCriteriaResponse');
 
 export const CriteriaValidationError = z

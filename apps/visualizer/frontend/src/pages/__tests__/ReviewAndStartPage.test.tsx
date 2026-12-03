@@ -67,7 +67,7 @@ const model = { provider_id: 'local', provider_name: 'Local', model: 'small', fo
 function planFor(over: Partial<WorkPlan> = {}): WorkPlan {
   return {
     photos: 412,
-    cull: { on: false, profiles: [], forecast: false, model: null, readiness: READY, reused: 0, new: 0, redecide_only: false, redecided: 0, answers_needed: 0 },
+    cull: { on: false, profiles: [], choosable: [], combine: 'any', for_this_run: false, forecast: false, model: null, readiness: READY, reused: 0, new: 0, redecide_only: false, redecided: 0, answers_needed: 0 },
     describe: { chosen: true, model, readiness: READY, reused: 100, new: 312 },
     score: { chosen: true, model, perspectives: [{ slug: 'street', name: 'Street' }], readiness: READY, reused: 50, new: 362 },
     ready: true,
@@ -187,5 +187,34 @@ describe('Review and start', () => {
     await waitFor(() => expect(api.start).toHaveBeenCalledWith(folderRequest, 'all'))
     expect(await screen.findByText('Started on 412 photos. You can leave this page.', { exact: false })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: RS_FOLLOW_RUN })).toHaveAttribute('href', runResultsRoute('job-1'))
+  })
+
+  it('choosing only Weddings makes this run use that profile, and leaves Criteria as it is', async () => {
+    const both = [
+      { slug: 'street', name: 'Street', version: 1 },
+      { slug: 'weddings', name: 'Weddings', version: 2 },
+    ]
+    const cull = {
+      ...planFor().cull,
+      on: true,
+      profiles: both,
+      choosable: both.map((p) => ({ ...p, active: true })),
+    }
+    api.plan.mockImplementation(async (r: WorkRequest) =>
+      planFor({
+        cull: r.culling_profiles
+          ? { ...cull, profiles: both.filter((p) => r.culling_profiles!.includes(p.slug)), for_this_run: true }
+          : cull,
+      }),
+    )
+    renderPage()
+    const choice = await screen.findByTestId('rs-profiles-for-run')
+    expect(within(choice).getByRole('radio', { name: 'Set aside if any active profile says so' })).toBeChecked()
+    fireEvent.click(within(choice).getByLabelText('Street v1 · active'))
+    await waitFor(() => expect(api.plan).toHaveBeenLastCalledWith(expect.objectContaining({ culling_profiles: ['weddings'] })))
+    await waitFor(() => expect(within(choice).getByLabelText('Weddings v2 · active')).toBeDisabled())
+    expect(within(choice).queryByRole('radio')).toBeNull()
+    fireEvent.click(within(choice).getByLabelText('Street v1 · active'))
+    await waitFor(() => expect(api.plan).toHaveBeenLastCalledWith(expect.objectContaining({ culling_profiles: null })))
   })
 })

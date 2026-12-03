@@ -3,6 +3,7 @@
  * on Criteria is shown against: those the latest culling run checked.
  */
 import { parsePipelineSetting } from '../cull/default-pipeline.js';
+import { isRunChoice } from '../cull/run-pipeline.js';
 import type { PipelineSettingConfig } from '../cull/types.js';
 import type { Db } from '../db/connection.js';
 import { criterionVersionAt, currentCriterionVersion } from '../db/library/criterion-versions.js';
@@ -26,6 +27,8 @@ export interface CriteriaMadeUnder {
   outdated: boolean;
   /** When the latest of those decisions was made. */
   decided_at: string | null;
+  /** The culling profiles were chosen for one run: `current` holds the same criteria at their current versions. */
+  chosen_for_run: boolean;
 }
 
 function pipelineAt(db: Db, version: number): PipelineSettingConfig | null {
@@ -68,16 +71,19 @@ function refsFor(
   return refs;
 }
 
-/** The criteria now in use, each at its current version. */
-export function currentCriteria(db: Db): CriterionRef[] {
-  const pipe = currentPipeline(db);
-  if (!pipe) return [];
+function currentRefsFor(db: Db, config: PipelineSettingConfig): CriterionRef[] {
   return refsFor(
     db,
-    pipe.config,
+    config,
     (kind, subject) => currentCriterionVersion(db, kind, subject)?.version ?? null,
     (slug) => profileName(db, slug, slug),
   );
+}
+
+/** The criteria now in use, each at its current version. */
+export function currentCriteria(db: Db): CriterionRef[] {
+  const pipe = currentPipeline(db);
+  return pipe ? currentRefsFor(db, pipe.config) : [];
 }
 
 /** Null when none of the photos was decided by culling. */
@@ -100,12 +106,14 @@ export function criteriaMadeUnder(db: Db, keys: readonly string[]): CriteriaMade
     (kind, subject) => criterionVersionAt(db, kind, subject, psv)?.version ?? null,
     (slug) => profileName(db, slug, slug),
   );
-  const current = currentCriteria(db);
+  const chosenForRun = isRunChoice(db, psv);
+  const current = chosenForRun ? currentRefsFor(db, config) : currentCriteria(db);
   return {
     made_under: madeUnder,
     current,
     outdated: canonicalJson(madeUnder) !== canonicalJson(current),
     decided_at: rows.reduce<string | null>((latest, r) => (latest === null || r.at > latest ? r.at : latest), null),
+    chosen_for_run: chosenForRun,
   };
 }
 

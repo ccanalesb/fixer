@@ -13,6 +13,7 @@ import type { Db } from '../connection.js';
 import { FORECAST_SUBJECT } from '../../criteria/content.js';
 import type { ScoreForecastSetting } from '../../cull/types.js';
 import { createPipelineSettingVersion, getCurrentPipelineSetting, separateDecisionsFromHere } from './cull-pipeline.js';
+import { shippedForecastQuestions } from './forecast-seeds.js';
 import { recordCriterionVersion, snapshotCriterion, type RecordOptions } from './criterion-versions.js';
 import { syncCurrentStagesAfterLibraryWrite } from './cull-sync-stages.js';
 import { libraryWrite } from './write.js';
@@ -158,6 +159,21 @@ export function saveForecastSetting(
     );
     recordCriterionVersion(db, 'forecast', FORECAST_SUBJECT, before, opts);
     return version;
+  });
+}
+
+/**
+ * A new library starts with the questions Fixer ships (`forecast-seeds.ts`): as they come, its first
+ * Forecast version is Fixer's. Does nothing once any questions were saved. Returns whether it seeded.
+ */
+export function seedShippedForecastQuestions(db: Db): boolean {
+  return libraryWrite(db, () => {
+    if (db.prepare('SELECT 1 FROM score_forecast_question_versions LIMIT 1').get()) return false;
+    const questions = shippedForecastQuestions(db);
+    if (questions.length === 0) return false;
+    writeForecastQuestions(db, questions);
+    syncCurrentStagesAfterLibraryWrite(db);
+    return true;
   });
 }
 

@@ -9,7 +9,12 @@ import type { ProfileDefinition, ProfileRule } from '../../cull/types.js';
 import { canonicalJson } from '../../utils/canonical-json.js';
 import { nowIsoUtc } from '../../utils/datetime.js';
 import type { Db } from '../connection.js';
-import { createPipelineSettingVersion, getCurrentPipelineSetting, separateDecisionsFromHere } from './cull-pipeline.js';
+import {
+  createPipelineSettingVersion,
+  getCurrentPipelineSetting,
+  profileInUseFromHere,
+  separateDecisionsFromHere,
+} from './cull-pipeline.js';
 import { getCullProfile, listCullProfiles, type CullProfile } from './cull-profiles-read.js';
 import { cullingProfileSeedDir, readSeedFiles } from './cull-profile-seeds.js';
 import { recordCriterionVersion, snapshotCriterion, type RecordOptions } from './criterion-versions.js';
@@ -130,9 +135,7 @@ export function saveCullProfile(
 }
 
 function bumpPipelineIfRunning(db: Db, slug: string, note: string): void {
-  if (!db.prepare('SELECT 1 FROM cull_pipeline_settings WHERE is_current = 1').get()) return;
-  const { config } = getCurrentPipelineSetting(db);
-  if (config.culling_profiles.some((r) => r.profile_slug === slug)) separateDecisionsFromHere(db, note);
+  if (profileInUseFromHere(db, slug)) separateDecisionsFromHere(db, note);
 }
 
 function writeProfileDefinition(

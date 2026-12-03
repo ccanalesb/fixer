@@ -83,3 +83,22 @@ export function libraryWrite<T>(db: Db, fn: () => T, opts: LibraryWriteOptions =
     throw err;
   }
 }
+
+/** Run `fn` and undo every write it made: to work out what a change would do without making it. */
+export function rolledBack<T>(db: Db, fn: () => T): T {
+  if (db.inTransaction) {
+    db.exec('SAVEPOINT rolled_back');
+    try {
+      return fn();
+    } finally {
+      db.exec('ROLLBACK TO rolled_back');
+      db.exec('RELEASE rolled_back');
+    }
+  }
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    return fn();
+  } finally {
+    db.exec('ROLLBACK');
+  }
+}

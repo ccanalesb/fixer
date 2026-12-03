@@ -2,6 +2,7 @@
  * `batch_redecide_cull_verdicts_from_stored_answers` — threshold/profile rule changes, no model.
  */
 import { redecideAllPhotos, RedecideCancelled } from '../../cull/redecide.js';
+import { readRunProfileChoice } from '../../cull/run-pipeline.js';
 import type { Db } from '../../db/connection.js';
 import { createJob, getPendingJobs } from '../../db/jobs/jobs.js';
 import type { JobRunner } from '../runner.js';
@@ -25,6 +26,7 @@ export async function handleBatchRedecideCullVerdicts(
           isCancelled: () => runner.isCancelled(jobId),
           onProgress: (pct, message) => runner.updateProgress(jobId, pct, message),
           imageKeys,
+          choice: readRunProfileChoice(metadata),
         });
         runner.log(
           jobId,

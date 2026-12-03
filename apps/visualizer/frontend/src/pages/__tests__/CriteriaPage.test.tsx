@@ -6,7 +6,12 @@ import { criteriaChanged } from '../../data'
 import type { CriteriaEffect, CriteriaOverview, CriterionHistory } from '../../services/api'
 import {
   CRITERIA_APPLY,
+  CRITERIA_COMBINE_ALL,
+  CRITERIA_COMBINE_ANY,
+  CRITERIA_EDIT_RUBRIC,
+  CRITERIA_FOLLOW_UPDATE,
   CRITERIA_FORECAST_THRESHOLD,
+  CRITERIA_PERSPECTIVE_DESCRIPTION,
   CRITERIA_REDECIDE,
   CRITERIA_SAVE,
 } from '../../constants/strings'
@@ -25,7 +30,7 @@ const forecastContent = { questions: [question], enabled: true, threshold: 0.111
 
 const overview: CriteriaOverview = {
   profiles: [],
-  setup: { active_profiles: [], culling_profiles_enabled: true, culling_profiles_filter_enabled: true },
+  setup: { active_profiles: [], culling_profiles_enabled: true, culling_profiles_filter_enabled: true, profiles_combine: 'any' },
   forecast: { version: 2, saved_at: '2026-12-01T10:00:00Z', by_fixer: false, has_fixer_version: true, content: forecastContent },
   perspectives: [],
   checked: {
@@ -36,6 +41,7 @@ const overview: CriteriaOverview = {
       made_under: [{ kind: 'forecast', subject: 'forecast', name: 'Forecast', version: 1 }],
       current: [{ kind: 'forecast', subject: 'forecast', name: 'Forecast', version: 2 }],
       outdated: true,
+      chosen_for_run: false,
       decided_at: '2026-11-30T10:00:00Z',
     },
   },
@@ -55,9 +61,46 @@ const instant: CriteriaEffect = {
   answers_needed: 0,
   scores_needed: 0,
   estimate: { seconds: 0, basis: 'typical' },
+  forecast_questions: [],
+}
+
+const saved = { version: 1, saved_at: '2026-11-01T10:00:00Z', by_fixer: true, has_fixer_version: true }
+
+const profile = (slug: string, name: string) => ({
+  slug,
+  active: true,
+  measured: true,
+  ...saved,
+  content: {
+    name,
+    definition: {
+      dimensions: [{ slug: 'subject', name: 'Subject', question: 'Is there a subject?' }],
+      level_sets: [{ id: '3', levels: { subject: ['none', 'weak', 'clear'] } }],
+    },
+    rule: {
+      level_sets: { '3': { fails_at_most: 1, strong_at_least: 3 } },
+      combine: 'any' as const,
+      filter_rule: { type: 'all_fail' as const, dimensions: ['subject'] },
+    },
+  },
+})
+
+const streetQuestion = {
+  ...question,
+  id: 'street',
+  perspective_slug: 'street',
+  instructions: 'How would this score as a street photo?',
+}
+
+const street = {
+  slug: 'street',
+  active: true,
+  ...saved,
+  content: { display_name: 'Street', description: 'Candid moments in public', prompt_markdown: '# Street' },
 }
 
 const api = vi.hoisted(() => ({
+  overview: vi.fn(),
   effect: vi.fn(),
   save: vi.fn(),
   draftForCriteria: vi.fn(),
@@ -68,10 +111,11 @@ vi.mock('../../services/api', () => ({
     validationErrors = []
   },
   CriteriaAPI: {
-    overview: async () => overview,
+    overview: () => api.overview(),
     history: async () => history,
     effect: (d: unknown) => api.effect(d),
-    save: (d: unknown, note?: string) => api.save(d, note),
+    save: (d: unknown, note?: string, updateForecast?: boolean) =>
+      updateForecast ? api.save(d, note, true) : api.save(d, note),
   },
   ReviewAndStartAPI: { draftForCriteria: (b: unknown) => api.draftForCriteria(b) },
   CullingProfilesAPI: { duplicate: vi.fn() },
@@ -104,8 +148,9 @@ async function lowerTheChance() {
 
 beforeEach(() => {
   criteriaChanged()
+  api.overview.mockReset().mockResolvedValue(overview)
   api.effect.mockReset().mockResolvedValue(instant)
-  api.save.mockReset().mockResolvedValue({ version: 3 })
+  api.save.mockReset().mockResolvedValue({ version: 3, forecast_version: null })
   api.draftForCriteria.mockReset().mockResolvedValue({})
 })
 
@@ -164,5 +209,67 @@ describe('Criteria', () => {
     fireEvent.click(within(mark).getByRole('button', { name: CRITERIA_REDECIDE }))
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/review-and-start'))
     expect(api.draftForCriteria).toHaveBeenCalledWith({ run_id: 'job-1', redecide_only: true })
+  })
+
+  it('with two active profiles, setting a photo aside only if all say so shows how many photos change', async () => {
+    api.overview.mockResolvedValue({
+      ...overview,
+      profiles: [profile('street', 'Street'), profile('weddings', 'Weddings')],
+      setup: { ...overview.setup, active_profiles: ['street', 'weddings'] },
+    })
+    api.effect.mockResolvedValue({ ...instant, instant: { to_kept: 12, to_set_aside: 0 } })
+    renderPage()
+    expect(await screen.findByRole('radio', { name: CRITERIA_COMBINE_ANY })).toBeChecked()
+    fireEvent.click(screen.getByRole('radio', { name: CRITERIA_COMBINE_ALL }))
+    expect(await screen.findByTestId('impact')).toHaveTextContent('In Street 4: 12 set aside would be kept')
+    expect(api.effect).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'setup', profiles_combine: 'all' }))
+  })
+
+  it('with one active profile, there is no choice of how profiles combine', async () => {
+    api.overview.mockResolvedValue({
+      ...overview,
+      profiles: [profile('street', 'Street'), profile('weddings', 'Weddings')],
+      setup: { ...overview.setup, active_profiles: ['street'] },
+    })
+    renderPage()
+    await screen.findByTestId('profile-weddings')
+    expect(screen.queryByRole('radio', { name: CRITERIA_COMBINE_ANY })).toBeNull()
+  })
+
+  it('saving an edited rubric shows its forecast question before and after, and updates it when asked', async () => {
+    api.overview.mockResolvedValue({ ...overview, perspectives: [street], forecast: { ...overview.forecast, content: { ...forecastContent, questions: [streetQuestion] } } })
+    api.effect.mockResolvedValue({
+      ...instant,
+      instant: { to_kept: 0, to_set_aside: 0 },
+      forecast_questions: [
+        {
+          id: 'street',
+          name: 'Street',
+          linked: true,
+          before: streetQuestion,
+          after: { ...streetQuestion, levels: streetQuestion.levels.map((l, i) => (i === 0 ? 'no subject, no moment' : l)) },
+        },
+      ],
+    })
+    api.save.mockResolvedValue({ version: 2, forecast_version: 3 })
+    renderPage()
+    expect(await screen.findByText('Follows the Street rubric')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: CRITERIA_EDIT_RUBRIC }))
+    fireEvent.change(screen.getByLabelText(CRITERIA_PERSPECTIVE_DESCRIPTION), { target: { value: 'Candid moments' } })
+    const follow = await screen.findByTestId('forecast-follow')
+    expect(follow).toHaveTextContent('Update the Street forecast question to match the new rubric?')
+    expect(follow).toHaveTextContent('BeforeLevel 1: level 1')
+    expect(follow).toHaveTextContent('AfterLevel 1: no subject, no moment')
+    expect(screen.getByRole('button', { name: CRITERIA_SAVE })).toBeDisabled()
+    fireEvent.click(within(follow).getByRole('button', { name: CRITERIA_FOLLOW_UPDATE }))
+    fireEvent.click(screen.getByRole('button', { name: CRITERIA_SAVE }))
+    await waitFor(() =>
+      expect(api.save).toHaveBeenCalledWith(
+        { kind: 'perspective', subject: 'street', content: { ...street.content, description: 'Candid moments' } },
+        undefined,
+        true,
+      ),
+    )
+    expect(await screen.findByText(/Street v2 and Forecast v3 saved/)).toBeInTheDocument()
   })
 })
