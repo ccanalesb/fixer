@@ -1491,6 +1491,13 @@ export const RUN_TECHNICAL_DETAILS = 'Technical details'
 export const RUN_TECHNICAL_DETAILS_OPEN = (what: string) => `Log and data of ${what}`
 export const RUN_STOPPED_KEEPS = (done: string) => `The ${done} already done are kept; Resume continues with the same request.`
 export const RUN_STILL_TO_DO = (n: number) => `${n.toLocaleString('en-US')} still to do`
+export const RUN_FILLING_IN = 'Filling in'
+export const RUN_PREPARED_OF = (prepared: number, total: number) =>
+  `Your photos: ${prepared.toLocaleString('en-US')} of ${total.toLocaleString('en-US')} prepared.`
+export const RUN_CHECKED_OF = (checked: number, total: number) =>
+  `Checked ${checked.toLocaleString('en-US')} of ${total.toLocaleString('en-US')}.`
+export const RUN_ARCHIVE_PREPARED_OF = (prepared: number, total: number) =>
+  `The whole archive: ${prepared.toLocaleString('en-US')} of ${total.toLocaleString('en-US')} prepared. It goes on being prepared after this run; Home offers the rest when it is ready.`
 export const RUN_DONE_OF = (done: number, total: number) =>
   `${done.toLocaleString('en-US')} of ${total.toLocaleString('en-US')} done; these are below.`
 export const RUN_RUNNING_NOW = 'running now.'
@@ -1920,3 +1927,16 @@ export const SETUP_STARTING = 'Starting…'
 export const SETUP_START_WHILE_PREPARING = 'You can start now. The result page fills in as photos are ready.'
 export const SETUP_SAVE_AND_START = (scope: string) => `Save and start on ${scope}`
 export const SETUP_SAVE_WITHOUT_RUNNING = 'Save without running'
+
+// Home after the first result
+export const HOME_FIRST_RESULT = 'Your first result'
+export const HOME_FIRST_RESULT_LINE = (photos: number, kept: number, setAside: number, culls: boolean) =>
+  culls
+    ? `${photos.toLocaleString('en-US')} photos · ${kept.toLocaleString('en-US')} kept · ${setAside.toLocaleString('en-US')} set aside`
+    : `${photos.toLocaleString('en-US')} photos`
+export const HOME_OPEN_RESULT = 'Open'
+export const HOME_ARCHIVE_REST_TITLE = 'The rest of your archive'
+export const HOME_ARCHIVE_REST = (photos: number, takes: string) =>
+  `${photos.toLocaleString('en-US')} photos not checked yet. Running the same on them takes ${takes}.`
+export const HOME_ARCHIVE_REST_CHECKING = 'Working out what the rest of your archive would take…'
+export const HOME_ARCHIVE_REST_REVIEW = 'Review and start…'

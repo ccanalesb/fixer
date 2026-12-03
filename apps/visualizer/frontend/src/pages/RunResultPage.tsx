@@ -27,8 +27,12 @@ import {
 } from '../utils/runWords'
 import {
   ACTIVITY_ROUTE,
+  RUN_ARCHIVE_PREPARED_OF,
   RUN_BACK_TO_ACTIVITY,
+  RUN_CHECKED_OF,
   RUN_CULLING_PROFILES,
+  RUN_FILLING_IN,
+  RUN_PREPARED_OF,
   RUN_DISAGREE_HINT,
   RUN_DONE_OF,
   RUN_NO_PHOTOS,
@@ -153,6 +157,25 @@ function ProgressNotice({ run, onChanged }: { run: Run; onChanged: () => void })
   )
 }
 
+/** While the archive is first prepared: how many of the run's photos are prepared and checked, and how far the archive is. */
+function FillingIn({ run }: { run: Run }) {
+  const p = run.preparation
+  if (!p) return null
+  const s = run.summary
+  const total = s?.photos ?? p.photos
+  const checked = s ? s.photos - (s.to_do ?? 0) : 0
+  return (
+    <section className="mb-4" data-testid="run-filling-in" aria-label={RUN_FILLING_IN}>
+      <Card>
+        <h2 className="text-card-title text-text">{RUN_FILLING_IN}</h2>
+        <p className="mt-1 text-sm text-text-secondary">{RUN_PREPARED_OF(p.prepared, p.photos)}</p>
+        <p className="text-sm text-text-secondary">{RUN_CHECKED_OF(checked, total)}</p>
+        <p className="mt-2 text-xs text-text-tertiary">{RUN_ARCHIVE_PREPARED_OF(p.archive_prepared, p.archive_photos)}</p>
+      </Card>
+    </section>
+  )
+}
+
 /** What one run produced: a summary whose numbers filter the Photos grid below it. */
 export function RunResultPage() {
   const { runId = '' } = useParams()
@@ -203,6 +226,7 @@ export function RunResultPage() {
       </div>
 
       <ProgressNotice run={run} onChanged={() => void refresh()} />
+      <FillingIn run={run} />
       <RunLightroomMarks run={run} />
 
       {s ? (

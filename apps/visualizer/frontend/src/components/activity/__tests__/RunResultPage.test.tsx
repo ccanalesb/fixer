@@ -127,4 +127,28 @@ describe('a run’s results page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
     await waitFor(() => expect(api.retry).toHaveBeenCalledWith('run-1'))
   })
+
+  it('fills in while the archive is prepared: how many photos are prepared and checked', async () => {
+    api.get.mockResolvedValue(
+      makeRun({
+        status: 'running',
+        summary: { photos: 120, kept: 30, set_aside: 50, to_do: 40 },
+        preparation: { prepared: 120, photos: 120, archive_prepared: 2400, archive_photos: 20000 },
+      }),
+    )
+    renderResult()
+
+    const panel = await screen.findByTestId('run-filling-in')
+    expect(panel.textContent).toContain('Your photos: 120 of 120 prepared.')
+    expect(panel.textContent).toContain('Checked 80 of 120.')
+    expect(panel.textContent).toContain('The whole archive: 2,400 of 20,000 prepared.')
+  })
+
+  it('leaves out the panel once the archive is prepared', async () => {
+    api.get.mockResolvedValue(makeRun({ status: 'running', preparation: null }))
+    renderResult()
+
+    expect(await screen.findByRole('heading', { name: /Street 4/ })).toBeTruthy()
+    expect(screen.queryByTestId('run-filling-in')).toBeNull()
+  })
 })
