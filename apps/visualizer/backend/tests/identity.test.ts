@@ -405,6 +405,31 @@ describe('GET /api/identity/mirror', () => {
     expect(body.sections[0]!.strength_label).toBe('Leading, but not strongly distinctive');
   });
 
+  it('names no leading lens when every photo scores the same on each lens', async () => {
+    fx.addImages('a', 'b');
+    fx.addPerspectives({ slug: 'a-lens' }, { slug: 'b-lens' });
+    fx.addScores(
+      { image_key: 'a', perspective_slug: 'a-lens', score: 5 },
+      { image_key: 'a', perspective_slug: 'b-lens', score: 5 },
+      { image_key: 'b', perspective_slug: 'a-lens', score: 5 },
+      { image_key: 'b', perspective_slug: 'b-lens', score: 5 },
+    );
+    const body = await json<{
+      population: number;
+      sections: unknown[];
+      other_lenses: { perspective_slug: string; votes: number }[];
+      meta: { fallback_active: boolean };
+    }>(await app.request('/api/identity/mirror'));
+
+    expect(body.population).toBe(2);
+    expect(body.sections).toEqual([]);
+    expect(body.meta.fallback_active).toBe(false);
+    expect(body.other_lenses.map((l) => [l.perspective_slug, l.votes])).toEqual([
+      ['a-lens', 0],
+      ['b-lens', 0],
+    ]);
+  });
+
   it('returns an empty mirror for a catalog with no scores', async () => {
     fx.addImages('a');
     const body = await json<{ population: number; sections: unknown[]; other_lenses: unknown[] }>(

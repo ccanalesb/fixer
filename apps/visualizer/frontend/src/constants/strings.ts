@@ -579,6 +579,10 @@ export const YOUR_STYLE_EMPTY =
   'Not enough scored photos yet. Your style appears once photos are scored on at least two perspectives.'
 export const YOUR_STYLE_STRONGEST_SHARE = (name: string, winPct: number, chancePct: number) =>
   `${name} is the perspective your photos score highest on in ${winPct}% of them, against about ${chancePct}% by chance.`
+export const YOUR_STYLE_NEVER_HIGHEST = (name: string, chancePct: number) =>
+  `None of your photos score highest on ${name}, against about ${chancePct}% by chance.`
+export const YOUR_STYLE_NONE_LEADS =
+  'No perspective leads yet: your scored photos score about the same on each one.'
 export const YOUR_STYLE_NOTES_MENTION = (words: string) => `The notes on these photos often mention ${words}.`
 export const YOUR_STYLE_EVEN =
   'No perspective stands out yet; your strengths are fairly even. This is simply the one that leads.'

@@ -142,6 +142,39 @@ describe('MirrorPanel', () => {
     expect(document.body.textContent).not.toMatch(/z=|percentile/)
   })
 
+  it('with every photo tied, says no perspective leads instead of a 0% share', async () => {
+    const lens = (slug: string, name: string) => ({
+      perspective_slug: slug,
+      display_name: name,
+      strength_label: 'Leading, but not strongly distinctive',
+      win_rate: 0,
+      chance_rate: 0.17,
+      z_score: -3,
+      coverage: 1,
+      low_coverage: false,
+      votes: 0,
+      photos_on: 60,
+      exemplar_total: 60,
+    })
+    vi.spyOn(IdentityAPI, 'getMirror').mockResolvedValue({
+      ...mirrorPayload(),
+      sections: [],
+      other_lenses: [lens('color_theory', 'Color Theory'), lens('street', 'Street')],
+    })
+
+    render(
+      <MemoryRouter>
+        <MirrorPanel />
+      </MemoryRouter>,
+    )
+
+    expect(
+      await screen.findByText('No perspective leads yet: your scored photos score about the same on each one.'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('None of your photos score highest on Color Theory, against about 17% by chance.')).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/in 0% of them/)
+  })
+
   it('opens the photos a perspective carries in Photos', async () => {
     vi.spyOn(IdentityAPI, 'getMirror').mockResolvedValue(mirrorPayload())
     function At() {
