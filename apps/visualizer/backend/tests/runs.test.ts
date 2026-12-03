@@ -218,6 +218,25 @@ describe('the runs list', () => {
     expect(active.data.find((r) => r.id === sync)).toMatchObject({ status: 'queued', photo_run: false, summary: null });
   });
 
+  it('leaves out a sync Fixer started on its own, running or finished', async () => {
+    const { manual, automatic, finishedAutomatic } = await withJobsDb((db) => {
+      const ids = {
+        manual: createJob(db, 'catalog_sync', {}),
+        automatic: createJob(db, 'catalog_sync', { automatic: true }),
+        finishedAutomatic: createJob(db, 'catalog_sync', { automatic: true }),
+      };
+      db.prepare("UPDATE jobs SET status = 'completed' WHERE id = ?").run(ids.finishedAutomatic);
+      return ids;
+    });
+
+    const active = await listRuns('active');
+    expect(active.data.map((r) => r.id)).toEqual([manual]);
+    expect(active.total).toBe(1);
+    const past = await listRuns('past');
+    expect(past.data.map((r) => r.id)).not.toContain(finishedAutomatic);
+    expect((await app.request(`/api/runs/${automatic}`)).status).toBe(200);
+  });
+
   it('answers 404 for an unknown run', async () => {
     expect((await app.request('/api/runs/nope')).status).toBe(404);
   });

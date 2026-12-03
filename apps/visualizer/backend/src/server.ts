@@ -23,6 +23,7 @@ import { createApp } from './app.js';
 import { serveApp } from './http-server.js';
 import { upgradeLibraryDb } from './api/library-db.js';
 import { startJobProcessor } from './jobs/processor.js';
+import { startAutoSync } from './jobs/auto-sync.js';
 import { assertLoopbackSocketHandshake } from './middleware/loopback.js';
 import { registerGracefulShutdown } from './lifecycle/shutdown.js';
 import { registerSocketEvents } from './websocket/events.js';
@@ -113,6 +114,9 @@ registerSocketEvents(io);
 // Registered after the socket server, so the recovery pass can broadcast the ids
 // it re-queued to any client already connected.
 startJobProcessor();
+
+// After the processor, so jobs re-queued by its recovery pass count as work already queued.
+startAutoSync();
 
 registerGracefulShutdown({
   io,

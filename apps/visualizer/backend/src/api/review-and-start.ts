@@ -7,6 +7,7 @@
 import { createRoute } from '@hono/zod-openapi';
 import { jobForRequest, normalizeWorkRequest, type RunStage, type WorkRequest } from '../review-and-start/request.js';
 import { listPhotoFolders } from '../review-and-start/folders.js';
+import { draftForNewShoot, findNewShoot } from '../review-and-start/new-shoot.js';
 import { planWorkRequest } from '../review-and-start/plan.js';
 import { currentWorkRequest, discardDraft, recordStarted, saveDraft } from '../review-and-start/store.js';
 import { enqueueJob } from './jobs.js';
@@ -14,6 +15,8 @@ import { libraryDb, type LibraryEnv } from './library-db.js';
 import { createOpenApiApp } from './openapi.js';
 import { jsonBody, withValidationError } from './route-helpers.js';
 import {
+  NewShootResponse,
+  NoNewShootError,
   NotReadyError,
   PhotoFoldersResponse,
   StartWorkRequest,
@@ -128,3 +131,37 @@ const foldersRoute = createRoute({
 });
 
 reviewAndStartRoutes.openapi(foldersRoute, (c) => c.json({ folders: listPhotoFolders(c.get('libraryDb')) }, 200));
+
+const newShootRoute = createRoute({
+  method: 'get',
+  path: '/review-and-start/new-shoot',
+  tags: ['review-and-start'],
+  responses: withValidationError({
+    200: { description: 'Photos found on sync since the last run', content: jsonBody(NewShootResponse) },
+  }),
+});
+
+reviewAndStartRoutes.openapi(newShootRoute, (c) =>
+  c.json({ shoot: findNewShoot(c.get('libraryDb'))?.shoot ?? null }, 200),
+);
+
+const draftNewShootRoute = createRoute({
+  method: 'post',
+  path: '/review-and-start/new-shoot',
+  tags: ['review-and-start'],
+  responses: withValidationError({
+    200: {
+      description: 'Draft kept: the last run\'s choices with the new shoot as the scope',
+      content: jsonBody(WorkRequestResponse),
+    },
+    404: { description: 'No photos were found since the last run', content: jsonBody(NoNewShootError) },
+  }),
+});
+
+reviewAndStartRoutes.openapi(draftNewShootRoute, (c) => {
+  const db = c.get('libraryDb');
+  if (!draftForNewShoot(db)) {
+    return c.json({ error: 'No new photos were found since the last run.', code: 'no_new_shoot' as const }, 404);
+  }
+  return c.json(currentWorkRequest(db), 200);
+});

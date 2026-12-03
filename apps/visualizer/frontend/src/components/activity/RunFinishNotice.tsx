@@ -30,7 +30,7 @@ export function RunFinishNotice() {
         return
       }
       if (!ENDED.has(job.status) || seen.has(job.id)) return
-      if (job.metadata?.part_of_run || SINGLE_PHOTO_RUN_TYPES.has(job.type)) return
+      if (job.metadata?.part_of_run || job.metadata?.automatic || SINGLE_PHOTO_RUN_TYPES.has(job.type)) return
       seen.add(job.id)
       void RunsAPI.get(job.id)
         .then((run) =>

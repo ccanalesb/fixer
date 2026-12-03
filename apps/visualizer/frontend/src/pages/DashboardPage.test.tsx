@@ -8,6 +8,7 @@ import {
   ConfigAPI,
   IdentityAPI,
   JobsAPI,
+  ReviewAndStartAPI,
   SystemAPI,
 } from '../services/api'
 import {
@@ -89,6 +90,7 @@ describe('DashboardPage', () => {
       empty_state: null,
     })
     vi.spyOn(IdentityAPI, 'getMirror').mockResolvedValue(EMPTY_MIRROR_RESPONSE)
+    vi.spyOn(ReviewAndStartAPI, 'newShoot').mockResolvedValue({ shoot: null })
   })
 
   afterEach(() => {
@@ -122,6 +124,31 @@ describe('DashboardPage', () => {
     ).toBeInTheDocument()
     expect(
       screen.getByRole('heading', { level: 2, name: INSIGHTS_SECTION_EXPLORE }),
+    ).toBeInTheDocument()
+  })
+
+  it('offers the photos found on sync since the last run', async () => {
+    vi.spyOn(ReviewAndStartAPI, 'newShoot').mockResolvedValue({
+      shoot: {
+        count: 412,
+        when: 'Oct 24',
+        first_date: '2026-10-24',
+        last_date: '2026-10-24',
+        folder: null,
+        folder_name: null,
+        found_at: '2026-10-25T08:00:00Z',
+        label: '412 new photos from Oct 24',
+      },
+    })
+    render(
+      <MemoryRouter>
+        <Suspense fallback={null}>
+          <DashboardPage />
+        </Suspense>
+      </MemoryRouter>,
+    )
+    expect(
+      await screen.findByRole('heading', { level: 2, name: '412 new photos from Oct 24. Review them?' }),
     ).toBeInTheDocument()
   })
 

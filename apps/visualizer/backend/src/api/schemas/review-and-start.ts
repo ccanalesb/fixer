@@ -100,3 +100,28 @@ export const PhotoFoldersResponse = z
     folders: z.array(z.object({ path: z.string(), label: z.string(), photos: z.number().int() })),
   })
   .openapi('PhotoFoldersResponse');
+
+export const NewShoot = z
+  .object({
+    count: z.number().int(),
+    /** When the photos were taken, as Home says it (`Oct 24`, `Oct 22–24`). */
+    when: z.string().nullable(),
+    first_date: z.string().nullable(),
+    last_date: z.string().nullable(),
+    folder: z.string().nullable(),
+    folder_name: z.string().nullable(),
+    found_at: z.string(),
+    label: z.string(),
+  })
+  .openapi('NewShoot');
+
+export const NewShootResponse = z
+  .object({
+    /** Photos found on sync since the last run, or null when there are none. */
+    shoot: NewShoot.nullable(),
+  })
+  .openapi('NewShootResponse');
+
+export const NoNewShootError = z
+  .object({ error: z.string(), code: z.literal('no_new_shoot') })
+  .openapi('NoNewShootError');

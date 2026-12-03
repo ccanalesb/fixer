@@ -1,6 +1,7 @@
 import { Suspense, useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { FirstRunSetupScreen } from '../components/setup/FirstRunSetupScreen'
+import { NewShootOffer } from '../components/home/NewShootOffer'
 import { useFirstRunSetup } from '../hooks/useFirstRunSetup'
 import { InsightsActionCards } from '../components/insights/InsightsActionCards'
 import { InsightsKpiRow } from '../components/insights/InsightsKpiRow'
@@ -100,6 +101,8 @@ function DashboardInsightsView() {
         <h1 className="text-section text-text mb-2">{INSIGHTS_PAGE_TITLE}</h1>
         <p className="text-text-secondary">{INSIGHTS_PAGE_SUBTITLE}</p>
       </div>
+
+      <NewShootOffer />
 
       <InsightsKpiRow
         summary={insights}
