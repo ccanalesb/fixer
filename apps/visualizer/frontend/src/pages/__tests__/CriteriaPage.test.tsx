@@ -14,6 +14,7 @@ import {
   CRITERIA_PERSPECTIVE_DESCRIPTION,
   CRITERIA_REDECIDE,
   CRITERIA_SAVE,
+  CULL_PROFILE_NAME,
 } from '../../constants/strings'
 
 const question = {
@@ -224,6 +225,22 @@ describe('Criteria', () => {
     fireEvent.click(screen.getByRole('radio', { name: CRITERIA_COMBINE_ALL }))
     expect(await screen.findByTestId('impact')).toHaveTextContent('In Street 4: 12 set aside would be kept')
     expect(api.effect).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'setup', profiles_combine: 'all' }))
+  })
+
+  it('saving a profile that is off says it applies once it is turned on', async () => {
+    api.overview.mockResolvedValue({
+      ...overview,
+      profiles: [profile('street', 'Street'), profile('weddings', 'Weddings')],
+      setup: { ...overview.setup, active_profiles: ['street'] },
+    })
+    api.save.mockResolvedValue({ version: 2, forecast_version: null })
+    renderPage()
+    const weddings = await screen.findByTestId('profile-weddings')
+    fireEvent.click(within(weddings).getByRole('button', { name: 'Edit' }))
+    fireEvent.change(within(weddings).getByLabelText(CULL_PROFILE_NAME), { target: { value: 'Weddings 2' } })
+    await screen.findByTestId('impact')
+    fireEvent.click(screen.getByRole('button', { name: CRITERIA_SAVE }))
+    expect(await screen.findByText('Weddings 2 v2 saved. It is off: it applies from the first run after you turn it on.')).toBeInTheDocument()
   })
 
   it('with one active profile, there is no choice of how profiles combine', async () => {

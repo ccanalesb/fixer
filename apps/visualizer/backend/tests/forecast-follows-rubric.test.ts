@@ -102,6 +102,20 @@ describe('a rubric edit and its forecast question', () => {
     });
   });
 
+  it('a rubric whose description was changed is no longer Fixer’s version; going back to it is', () => {
+    withLib((db) => {
+      const content = readCriterionContent(db, 'perspective', 'street')!;
+      applyCriteriaDraft(db, { kind: 'perspective', subject: 'street', content: { ...content, description: 'My own words.' } });
+      applyCriteriaDraft(db, { kind: 'perspective', subject: 'street', content }, { note: 'Went back to v1' });
+      const versions = criterionHistory(db, 'perspective', 'street')!.versions;
+      expect(versions.map((v) => [v.version, v.by_fixer])).toEqual([
+        [3, true],
+        [2, false],
+        [1, true],
+      ]);
+    });
+  });
+
   it('an edit that does not touch what the question holds offers nothing', () => {
     withLib((db) => {
       const content = readCriterionContent(db, 'perspective', 'street')!;
