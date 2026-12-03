@@ -6,6 +6,7 @@ import { SetAsideHelperCard } from '../components/ai-helpers/SetAsideHelperCard'
 import { CullingModelsSection } from '../components/processing/CullingModelsSection'
 import { ProvidersTab } from '../components/processing/ProvidersTab'
 import { ReviewAndStartReturnNotice } from '../components/review-and-start/ReturnNotice'
+import { ReopenSetupButton } from '../components/setup/ReopenSetupButton'
 import { FoldingCard } from '../components/ui/Card/FoldingCard'
 import { ErrorBoundary, ErrorState, cullingModelsChanged, providersChanged } from '../data'
 import {
@@ -52,9 +53,12 @@ export function AiHelpersPage() {
   const { hash } = useLocation()
   return (
     <div>
-      <div className="mb-6">
-        <h1 className="text-section text-text mb-2">{AI_HELPERS_TITLE}</h1>
-        <p className="text-text-secondary">{AI_HELPERS_LEAD}</p>
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-section text-text mb-2">{AI_HELPERS_TITLE}</h1>
+          <p className="text-text-secondary">{AI_HELPERS_LEAD}</p>
+        </div>
+        <ReopenSetupButton at="ai" />
       </div>
 
       <ReviewAndStartReturnNotice />

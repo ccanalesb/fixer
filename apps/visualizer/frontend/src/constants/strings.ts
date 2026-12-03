@@ -1650,6 +1650,8 @@ export const RUN_WAIT_LIMIT = (name: string, left: string) =>
   `${name} lets your key send a set number of photos in a while. Fixer continues on its own in ${left}; nothing is lost.`
 export const RUN_WAIT_AI_HELPER =
   'These photos get their description and score once an AI helper can read photos. Fixer continues on its own.'
+export const RUN_WAIT_CULLING_MODEL = (model: string | null) =>
+  `Waiting for ${model ?? 'the culling model'} to finish preparing on this Mac. Nothing runs on a photo before it sets aside frames; this goes on by itself.`
 
 // Criteria: culling profiles, the Forecast and perspectives, each saved as a version for the next run
 export const NAV_CRITERIA = 'Criteria'
@@ -1786,3 +1788,135 @@ export const RS_REDECIDE_COUNTS = (redecided: number, answersNeeded: number) =>
   `${redecided} re-decided from stored answers, no AI` +
   (answersNeeded ? ` · ${answersNeeded} need new answers and are left to do` : '')
 export const RS_REDECIDE_TAKES = 'A few seconds. No AI needed.'
+
+// Setup on Home
+export const SETUP_TITLE = 'Setup'
+export const SETUP_LEAD =
+  'Fixer goes through your archive with criteria you can read and edit. It sets aside frames not worth your time, describes and scores the rest through perspectives you choose, and brings back strong work you’ve overlooked. Nothing changes in Lightroom unless you allow it.'
+export const SETUP_CHANGE = 'Change…'
+export const SETUP_CONTINUE = 'Continue'
+export const SETUP_WELCOME_BACK = (step: number) => `Welcome back. Your choices are kept and you are on step ${step}.`
+export const SETUP_WELCOME_BACK_PREPARING = (percent: number) =>
+  `Preparation is continuing from where it stopped (${percent}%).`
+export const SETUP_OK = 'OK'
+export const SETUP_REOPENED_NOTICE = 'Setup, reopened with your current choices. What you change here applies from the next run.'
+export const SETUP_REOPENED_CLOSE = 'Close setup'
+export const SETUP_REOPEN = 'Reopen setup'
+export const SETUP_ARCHIVE_TITLE = 'Choose where your photos are'
+export const SETUP_ARCHIVE_PREPARING = (percent: number) => `Preparing your photos · ${percent}%. You can carry on setting up.`
+export const SETUP_ARCHIVE_PREPARED = 'Your photos are prepared.'
+export const SETUP_ARCHIVE_PHOTOS = (n: number) => `${n.toLocaleString('en-US')} photos`
+
+export const SETUP_CAPABILITIES_TITLE = 'Choose what Fixer does for you'
+export const SETUP_CAPABILITIES_LEAD =
+  'Each one works on its own. Untick what you don’t want; you can turn any of them on later.'
+export const SETUP_EXAMPLE = 'Example'
+export const SETUP_EXAMPLE_FROM_YOUR_MODEL = 'From your model, on one of your photos'
+export const SETUP_NEEDS = 'Needs:'
+export const SETUP_NOTHING_CHOSEN = 'Nothing chosen'
+export const SETUP_TURN_ON_SCORING = 'Turn on scoring to use it.'
+export type SetupCapabilityId = 'cull' | 'describe' | 'score' | 'rediscover'
+export const SETUP_CAPABILITIES: readonly {
+  id: SetupCapabilityId
+  title: string
+  body: string
+  needs: string
+  example: string
+  requires?: SetupCapabilityId
+}[] = [
+  {
+    id: 'cull',
+    title: 'Set aside frames not worth your time',
+    body: 'Answers your culling questions for every photo and sets aside the ones your rule says fail, before anything else runs. You can keep any of them.',
+    needs: 'a culling model that runs on this Mac; no photo leaves it.',
+    example:
+      'Set aside · Point of tension: "people or objects present, but nothing between them" · Connotation: "nothing suggested beyond what is shown". Your rule sets aside photos low on both.',
+  },
+  {
+    id: 'describe',
+    title: 'Describe',
+    body: 'Writes a description of each kept photo: subject, light, composition, mood. Descriptions are searchable.',
+    needs: 'a vision model, on this Mac or online.',
+    example:
+      '"Night street scene: a figure seen from behind in front of a cinema mural; warm light from the left, deep shadow on the right. Quiet, a little lonely."',
+  },
+  {
+    id: 'score',
+    title: 'Score through your perspectives',
+    body: 'Scores each kept photo from 1 to 10 through every perspective you choose, with the reasons behind each score.',
+    needs: 'a vision model, on this Mac or online. It can be the same one that describes.',
+    example:
+      'Street · 8/10: "the gesture and the mural answer each other; the bright sign on the right pulls the eye away." Framing · 6/10: "the horizon tilts without purpose."',
+  },
+  {
+    id: 'rediscover',
+    title: 'Rediscover your archive',
+    body: 'Brings back strong photos you haven’t posted and shows what recurs across your best work.',
+    needs: 'no AI of its own: it reads the scores.',
+    requires: 'score',
+    example:
+      '"14 photos from 2019 score 8 or more on Street and were never posted." "Night, a single figure and strong side light recur across your best work."',
+  },
+]
+export const SETUP_CULL_NEEDS_LAYA = (o: { name: string; download_mb: number; tools: string; licence: string }) =>
+  `${o.name}, a culling model downloaded once from Hugging Face: about ${o.download_mb} MB, plus ${o.tools}. It runs on this Mac; no photo leaves it. Licence ${o.licence}.`
+export const SETUP_CULL_NEEDS_OWN = 'a culling model you add. Fixer has none it can offer yet.'
+
+export const SETUP_AI_TITLE = 'Connect the AI each one needs'
+export const SETUP_AI_CULL = 'Set aside frames'
+export const SETUP_AI_LAYA_SUBTITLE = (name: string) => `${name} answers your culling questions and the Forecast, on this Mac.`
+export const SETUP_AI_LAYA_ADD = 'Download and prepare'
+export const SETUP_AI_LAYA_SIZE = (mb: number, tools: string) => `About ${mb} MB, plus ${tools}`
+export const SETUP_AI_LAYA_SOURCE = (repository: string) => `From ${repository} on Hugging Face.`
+export const SETUP_AI_LAYA_LICENCE = (licence: string, terms: string) => `Licence ${licence}: ${terms}`
+export const SETUP_AI_LAYA_BACKGROUND =
+  'Preparing it takes a while and carries on in the background; you can continue now. Setting aside waits for it, photo by photo.'
+export const SETUP_AI_LAYA_PREPARING = 'Downloading and preparing on this Mac…'
+export const SETUP_AI_LAYA_READY = 'Ready on this Mac'
+export const SETUP_AI_LAYA_FAILED = (error: string) => `Preparing it stopped: ${error}`
+export const SETUP_AI_LAYA_RETRY = 'Try again'
+export const SETUP_AI_NO_CULL_MODEL = 'This needs a culling model. There isn’t one Fixer can offer yet.'
+export const SETUP_AI_ADD_OWN = 'Add your own culling model…'
+export const SETUP_AI_WITHOUT_CULL = 'Continue without it'
+export const SETUP_AI_CULL_OWN_READY = 'Your culling models are set.'
+export const SETUP_AI_NEEDS_DESCRIBE = 'Continue unlocks when describing and scoring have a model that answers its test.'
+export const SETUP_AI_NEEDS_CULL = 'Continue unlocks once the culling model is downloading, or set aside frames is unticked.'
+export const SETUP_AI_SUMMARY_CULL = (model: string, preparing: boolean) =>
+  `Set aside: ${model}${preparing ? ' (preparing on this Mac)' : ''}`
+export const SETUP_AI_OWN_CULL_MODEL = 'your own culling model'
+export const SETUP_AI_SUMMARY_DESCRIBE = (model: string) => `Describe and score: ${model}`
+
+export const SETUP_CRITERIA_TITLE = 'Read and edit your criteria'
+export const SETUP_STARTING_CRITERIA =
+  'Starting criteria from Fixer, not learned from you. Edit them anytime; changes apply from the next run.'
+export const SETUP_CRITERIA_SUMMARY = 'Starting criteria from Fixer'
+
+export const SETUP_SCOPE_TITLE = 'Choose which photos to start with'
+export const SETUP_SCOPE_TITLE_REOPENED = 'Choose which photos to run on'
+export const SETUP_SCOPE_LEAD =
+  'Start small to see a result in minutes. Fixer prepares these photos first. The rest of your archive is offered afterwards, with what it will take.'
+export const SETUP_SCOPE_LEAD_REOPENED = 'Your choices apply from the next run. Pick photos to run on now, or save without running.'
+export const SETUP_SCOPE_PHOTOS = (n: number) => `${n.toLocaleString('en-US')} photos`
+export const SETUP_SCOPE_OTHER = 'Choose another folder or dates in Review and start…'
+export const SETUP_SCOPE_EMPTY = 'No photos here yet. Choose another.'
+
+export const SETUP_REVIEW_TITLE = 'Review and start'
+export const SETUP_REVIEW_PHOTOS = 'Photos'
+export const SETUP_REVIEW_FIXER_WILL = 'Fixer will'
+export const SETUP_REVIEW_AI = 'AI'
+export const SETUP_REVIEW_CRITERIA = 'Criteria'
+export const SETUP_REVIEW_STILL_PREPARING = 'Still preparing'
+export const SETUP_REVIEW_PREPARING_PHOTOS = (percent: number, n: number) =>
+  `your photos (${percent}%; these ${n.toLocaleString('en-US')} come first)`
+export const SETUP_REVIEW_PREPARING_CULL = (model: string) =>
+  `${model} (setting aside waits for it, and nothing else runs on a photo before it)`
+export const SETUP_REVIEW_TAKES = 'Takes about'
+export const SETUP_REVIEW_LIGHTROOM = 'Lightroom'
+export const SETUP_REVIEW_FILES = 'Files'
+export const SETUP_REVIEW_NOTHING_WRITTEN = 'Nothing is written. You decide after seeing the result.'
+export const SETUP_REVIEW_CHANGED = 'changed'
+export const SETUP_START = 'Start'
+export const SETUP_STARTING = 'Starting…'
+export const SETUP_START_WHILE_PREPARING = 'You can start now. The result page fills in as photos are ready.'
+export const SETUP_SAVE_AND_START = (scope: string) => `Save and start on ${scope}`
+export const SETUP_SAVE_WITHOUT_RUNNING = 'Save without running'

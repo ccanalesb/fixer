@@ -16,6 +16,7 @@ import {
   RUN_SWITCH_MODEL_CONTINUE,
   RUN_SWITCH_MODEL_NOTE,
   RUN_WAIT_AI_HELPER,
+  RUN_WAIT_CULLING_MODEL,
   RUN_WAIT_LIMIT,
 } from '../../constants/strings'
 
@@ -53,7 +54,9 @@ export function RunPausePanel({ run, onChanged }: { run: Run; onChanged: () => v
         <p>
           {run.wait.reason === 'limit'
             ? RUN_WAIT_LIMIT(run.wait.provider_name ?? 'The AI service', countdown(run.wait.until, now))
-            : RUN_WAIT_AI_HELPER}
+            : run.wait.reason === 'culling_model'
+              ? RUN_WAIT_CULLING_MODEL(run.wait.model ?? null)
+              : RUN_WAIT_AI_HELPER}
         </p>
         {run.wait.reason === 'ai_helper' && (
           <Link to={AI_HELPERS_ROUTE} className={LINK_BUTTON}>

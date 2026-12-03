@@ -1,6 +1,8 @@
 import { Suspense, useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { FirstRunSetupScreen } from '../components/setup/FirstRunSetupScreen'
+import { SetupSteps } from '../components/setup/SetupSteps'
+import { ReopenSetupButton } from '../components/setup/ReopenSetupButton'
 import { NewShootOffer } from '../components/home/NewShootOffer'
 import { useFirstRunSetup } from '../hooks/useFirstRunSetup'
 import { InsightsActionCards } from '../components/insights/InsightsActionCards'
@@ -21,7 +23,7 @@ import { ErrorBoundary, ErrorState, catalogLibraryChanged, useQuery } from '../d
 import { keys } from '../data/keys'
 import { useCatalogKind } from '../hooks/useCatalogKind'
 import { forCatalogKind } from '../utils/catalogKindCopy'
-import { SystemAPI, type InsightsSummary } from '../services/api'
+import { OnboardingAPI, SystemAPI, type InsightsSummary, type OnboardingView } from '../services/api'
 
 function errMessage(e: unknown): string {
   if (e instanceof Error) return e.message
@@ -49,6 +51,7 @@ const dashboardSuspenseFallback = (
 
 function DashboardPageInner() {
   const firstRun = useFirstRunSetup()
+  const onboarding = useQuery<OnboardingView | null>(keys.onboarding.view(), () => OnboardingAPI.get().catch(() => null))
   const location = useLocation()
   const navigate = useNavigate()
 
@@ -79,6 +82,17 @@ function DashboardPageInner() {
     navigate,
   ])
 
+  // Setup's later steps show once the archive is being prepared; its problems stay on the archive step.
+  const archiveUnderWay =
+    firstRun.catalogConfigured &&
+    (firstRun.importRunning || firstRun.firstCatalogImportCompleted) &&
+    !firstRun.importClipDownloadFailed &&
+    !firstRun.sourceMissingPath
+  if (onboarding?.active && onboarding.state && (onboarding.state.reopened || archiveUnderWay) && !pendingCatalogImport) {
+    if (firstRun.loading) return dashboardSuspenseFallback
+    return <SetupSteps view={onboarding} firstRun={firstRun} />
+  }
+
   if (showSetup) {
     if (firstRun.loading) {
       return dashboardSuspenseFallback
@@ -97,9 +111,12 @@ function DashboardInsightsView() {
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-section text-text mb-2">{INSIGHTS_PAGE_TITLE}</h1>
-        <p className="text-text-secondary">{INSIGHTS_PAGE_SUBTITLE}</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-section text-text mb-2">{INSIGHTS_PAGE_TITLE}</h1>
+          <p className="text-text-secondary">{INSIGHTS_PAGE_SUBTITLE}</p>
+        </div>
+        <ReopenSetupButton at="capabilities" />
       </div>
 
       <NewShootOffer />

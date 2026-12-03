@@ -124,4 +124,18 @@ describe('A run that pauses instead of failing', () => {
     expect(within(run).getByText('Waiting for an AI helper that can read photos')).toBeTruthy()
     expect(within(run).getByRole('link', { name: 'Open AI helpers' }).getAttribute('href')).toBe('/ai-helpers')
   })
+
+  it('shows a run waiting for its culling model to finish preparing', async () => {
+    showActive(
+      makeRun({
+        name: 'Street 4',
+        status: 'waiting',
+        wait: { reason: 'culling_model', model: 'laya-base', until: null, provider_id: null, provider_name: null, since: '2026-10-24T18:20:00' },
+      }),
+    )
+
+    const run = await card()
+    expect(within(run).getByText('Waiting for laya-base to finish preparing on this Mac')).toBeTruthy()
+    expect(within(run).getByText(/Nothing runs on a photo before it sets aside frames/)).toBeTruthy()
+  })
 })

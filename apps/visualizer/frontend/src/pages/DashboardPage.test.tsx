@@ -8,6 +8,7 @@ import {
   ConfigAPI,
   IdentityAPI,
   JobsAPI,
+  OnboardingAPI,
   ReviewAndStartAPI,
   SystemAPI,
 } from '../services/api'
@@ -27,6 +28,7 @@ import {
   INSIGHTS_SECTION_NEXT_ACTIONS,
   INSIGHTS_SECTION_PERSPECTIVE_COVERAGE,
   INSIGHTS_FOOTER_TIMEZONE_FOLDER,
+  SETUP_CAPABILITIES_TITLE,
 } from '../constants/strings'
 
 const completedImportPipeline = {
@@ -125,6 +127,45 @@ describe('DashboardPage', () => {
     expect(
       screen.getByRole('heading', { level: 2, name: INSIGHTS_SECTION_EXPLORE }),
     ).toBeInTheDocument()
+  })
+
+  it('shows setup’s steps instead while setup is under way', async () => {
+    vi.spyOn(OnboardingAPI, 'get').mockResolvedValue({
+      state: {
+        step: 'capabilities',
+        capabilities: { cull: false, describe: true, score: true, rediscover: true },
+        scope_choice: null,
+        first_run_id: null,
+        reopened: false,
+      },
+      active: true,
+      laya_base: {
+        offered: false,
+        status: 'not_added',
+        job_id: null,
+        last_error: null,
+        name: 'laya-base',
+        repository: 'thaitea/laya-vision',
+        source_url: 'https://huggingface.co/thaitea/laya-vision',
+        licence: 'CC BY-NC-SA 4.0',
+        licence_url: 'https://creativecommons.org/licenses/by-nc-sa/4.0/',
+        licence_terms: 'Non-commercial use.',
+        download_mb: 800,
+        tools: 'several GB of tools',
+      },
+      changes: null,
+    })
+    vi.spyOn(OnboardingAPI, 'scopes').mockResolvedValue({ scopes: [] })
+    render(
+      <MemoryRouter>
+        <Suspense fallback={null}>
+          <DashboardPage />
+        </Suspense>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByRole('heading', { level: 2, name: SETUP_CAPABILITIES_TITLE })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 1, name: INSIGHTS_PAGE_TITLE })).toBeNull()
   })
 
   it('offers the photos found on sync since the last run', async () => {
