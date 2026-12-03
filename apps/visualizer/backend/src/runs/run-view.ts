@@ -5,7 +5,7 @@
  * The words are the frontend's; this module returns the facts they are built
  * from — a status, the name, the photo counts and the follow-up jobs.
  */
-import { criteriaMadeUnder, type CriteriaMadeUnder } from '../criteria/made-under.js';
+import { runMadeUnder, type CriteriaMadeUnder } from '../criteria/made-under.js';
 import { parsePipelineSetting, profilesCombine } from '../cull/default-pipeline.js';
 import { configForRun, isRunChoice, readRunProfileChoice } from '../cull/run-pipeline.js';
 import type { PipelineSettingConfig, ProfilesCombine } from '../cull/types.js';
@@ -249,9 +249,7 @@ export function buildRunView(
     photo_run: photoRun,
     summary,
     criteria:
-      opts.detail && summary && opts.libraryDb && CULLS.has(job.type)
-        ? criteriaMadeUnder(opts.libraryDb, listRunPhotoKeys(opts.libraryDb, job.id))
-        : null,
+      opts.detail && summary && opts.libraryDb && CULLS.has(job.type) ? runMadeUnder(opts.libraryDb, job.id) : null,
     culling_profiles: opts.detail && opts.libraryDb ? runCullingProfiles(opts.libraryDb, job) : null,
     follow_ups: (opts.followUps ?? []).map((f) => ({ id: f.id, type: f.type, status: runStatusOf(f) })),
     pause: status === 'paused' ? readAiPause(meta) : null,

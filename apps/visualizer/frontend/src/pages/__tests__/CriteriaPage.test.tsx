@@ -177,7 +177,7 @@ describe('Criteria', () => {
     expect(await screen.findByText(/Forecast v3 saved\. It applies from the next run/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: CRITERIA_APPLY }))
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/review-and-start'))
-    expect(api.draftForCriteria).toHaveBeenCalledWith({ run_id: 'job-1', redecide_only: true, perspective_slug: null })
+    expect(api.draftForCriteria).toHaveBeenCalledWith({ run_id: null, redecide_only: true, perspective_slug: null })
   })
 
   it('going back to an earlier version loads it into the editor and saves it as a new version', async () => {
@@ -209,7 +209,7 @@ describe('Criteria', () => {
     expect(mark).toHaveTextContent('Made under Forecast v1; current is Forecast v2.')
     fireEvent.click(within(mark).getByRole('button', { name: CRITERIA_REDECIDE }))
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/review-and-start'))
-    expect(api.draftForCriteria).toHaveBeenCalledWith({ run_id: 'job-1', redecide_only: true })
+    expect(api.draftForCriteria).toHaveBeenCalledWith({ run_id: null, redecide_only: true })
   })
 
   it('with two active profiles, setting a photo aside only if all say so shows how many photos change', async () => {
@@ -296,7 +296,7 @@ describe('Criteria', () => {
     fireEvent.click(screen.getByRole('button', { name: CRITERIA_SAVE }))
     fireEvent.click(await screen.findByRole('button', { name: CRITERIA_APPLY }))
     await waitFor(() =>
-      expect(api.draftForCriteria).toHaveBeenCalledWith({ run_id: 'job-1', redecide_only: false, perspective_slug: 'street' }),
+      expect(api.draftForCriteria).toHaveBeenCalledWith({ run_id: null, redecide_only: false, perspective_slug: 'street' }),
     )
   })
 })
