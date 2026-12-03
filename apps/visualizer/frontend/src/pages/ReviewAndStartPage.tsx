@@ -40,6 +40,7 @@ import {
   REVIEW_AND_START_LEAD,
   REVIEW_AND_START_LEAD_DRAFT,
   REVIEW_AND_START_LEAD_LAST,
+  REVIEW_AND_START_LEAD_SAME,
   REVIEW_AND_START_LOADING,
   REVIEW_AND_START_PERSPECTIVES_ROUTE,
   REVIEW_AND_START_TITLE,
@@ -257,7 +258,13 @@ export function ReviewAndStartPage() {
   )
 
   const lead =
-    rs.source === 'draft' ? REVIEW_AND_START_LEAD_DRAFT : rs.source === 'last' ? REVIEW_AND_START_LEAD_LAST : REVIEW_AND_START_LEAD
+    rs.source === 'draft'
+      ? REVIEW_AND_START_LEAD_DRAFT
+      : rs.source === 'same_as_last'
+        ? REVIEW_AND_START_LEAD_SAME
+        : rs.source === 'last'
+          ? REVIEW_AND_START_LEAD_LAST
+          : REVIEW_AND_START_LEAD
   const selectionScope = carried ?? selection
   const work = plan ? workUnits(plan) : 0
   const canStart = plan !== null && plan.ready && work > 0 && !rs.planning && rs.starting === null

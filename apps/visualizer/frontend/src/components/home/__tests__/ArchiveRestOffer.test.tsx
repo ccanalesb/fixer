@@ -21,7 +21,7 @@ const view = (step: 'done' | 'review'): OnboardingView =>
     changes: null,
   }) as unknown as OnboardingView
 
-const REQUEST = { scope: { kind: 'selection', image_keys: ['a'], label: 'The last week' }, describe: true, score: false }
+const REQUEST = { scope: { kind: 'all', image_keys: null, label: null }, describe: true, score: false }
 const restPlan = {
   photos: 20000,
   cull: { on: true, new: 19880 },
@@ -47,8 +47,8 @@ beforeEach(() => {
   vi.spyOn(RunsAPI, 'get').mockResolvedValue(
     makeRun({ name: 'The last week', status: 'finished', summary: { photos: 120, checked: null, kept: 70, set_aside: 50, to_do: 0 } }),
   )
-  vi.spyOn(ReviewAndStartAPI, 'current').mockResolvedValue({ request: REQUEST, source: 'last' } as never)
-  vi.spyOn(ReviewAndStartAPI, 'plan').mockResolvedValue(restPlan)
+  vi.spyOn(ReviewAndStartAPI, 'archiveRest').mockResolvedValue({ request: REQUEST, plan: restPlan } as never)
+  vi.spyOn(ReviewAndStartAPI, 'draftArchiveRest').mockResolvedValue({} as never)
   vi.spyOn(ReviewAndStartAPI, 'saveDraft').mockResolvedValue({} as never)
   vi.spyOn(ReviewAndStartAPI, 'newShoot').mockResolvedValue({ shoot: null })
 })
@@ -64,30 +64,31 @@ describe('Home after the first result', () => {
         '19,880 photos not checked yet. Running the same on them takes about 7 hours.',
       ),
     )
-    expect(ReviewAndStartAPI.plan).toHaveBeenCalledWith(
-      expect.objectContaining({ describe: true, scope: expect.objectContaining({ kind: 'all' }) }),
-    )
 
     fireEvent.click(screen.getByRole('button', { name: HOME_ARCHIVE_REST_REVIEW }))
     expect(await screen.findByText('review and start')).toBeTruthy()
-    expect(ReviewAndStartAPI.saveDraft).toHaveBeenCalledWith(expect.objectContaining({ scope: expect.objectContaining({ kind: 'all' }) }))
+    expect(ReviewAndStartAPI.draftArchiveRest).toHaveBeenCalled()
+    expect(ReviewAndStartAPI.saveDraft).not.toHaveBeenCalled()
   })
 
   it('leaves the rest of the archive out when all it holds is the new photos already offered', async () => {
     vi.spyOn(OnboardingAPI, 'get').mockResolvedValue(view('done'))
-    vi.mocked(ReviewAndStartAPI.plan).mockResolvedValue({
-      ...restPlan,
-      cull: { on: true, new: 10 },
-      describe: { chosen: true, new: 10 },
-      estimate: { seconds: 40 },
-    } as unknown as WorkPlan)
+    vi.mocked(ReviewAndStartAPI.archiveRest).mockResolvedValue({
+      request: REQUEST,
+      plan: {
+        ...restPlan,
+        cull: { on: true, new: 10 },
+        describe: { chosen: true, new: 10 },
+        estimate: { seconds: 40 },
+      },
+    } as never)
     vi.mocked(ReviewAndStartAPI.newShoot).mockResolvedValue({
       shoot: { count: 10, when: 'Dec 2', folder_name: null },
     } as never)
     renderHome()
 
     expect(await screen.findByText('120 photos · 70 kept · 50 set aside')).toBeTruthy()
-    await waitFor(() => expect(ReviewAndStartAPI.plan).toHaveBeenCalled())
+    await waitFor(() => expect(ReviewAndStartAPI.archiveRest).toHaveBeenCalled())
     await waitFor(() => expect(screen.queryByTestId('home-archive-rest-line')).toBeNull())
     expect(screen.queryByRole('button', { name: HOME_ARCHIVE_REST_REVIEW })).toBeNull()
   })

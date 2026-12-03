@@ -7,9 +7,9 @@ import {
   OnboardingAPI,
   ReviewAndStartAPI,
   RunsAPI,
+  type ArchiveRest,
   type OnboardingView,
   type WorkPlan,
-  type WorkRequest,
 } from '../../services/api'
 import type { Run } from '../../types/run'
 import { runCulls, runTitle } from '../../utils/runWords'
@@ -44,7 +44,7 @@ export function ArchiveRestOffer() {
   })
   const firstRunId = view?.state?.step === 'done' ? view.state.first_run_id : null
   const [run, setRun] = useState<Run | null>(null)
-  const [rest, setRest] = useState<{ request: WorkRequest; plan: WorkPlan } | null>(null)
+  const [rest, setRest] = useState<ArchiveRest | null>(null)
   const [checking, setChecking] = useState(false)
   const shoot = useNewShoot()
 
@@ -66,14 +66,9 @@ export function ArchiveRestOffer() {
     if (!finished) return
     let cancelled = false
     setChecking(true)
-    ReviewAndStartAPI.current()
-      .then(async ({ request }) => {
-        const whole: WorkRequest = {
-          ...request,
-          scope: { kind: 'all', folder: null, date_filter: null, image_keys: null, label: null },
-        }
-        const plan = await ReviewAndStartAPI.plan(whole)
-        if (!cancelled) setRest({ request: whole, plan })
+    ReviewAndStartAPI.archiveRest()
+      .then((next) => {
+        if (!cancelled) setRest(next)
       })
       .catch(() => {})
       .finally(() => {
@@ -90,7 +85,7 @@ export function ArchiveRestOffer() {
   const onlyNewLeft = left !== null && shoot !== null && left <= shoot.count
 
   const review = async () => {
-    if (rest) await ReviewAndStartAPI.saveDraft(rest.request).catch(() => {})
+    if (rest) await ReviewAndStartAPI.draftArchiveRest().catch(() => {})
     navigate(REVIEW_AND_START_ROUTE)
   }
 

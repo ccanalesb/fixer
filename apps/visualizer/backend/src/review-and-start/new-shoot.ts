@@ -4,8 +4,8 @@
  */
 import type { Db } from '../db/connection.js';
 import { readNewPhotos } from '../db/library/new-photos.js';
-import { DEFAULT_WORK_REQUEST, type WorkRequest } from './request.js';
-import { lastStartedRequest, saveDraft } from './store.js';
+import type { WorkRequest } from './request.js';
+import { saveSameAsLastDraft } from './store.js';
 
 export interface NewShoot {
   /** Photos found since the last run that are still in the archive. */
@@ -109,11 +109,11 @@ export function findNewShoot(db: Db): { shoot: NewShoot; keys: string[] } | null
 export function draftForNewShoot(db: Db): WorkRequest | null {
   const found = findNewShoot(db);
   if (!found) return null;
-  const base = lastStartedRequest(db) ?? DEFAULT_WORK_REQUEST;
-  const request: WorkRequest = {
-    ...base,
-    scope: { kind: 'selection', folder: null, date_filter: null, image_keys: found.keys, label: found.shoot.label },
-  };
-  saveDraft(db, request);
-  return request;
+  return saveSameAsLastDraft(db, {
+    kind: 'selection',
+    folder: null,
+    date_filter: null,
+    image_keys: found.keys,
+    label: found.shoot.label,
+  });
 }

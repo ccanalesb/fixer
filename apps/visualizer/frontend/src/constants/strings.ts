@@ -1374,6 +1374,7 @@ export const REVIEW_AND_START_LEAD =
   'What Fixer will do, on which photos, with which models and criteria, and how long it takes. Your choices are kept if you leave.'
 export const REVIEW_AND_START_LEAD_LAST = 'Your choices from last time. Change anything before you start.'
 export const REVIEW_AND_START_LEAD_DRAFT = 'As you left it. Change anything before you start.'
+export const REVIEW_AND_START_LEAD_SAME = 'Same choices as last time. Change anything before you start.'
 export const REVIEW_AND_START_DISCARD = 'Discard changes'
 export const REVIEW_AND_START_LOADING = 'Loading your request…'
 
