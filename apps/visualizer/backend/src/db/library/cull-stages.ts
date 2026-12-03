@@ -153,6 +153,19 @@ export function loadCurrentStageAnswers(
   return out;
 }
 
+/** One photo's stored answers under the given stage versions, by stage key. */
+export function loadStageAnswersAt(db: Db, imageKey: string, versionIds: readonly number[]): Record<string, StageAnswers> {
+  if (versionIds.length === 0) return {};
+  const rows = db
+    .prepare(
+      `SELECT v.stage_key, a.answers_json FROM cull_stage_answers a
+       JOIN cull_stage_versions v ON v.id = a.stage_version_id
+       WHERE a.image_key = ? AND a.stage_version_id IN (SELECT value FROM json_each(?))`,
+    )
+    .all(imageKey, JSON.stringify(versionIds)) as { stage_key: string; answers_json: string }[];
+  return Object.fromEntries(rows.map((r) => [r.stage_key, JSON.parse(r.answers_json) as StageAnswers]));
+}
+
 /** Which current stages each photo has an answer for, without parsing the answers. */
 export function loadAnsweredStageKeys(db: Db, stages: readonly ResolvedStage[]): Map<string, Set<string>> {
   const out = new Map<string, Set<string>>();

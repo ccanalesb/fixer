@@ -455,6 +455,38 @@ describe('GET /api/cull/photos/{image_key}', () => {
       { name: 'My own question', p8: 0, excused: false },
     ]);
   });
+
+  type Readings = { profile: { level_sets: { dimensions: { slug: string; levels: { level: number }[] }[] }[] }; score_forecast: unknown[] };
+
+  it('a photo culling never checked shows no profile readings', async () => {
+    fx.addImages('never-checked');
+    const body = await json<Readings>(await app.request('/api/cull/photos/never-checked'));
+    expect(body.profile.level_sets).toEqual([]);
+    expect(body.score_forecast).toEqual([]);
+  });
+
+  it('after a culling question is edited, a photo shows the readings it was decided under', async () => {
+    seedFailingProfileAnswers(fx, 'filtered-a', 1);
+    const db = new Database(fx.dbPath);
+    const decidedWith = readCurrentStages(db).stages.find((s) => s.stageKey === 'culling_profile:default:7')!.versionId;
+    upsertCullVerdict(db, { ...filteredBase('filtered-a', 0.25, 'culling_profile'), stageVersionIds: [decidedWith] });
+    const profile = getCullProfile(db, 'default')!;
+    const dims = profile.definition.dimensions.map((d) =>
+      d.slug === 'immediate-impact' ? { ...d, question: `${d.question} Edited.` } : d,
+    );
+    saveProfileDefinition(db, 'default', { ...profile.definition, dimensions: dims }, profile.rule);
+    expect(readCurrentStages(db).stages.find((s) => s.stageKey === 'culling_profile:default:7')!.versionId).not.toBe(decidedWith);
+    db.close();
+
+    const body = await json<Readings>(await app.request('/api/cull/photos/filtered-a'));
+    const levels = body.profile.level_sets.find((s) => s.dimensions.length > 0)!.dimensions.map((d) => d.levels[0]?.level);
+    expect(levels).toEqual([2, 2, 2, 2]);
+  });
+
+  it('a question with no stored answer reads as not answered, not as level 0', async () => {
+    const body = await json<Readings>(await app.request('/api/cull/photos/passed-b'));
+    for (const set of body.profile.level_sets) for (const d of set.dimensions) expect(d.levels).toEqual([]);
+  });
 });
 
 describe('cull review GETs never touch stage versions', () => {
