@@ -4,6 +4,7 @@ import { FirstRunSetupScreen } from '../components/setup/FirstRunSetupScreen'
 import { SetupSteps } from '../components/setup/SetupSteps'
 import { ReopenSetupButton } from '../components/setup/ReopenSetupButton'
 import { NewShootOffer } from '../components/home/NewShootOffer'
+import { ArchiveRestOffer } from '../components/home/ArchiveRestOffer'
 import { useFirstRunSetup } from '../hooks/useFirstRunSetup'
 import { InsightsActionCards } from '../components/insights/InsightsActionCards'
 import { InsightsKpiRow } from '../components/insights/InsightsKpiRow'
@@ -118,6 +119,8 @@ function DashboardInsightsView() {
         </div>
         <ReopenSetupButton at="capabilities" />
       </div>
+
+      <ArchiveRestOffer />
 
       <NewShootOffer />
 
