@@ -47,6 +47,7 @@ import {
   runStackDetectPass,
   type BatchCatalogSimilarityResult,
   type BatchStackDetectResult,
+  type SimilarityScope,
 } from './stacks.js';
 
 interface CacheStages {
@@ -120,8 +121,10 @@ export async function handleCatalogCacheBuild(
  *
  * Covers the whole catalog, whatever the job's own filters: a sync with Lightroom,
  * previews and embeddings for every photo missing one, then stacks and similarity
- * unless nothing changed since they last ran. Returns false when a stage settled
- * the job (failed or cancelled), in which case the job's own work must not run.
+ * unless nothing changed since they last ran. Similarity ranks only the photos not
+ * ranked yet; `catalog_cache_build` re-ranks the whole catalog. Returns false when
+ * a stage settled the job (failed or cancelled), in which case the job's own work
+ * must not run.
  */
 export async function ensureCatalogCache(
   runner: JobRunner,
@@ -136,6 +139,7 @@ export async function ensureCatalogCache(
       banner(`checking the catalog cache before ${jobType}`);
       const result = await runCacheStages(runner, jobId, {}, db, CHECK_STAGES, banner, {
         skipRankingWhenCurrent: true,
+        similarityScope: 'new',
       });
       if (result === null) return false;
       const { sync, embed, ranking } = result;
@@ -174,6 +178,7 @@ async function runBuild(
 
   const result = await runCacheStages(runner, jobId, metadata, db, BUILD_STAGES, banner, {
     skipRankingWhenCurrent: false,
+    similarityScope: 'full',
   });
   if (result === null || result.ranking === null) return;
 
@@ -217,7 +222,7 @@ async function runCacheStages(
   db: Db,
   stages: CacheStages,
   banner: Banner,
-  opts: { skipRankingWhenCurrent: boolean },
+  opts: { skipRankingWhenCurrent: boolean; similarityScope: SimilarityScope },
 ): Promise<CacheStagesResult | null> {
   const { months, year } = resolveDateWindow(metadata);
 
@@ -274,8 +279,8 @@ async function runCacheStages(
   }
   if (cancelled()) return null;
 
-  // Similarity is recomputed from scratch each time, so a check that found nothing
-  // new leaves the last full run's ranking in place unless an earlier sync set the mark.
+  // A check that found nothing new leaves the ranking in place unless an earlier
+  // sync set the mark.
   const folderChanges =
     (sync.changed ?? 0) +
     (sync.metadata_changed ?? 0) +
@@ -303,7 +308,14 @@ async function runCacheStages(
 
   runner.setCurrentStep(jobId, 'Catalog similarity');
   banner('stage=similarity status=start');
-  const similarity = await runSimilarityPass(runner, jobId, metadata, db, stages.similarity);
+  const similarity = await runSimilarityPass(
+    runner,
+    jobId,
+    metadata,
+    db,
+    stages.similarity,
+    opts.similarityScope,
+  );
   if (similarity === null) return null;
   banner(
     `stage=similarity status=complete groups_created=${similarity.groups_created} ` +
