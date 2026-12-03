@@ -13,6 +13,7 @@ import { getJob, initJobsDb } from '../src/db/jobs/jobs.js';
 import { insertProviderModel } from '../src/db/jobs/provider-models.js';
 import { listPerspectives } from '../src/db/library/scores.js';
 import { openLibraryDb } from '../src/db/connection.js';
+import { recordCullUserAction } from '../src/db/library/cull-user-actions.js';
 import { computePromptVersion } from '../src/vision/scoring-service.js';
 import { getCurrentPipelineSetting } from '../src/db/library/cull-pipeline.js';
 import { currentCriterionVersion, readCriterionContent } from '../src/db/library/criterion-versions.js';
@@ -176,7 +177,7 @@ describe('the plan for a folder', () => {
     fx.cullingStagesOn().addForecastQuestions();
     seedShoot();
     const plan = await json<WorkPlan>(await send(createApp(), 'POST', '/plan', folderRequest()));
-    expect(plan.cull).toMatchObject({ on: true, forecast: true, reused: 0, new: 362 });
+    expect(plan.cull).toMatchObject({ on: true, forecast: true, reused: 0, new: 362, left: 50 });
     expect(plan.cull.profiles.length).toBeGreaterThan(0);
     expect(plan.cull.profiles[0]!.version).toBeGreaterThan(0);
     expect(plan.cull.readiness).toMatchObject({ ready: false, message: 'The culling profile has no model yet.', repair: 'ai_helpers' });
@@ -207,6 +208,18 @@ describe('the plan for a folder', () => {
     again.close();
     const back = await json<WorkPlan>(await send(createApp(), 'POST', '/plan', folderRequest()));
     expect(back.cull.profiles.find((p) => p.slug === slug)!.version).toBe(3);
+  });
+
+  it('with culling on, counts a photo you kept among the decided ones, so every photo is accounted for', async () => {
+    useProvider(await answeringProvider());
+    fx.cullingStagesOn().addForecastQuestions();
+    seedShoot();
+    const db = openLibraryDb(fx.dbPath);
+    recordCullUserAction(db, 's0', 'sent_by_hand');
+    db.close();
+    const plan = await json<WorkPlan>(await send(createApp(), 'POST', '/plan', folderRequest()));
+    expect(plan.cull).toMatchObject({ reused: 1, new: 362, left: 49 });
+    expect(plan.cull.reused + plan.cull.new + plan.cull.left).toBe(plan.photos);
   });
 
   it('a provider that is turned off can be turned back on in place', async () => {
@@ -280,6 +293,24 @@ describe('folders', () => {
       { path: FOLDER, label: 'Oct 24 Street', photos: 412 },
       { path: `${FOLDER} B`, label: 'Oct 24 Street B', photos: 7 },
     ]);
+  });
+});
+
+describe('the name a run gets', () => {
+  it('is what its photos were chosen as: the folder, the dates, the whole archive, or the selection', async () => {
+    const { jobForRequest } = await import('../src/review-and-start/request.js');
+    const scope = { folder: null, date_filter: null, image_keys: null, label: null };
+    const nameOf = (s: Partial<WorkRequest['scope']> & { kind: WorkRequest['scope']['kind'] }, over: Partial<WorkRequest> = {}) =>
+      jobForRequest({ ...DEFAULT_WORK_REQUEST, scope: { ...scope, ...s }, ...over }).metadata['run_name'];
+
+    expect(nameOf({ kind: 'folder', folder: FOLDER })).toBe('Oct 24 Street');
+    expect(nameOf({ kind: 'dates', date_filter: '3months' })).toBe('Last 3 months');
+    expect(nameOf({ kind: 'dates', date_filter: '1months' })).toBe('Last month');
+    expect(nameOf({ kind: 'dates', date_filter: '2024' })).toBe('2024');
+    expect(nameOf({ kind: 'all' })).toBe('The whole archive');
+    expect(nameOf({ kind: 'selection', image_keys: ['a'], label: '10 new photos from Dec 2' })).toBe('10 new photos from Dec 2');
+    expect(nameOf({ kind: 'all' }, { redecide_only: true })).toBe('The whole archive');
+    expect(nameOf({ kind: 'dates', date_filter: '3months' }, { describe: false, score: false })).toBe('Last 3 months');
   });
 });
 

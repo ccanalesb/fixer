@@ -7844,6 +7844,8 @@ export interface components {
             provider_id: string | null;
             provider_model: string | null;
             photo_run: boolean;
+            /** @description Whether the run keeps or sets aside its photos: its culling stages are on, or it re-decides */
+            decides: boolean;
             summary: components["schemas"]["RunSummary"];
             criteria: components["schemas"]["CriteriaMadeUnder"];
             /** @description On a run's own page: the culling profiles the run uses; null when it runs none */
@@ -7868,7 +7870,10 @@ export interface components {
         /** @enum {string} */
         RunStatus: "queued" | "running" | "paused" | "waiting" | "stopped" | "failed" | "finished";
         RunSummary: {
+            /** @description The photos the run is about: its scope */
             photos: number;
+            /** @description Of them, the ones it checked; the rest were already done. Null on a run that did not record it */
+            checked: number | null;
             kept: number;
             set_aside: number;
             to_do: number | null;
@@ -8938,6 +8943,8 @@ export interface components {
             stars: number;
             stars_removed: number;
             reject: number;
+            /** @description Of the rejects, photos the photographer set aside */
+            reject_set_aside_by_you: number;
             reject_removed: number;
             not_found: number;
             protected_count: number;
@@ -9353,6 +9360,7 @@ export interface components {
                 redecide_only: boolean;
                 redecided: number;
                 answers_needed: number;
+                left: number;
             };
             describe: {
                 reused: number;

@@ -27,13 +27,6 @@ import {
   WRITE_TO_LIGHTROOM,
 } from '../../constants/strings'
 
-const REDECIDE = 'batch_redecide_cull_verdicts_from_stored_answers'
-
-/** Runs whose results are marks: culling runs and re-decides. */
-function runDecides(run: Pick<Run, 'type'>): boolean {
-  return runCulls(run) || run.type === REDECIDE
-}
-
 function Marks({ run }: { run: Run }) {
   const settings = useQuery(keys.lrWriteback.settings(), () => LrWritebackAPI.getSettings())
   const writes = useQuery(keys.lrWriteback.run(run.id), () => LrWritebackAPI.runWrites(run.id))
@@ -43,9 +36,9 @@ function Marks({ run }: { run: Run }) {
   const kind = settings.catalog_kind
   const allowed = settings.write_stars || settings.write_reject
   const settled = run.status === 'finished' || run.status === 'stopped'
-  const canWrite = allowed && settled && runDecides(run) && !writes.writing
+  const canWrite = allowed && settled && runCulls(run) && !writes.writing
   const canUndo = writes.current_photos > 0 && !writes.writing
-  if (!runDecides(run) && writes.wrote_photos === 0) return null
+  if (!runCulls(run) && writes.wrote_photos === 0) return null
 
   const when = writes.last_written_at ? formatDateTime(writes.last_written_at) : ''
   let line: ReactNode

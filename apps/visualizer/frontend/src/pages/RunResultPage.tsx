@@ -17,11 +17,10 @@ import { useLiveRun } from '../hooks/useRuns'
 import type { Run, RunDecision } from '../types/run'
 import {
   runBadge,
-  runChecked,
   runCulls,
   runModels,
   runPhotosLine,
-  runStatusSentence,
+  runStatusBesideCount,
   runTitle,
   runWhen,
 } from '../utils/runWords'
@@ -29,7 +28,9 @@ import {
   ACTIVITY_ROUTE,
   RUN_ARCHIVE_PREPARED_OF,
   RUN_BACK_TO_ACTIVITY,
+  RUN_CHECKED_FEWER,
   RUN_CHECKED_OF,
+  RUN_CHOOSING_PHOTOS,
   RUN_CULLING_PROFILES,
   RUN_FILLING_IN,
   RUN_PREPARED_OF,
@@ -41,8 +42,8 @@ import {
   RUN_RUNNING_NOW,
   RUN_STILL_TO_DO,
   RUN_STOP,
+  RUN_STOPPED_BEFORE_PHOTOS,
   RUN_STOPPED_KEEPS,
-  countOf,
   RUN_TAB_ALL,
   RUN_TAB_KEPT,
   RUN_TAB_SET_ASIDE,
@@ -71,12 +72,14 @@ function Summary({ run, onPick }: { run: Run; onPick: (t: Tab) => void }) {
   const s = run.summary!
   const toDo = s.to_do ?? 0
   const partial = toDo > 0
+  const moving = isMoving(run)
+  const photos = s.photos === 1 ? 'photo' : 'photos'
+  const fewer = s.checked !== null && s.checked < s.photos
   return (
     <Card className="mb-6">
       {runCulls(run) ? (
         <p className="text-text-secondary">
-          Fixer checked <b className="text-text">{fmt(runChecked(run))}</b>
-          {runChecked(run) < s.photos ? ` of ${fmt(s.photos)}` : ''} photos. It kept{' '}
+          Of <b className="text-text">{fmt(s.photos)}</b> {photos}, {moving ? 'so far ' : ''}Fixer kept{' '}
           <Num value={s.kept} onClick={() => onPick('kept')} label={`${fmt(s.kept)} kept`} /> and set aside{' '}
           <Num value={s.set_aside} onClick={() => onPick('set_aside')} label={`${fmt(s.set_aside)} set aside`} />.
           {partial && (
@@ -88,7 +91,7 @@ function Summary({ run, onPick }: { run: Run; onPick: (t: Tab) => void }) {
         </p>
       ) : (
         <p className="text-text-secondary">
-          Fixer worked on <b className="text-text">{fmt(s.photos)}</b> photos
+          {fewer ? 'This run covers' : 'Fixer worked on'} <b className="text-text">{fmt(s.photos)}</b> {photos}
           {partial ? (
             <>
               ; <Num value={toDo} onClick={() => onPick('to_do')} label={RUN_STILL_TO_DO(toDo)} /> still to do.
@@ -97,6 +100,9 @@ function Summary({ run, onPick }: { run: Run; onPick: (t: Tab) => void }) {
             '.'
           )}
         </p>
+      )}
+      {fewer && (
+        <p className="mt-1 text-sm text-text-secondary">{RUN_CHECKED_FEWER(s.checked!, s.photos, runCulls(run))}</p>
       )}
       {runCulls(run) && <p className="mt-1 text-sm text-text-tertiary">{RUN_DISAGREE_HINT}</p>}
       {run.culling_profiles && run.culling_profiles.names.length > 0 ? (
@@ -128,7 +134,7 @@ function ProgressNotice({ run, onChanged }: { run: Run; onChanged: () => void })
         moving ? 'border-accent/25 bg-accent-light' : 'border-warning/30 bg-warning/[0.06]'
       }`}
     >
-      <p className="font-semibold text-text">{runStatusSentence(run)}</p>
+      <p className="font-semibold text-text">{runStatusBesideCount(run)}</p>
       {s && (
         <p className="mt-1 text-sm text-text-secondary">
           {RUN_DONE_OF(done, s.photos)} <b className="text-text">{RUN_STILL_TO_DO(toDo)}</b>
@@ -136,7 +142,7 @@ function ProgressNotice({ run, onChanged }: { run: Run; onChanged: () => void })
         </p>
       )}
       {canResume(run) && s && done > 0 && (
-        <p className="mt-1 text-sm text-text-secondary">{RUN_STOPPED_KEEPS(countOf(done, 'photo', 'photos'))}</p>
+        <p className="mt-1 text-sm text-text-secondary">{RUN_STOPPED_KEEPS(done)}</p>
       )}
       <RunPausePanel run={run} onChanged={onChanged} />
       {moving && <RunProgressBar value={run.progress} />}
@@ -247,7 +253,9 @@ export function RunResultPage() {
         </>
       ) : (
         <Card className="mb-6">
-          <p className="text-text-secondary">{RUN_NO_PHOTOS}</p>
+          <p className="text-text-secondary">
+            {!run.photo_run ? RUN_NO_PHOTOS : canStop(run) ? RUN_CHOOSING_PHOTOS : RUN_STOPPED_BEFORE_PHOTOS}
+          </p>
         </Card>
       )}
       <RunTechnicalDetails run={run} />

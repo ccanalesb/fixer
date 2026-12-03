@@ -39,6 +39,8 @@ export interface WritebackPreview {
   stars: number;
   stars_removed: number;
   reject: number;
+  /** Of `reject`, photos the photographer set aside themselves. */
+  reject_set_aside_by_you: number;
   reject_removed: number;
   /** Photos missing from the catalog. */
   not_found: number;
@@ -75,6 +77,7 @@ export async function previewLrWriteback(
     stars: 0,
     stars_removed: 0,
     reject: 0,
+    reject_set_aside_by_you: 0,
     reject_removed: 0,
     not_found: 0,
     protected_count: 0,
@@ -90,6 +93,7 @@ export async function previewLrWriteback(
     if (o.stars === 'writes') out.stars += 1;
     if (o.stars === 'removes') out.stars_removed += 1;
     if (o.reject === 'writes') out.reject += 1;
+    if (o.reject === 'writes' && o.setAsideByYou) out.reject_set_aside_by_you += 1;
     if (o.reject === 'removes') out.reject_removed += 1;
     if (o.stars === 'not_found' || o.reject === 'not_found') out.not_found += 1;
     if (changes) {
@@ -129,6 +133,7 @@ export async function previewLrWriteback(
       stars: 0,
       stars_removed: 0,
       reject: 0,
+      reject_set_aside_by_you: 0,
       reject_removed: 0,
       not_found: 0,
       protected_count: 0,

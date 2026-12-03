@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom'
 import { JobsAPI, ProvidersAPI, RunsAPI, type DescriptionModel } from '../../services/api'
 import type { Run } from '../../types/run'
 import { Button } from '../ui/Button'
-import { countOf } from '../../constants/strings'
 import {
   AI_HELPERS_PROBLEM_WITH,
   AI_HELPERS_ROUTE,
@@ -120,7 +119,7 @@ function PausedRunActions({ run, onChanged }: { run: Run; onChanged: () => void 
         )}
         {s && done !== null && (
           <p className="mt-1 text-text-secondary">
-            {RUN_PAUSE_KEPT(countOf(done, 'photo', 'photos'), countOf(s.to_do ?? 0, 'photo', 'photos'))}
+            {RUN_PAUSE_KEPT(done, s.to_do ?? 0)}
           </p>
         )}
       </div>

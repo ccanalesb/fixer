@@ -49,6 +49,8 @@ function strongDimensionsLine(decision: ReturnType<typeof decideWriteback>['star
       return null;
     case 'void_frame':
       return 'No stars: void frame';
+    case 'set_aside_by_hand':
+      return 'No stars: you set it aside';
     case 'profile_off':
       return 'No stars: the culling profile is off';
     case 'none':
