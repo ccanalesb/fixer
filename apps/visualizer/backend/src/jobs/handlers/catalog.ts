@@ -21,7 +21,13 @@ import {
   syncCatalog,
   type SyncCatalogOutcome,
 } from '../../lightroom/catalog-sync.js';
-import { syncFolderCatalog, FOLDER_CATALOG_READ_PROGRESS, type FolderCatalogSyncResult, type SyncFolderCatalogOutcome } from '../../folder/sync.js';
+import {
+  FolderCatalogUnavailableError,
+  syncFolderCatalog,
+  FOLDER_CATALOG_READ_PROGRESS,
+  type FolderCatalogSyncResult,
+  type SyncFolderCatalogOutcome,
+} from '../../folder/sync.js';
 import type { JobRunner } from '../runner.js';
 import {
   asMetadata,
@@ -74,6 +80,12 @@ function resolveSyncCatalogPath(metadata: Record<string, unknown>): string | nul
   const fromMetadata = metadata['catalog_path'];
   if (fromMetadata) return String(fromMetadata);
   return resolveConfiguredCatalogPath(config.LT_CONFIG_YAML);
+}
+
+/** The chosen catalog or folder when it is no longer there, else null. */
+export function missingCatalogSourcePath(metadata: Record<string, unknown>): string | null {
+  const catalogPath = resolveSyncCatalogPath(metadata);
+  return catalogPath !== null && !existsSync(catalogPath) ? catalogPath : null;
 }
 
 /** Refresh `library.db` from the Lightroom Classic catalog, additions only. */
@@ -157,10 +169,13 @@ export async function runCatalogSyncPass(
       });
     }
   } catch (e) {
+    if (e instanceof FolderCatalogUnavailableError && e.reason === 'missing') {
+      return unrunnable(e.message, e.path);
+    }
     const raw = e instanceof Error ? e.message : String(e);
     // A `CatalogSyncError`'s message is the whole value of the type, so an empty
     // one is worth replacing with the reason it almost always has.
-    const isSyncError = e instanceof CatalogSyncError;
+    const isSyncError = e instanceof CatalogSyncError || e instanceof FolderCatalogUnavailableError;
     const message = isSyncError ? raw || CATALOG_LOCKED_MSG : raw;
     if (ctx.settle === 'stage') {
       runner.log(jobId, 'warning', `${prefix}status=failed error=${message}`);

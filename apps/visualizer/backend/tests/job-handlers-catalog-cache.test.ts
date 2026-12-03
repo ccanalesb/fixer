@@ -3,7 +3,7 @@
  * CLIP stubbed.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
@@ -50,6 +50,24 @@ vi.mock('../src/imaging/clip-embed.js', async (importOriginal) => {
         // Identical vectors, so every pair is a perfect match and the similarity
         // stage has something to group.
         return new Float32Array(512).fill(1);
+      }),
+  };
+});
+
+/** Runs each time a folder sync reports progress, which it does after storing each batch it read. */
+const folderSync = vi.hoisted(() => ({ onProgress: null as null | (() => void) }));
+
+vi.mock('../src/folder/sync.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/folder/sync.js')>();
+  return {
+    ...actual,
+    syncFolderCatalog: (...[root, db, opts = {}]: Parameters<typeof actual.syncFolderCatalog>) =>
+      actual.syncFolderCatalog(root, db, {
+        ...opts,
+        progress: (pct, message) => {
+          opts.progress?.(pct, message);
+          folderSync.onProgress?.();
+        },
       }),
   };
 });
@@ -116,6 +134,7 @@ beforeEach(() => {
   enc.paths = [];
   enc.onEncode = null;
   enc.modelLoadFails = false;
+  folderSync.onProgress = null;
   process.env.DATABASE_PATH = jobsDbPath;
   writeFileSync(
     cfgPath,
@@ -481,6 +500,50 @@ describe('a build whose photos are on a disconnected drive', () => {
 
     expect(job.status).toBe('completed');
     expect(job.metadata[SOURCE_UNAVAILABLE_META_KEY]).toBeUndefined();
+  });
+
+  it('stops naming the folder when it disappears while being read, keeping what was read', async () => {
+    const photos = join(dir, 'Photos');
+    mkdirSync(photos);
+    for (let i = 0; i < 65; i += 1) {
+      writeFileSync(join(photos, `IMG_${String(i).padStart(2, '0')}.jpg`), 'fake-jpeg');
+    }
+    writeFileSync(cfgPath, stringifyYaml({ catalog_path: photos, vision_cache_dir: join(dir, 'vision') }));
+    folderSync.onProgress = () => {
+      folderSync.onProgress = null;
+      renameSync(photos, join(dir, 'Photos-off'));
+    };
+
+    const job = await runChain();
+
+    expect(job.status).toBe('failed');
+    expect(job.error).toBe(sourceUnavailableMessage(photos));
+    expect(job.metadata[SOURCE_UNAVAILABLE_META_KEY]).toBe(photos);
+    expect(banners(job).some((m) => m.includes('stage=embed'))).toBe(false);
+    expect(countOf('images')).toBe(64);
+  }, 60_000);
+
+  it('stops naming the folder when it disappears while previews are made', async () => {
+    const photos = join(dir, 'Photos');
+    mkdirSync(photos);
+    photoDir = photos;
+    await writePhoto('one.jpg');
+    await writePhoto('two.jpg');
+    writeFileSync(cfgPath, stringifyYaml({ catalog_path: photos, vision_cache_dir: join(dir, 'vision') }));
+    enc.onEncode = () => {
+      enc.onEncode = null;
+      renameSync(photos, join(dir, 'Photos-off'));
+    };
+
+    const job = await runChain();
+
+    expect(job.status).toBe('failed');
+    expect(job.error).toBe(sourceUnavailableMessage(photos));
+    expect(job.metadata[SOURCE_UNAVAILABLE_META_KEY]).toBe(photos);
+    expect(banners(job).some((m) => m.includes('stage=stack'))).toBe(false);
+    const checkpoint = job.metadata['checkpoint'] as { done: Record<string, unknown> };
+    expect(checkpoint.done['sync']).toBeDefined();
+    expect(checkpoint.done['embed']).toBeUndefined();
   });
 });
 

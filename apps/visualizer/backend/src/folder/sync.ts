@@ -2,6 +2,7 @@
  * Import and re-sync photos from a folder catalog into `library.db`.
  */
 import { existsSync } from 'node:fs';
+import { resolve, sep } from 'node:path';
 import type { Db } from '../db/connection.js';
 import {
   setLibraryMeta,
@@ -9,6 +10,7 @@ import {
 } from '../db/library/bootstrap.js';
 import {
   applyFolderMove,
+  clearFolderPhotosMissing,
   insertFolderRecords,
   listFolderLibraryRows,
   markFolderPhotosGone,
@@ -79,6 +81,28 @@ export interface SyncFolderCatalogOutcome {
   unreadableDirectories: string[];
 }
 
+/**
+ * The folder could not be listed or read as a whole: it vanished (a drive unplugged mid-read)
+ * or Fixer may not open it. Nothing about its photos can be concluded, so none are marked gone.
+ */
+export class FolderCatalogUnavailableError extends Error {
+  constructor(
+    readonly path: string,
+    readonly reason: 'missing' | 'unreadable',
+  ) {
+    super(
+      reason === 'missing'
+        ? `Catalog not found: ${path}`
+        : `Fixer can't open ${path}. Check that Fixer is allowed to read it, then try again.`,
+    );
+    this.name = 'FolderCatalogUnavailableError';
+  }
+}
+
+function assertRootStillThere(catalogRoot: string): void {
+  if (!existsSync(catalogRoot)) throw new FolderCatalogUnavailableError(catalogRoot, 'missing');
+}
+
 interface DiskPhoto {
   photo: ResolvedFolderPhoto;
   stat: FileStatSnapshot;
@@ -88,6 +112,8 @@ interface SyncPlan {
   toRead: DiskPhoto[];
   metadataOnly: DiskPhoto[];
   goneRows: FolderLibraryRow[];
+  /** Rows marked missing whose file is on disk again and is not re-read. */
+  returningKeys: string[];
   newOnDisk: DiskPhoto[];
   unreadablePaths: string[];
 }
@@ -108,6 +134,7 @@ function buildSyncPlan(
   statsByPath: ReadonlyMap<string, FileStatSnapshot>,
   dbRows: readonly FolderLibraryRow[],
   ambiguousStemSidecarDirs: ReadonlySet<string>,
+  unreadableDirectories: readonly string[],
 ): SyncPlan {
   const diskByRel = new Map<string, DiskPhoto>();
   const unreadablePaths: string[] = [];
@@ -128,6 +155,7 @@ function buildSyncPlan(
   const toRead: DiskPhoto[] = [];
   const metadataOnly: DiskPhoto[] = [];
   const newOnDisk: DiskPhoto[] = [];
+  const returningKeys: string[] = [];
 
   for (const [relPath, disk] of diskByRel) {
     const row = dbByRel.get(relPath);
@@ -140,15 +168,22 @@ function buildSyncPlan(
     const sidecarChanged = (row.catalog_sidecar_sig ?? '') !== sideSig;
     if (photoChanged) {
       toRead.push(disk);
-    } else if (sidecarChanged) {
-      metadataOnly.push(disk);
+      continue;
     }
+    if (sidecarChanged) metadataOnly.push(disk);
+    if (row.catalog_missing_since !== null) returningKeys.push(row.key);
   }
 
   const seenRel = new Set(diskByRel.keys());
-  const goneRows = dbRows.filter((row) => row.id && !seenRel.has(row.id));
+  const unreadablePrefixes = unreadableDirectories.map((d) => `${d}${sep}`);
+  const goneRows = dbRows.filter(
+    (row) =>
+      row.id &&
+      !seenRel.has(row.id) &&
+      !unreadablePrefixes.some((prefix) => row.filepath.startsWith(prefix)),
+  );
 
-  return { toRead, metadataOnly, goneRows, newOnDisk, unreadablePaths };
+  return { toRead, metadataOnly, goneRows, returningKeys, newOnDisk, unreadablePaths };
 }
 
 function sizeAndDate(size: number, dateTaken: string | null | undefined): string {
@@ -185,6 +220,10 @@ export async function syncFolderCatalog(
   const walkMs = Date.now() - walkStart;
   if (!walked) return cancelledOutcome(0, walkMs, 0, [], [], libDb);
   const { photos, stats, unreadableDirectories } = walked;
+  assertRootStillThere(catalogRoot);
+  if (unreadableDirectories.includes(resolve(catalogRoot))) {
+    throw new FolderCatalogUnavailableError(catalogRoot, 'unreadable');
+  }
   rememberFolderCatalogWalkSummary(catalogRoot, { stats, unreadableDirectories });
 
   if (await pollCancelAndYield(libDb, isCancelled, yieldState)) {
@@ -208,9 +247,16 @@ export async function syncFolderCatalog(
   ];
   const statsByPath = await lstatPathsParallel(pathsToStat, 32);
   const statMs = Date.now() - statStart;
+  assertRootStillThere(catalogRoot);
 
   const dbRows = listFolderLibraryRows(libDb);
-  const plan = buildSyncPlan(photos, statsByPath, dbRows, ambiguousStemSidecarDirs);
+  const plan = buildSyncPlan(
+    photos,
+    statsByPath,
+    dbRows,
+    ambiguousStemSidecarDirs,
+    unreadableDirectories,
+  );
   const dbByKey = new Map(dbRows.map((r) => [r.key, r]));
 
   const counters = {
@@ -262,6 +308,8 @@ export async function syncFolderCatalog(
           await readFolderPhotoXmpMetadata(exif, disk.photo, ambiguousStemSidecarDirs, statsByPath),
         );
       }
+      // A file read after its folder went away comes back with no metadata; it must not be stored.
+      assertRootStillThere(catalogRoot);
       const records = buildFolderCatalogRecords(
         diskBatch.map((d) => d.photo),
         tagsByPath,
@@ -391,8 +439,11 @@ export async function syncFolderCatalog(
     const movedGoneKeys = movedKeysThisRun;
     const goneKeys = plan.goneRows.filter((g) => !movedGoneKeys.has(g.key)).map((g) => g.key);
     const sinceIso = nowIsoUtc();
+    assertRootStillThere(catalogRoot);
     let newlyGone = 0;
+    let returned = 0;
     libraryWrite(libDb, () => {
+      returned = clearFolderPhotosMissing(libDb, plan.returningKeys);
       newlyGone = markFolderPhotosGone(libDb, goneKeys, sinceIso);
     });
 
@@ -409,6 +460,7 @@ export async function syncFolderCatalog(
       metadata_changed: counters.metadata_changed,
       moved: counters.moved,
       newly_gone: newlyGone,
+      returned,
     });
 
     logUnreadable(log, plan.unreadablePaths, unreadableDirectories);

@@ -5,7 +5,7 @@
  */
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -280,4 +280,32 @@ describe('sync on its own', () => {
       db.close();
     }
   });
+
+  it.skipIf(process.getuid?.() === 0)(
+    'one that cannot read the archive ends quietly, saying why, and leaves its photos present',
+    async () => {
+      writeFileSync(join(photos, 'IMG_1.jpg'), 'bytes');
+      await syncFolder();
+      finishFirstImport();
+      chmodSync(photos, 0o000);
+      const db = initJobsDb(join(dir, 'visualizer.db'));
+      try {
+        const automatic = createJob(db, 'catalog_sync', { automatic: true });
+        await handleCatalogSync(new JobRunner(db), automatic, { automatic: true });
+        const job = getJob(db, automatic);
+        expect(job).toMatchObject({ status: 'completed', result: { skipped: true } });
+        expect(String((job?.result as { error?: unknown }).error)).toContain(photos);
+      } finally {
+        chmodSync(photos, 0o755);
+        db.close();
+      }
+      const missing = withLibrary(
+        (lib) =>
+          lib.prepare('SELECT COUNT(*) AS c FROM images WHERE catalog_missing_since IS NOT NULL').get() as {
+            c: number;
+          },
+      );
+      expect(missing.c).toBe(0);
+    },
+  );
 });
