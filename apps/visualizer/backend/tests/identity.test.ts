@@ -7,7 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import { midrankPercentileRanks } from '../src/identity/percentiles.js';
-import { roundHalfEven } from '../src/identity/suggest-post.js';
+import { lensStandingInWords, roundHalfEven } from '../src/identity/suggest-post.js';
 import { binomSf } from '../src/identity/signature.js';
 import { LibraryFixture } from './helpers/library-fixture.js';
 
@@ -503,7 +503,7 @@ describe('GET /api/identity/suggestions', () => {
     expect(body.candidates[0]!.image_key).toBe('unposted-top');
     expect(body.candidates[0]!.peak_perspective_display_name).toBe('Street');
     expect(body.candidates[0]!.reason_codes).toContain('high_score_unposted');
-    expect(body.candidates[0]!.reasons.some((r) => r.includes('Peak lens is Street'))).toBe(true);
+    expect(body.candidates[0]!.reasons.some((r) => r.includes('Street'))).toBe(true);
     expect(body.empty_state).toBeNull();
   });
 
@@ -540,10 +540,44 @@ describe('GET /api/identity/suggestions', () => {
     );
   });
 
+  it('gives every reason in words, with no raw percentile', async () => {
+    fx.addPerspectives({ slug: 'street', display_name: 'Street' });
+    for (let i = 0; i < 40; i += 1) {
+      const key = `img-${String(i).padStart(2, '0')}`;
+      fx.addImages(key);
+      fx.addScores({ image_key: key, perspective_slug: 'street', score: (i % 10) + 1 });
+    }
+    const body = await json<{ candidates: { reasons: string[] }[] }>(
+      await app.request('/api/identity/suggestions?limit=40'),
+    );
+
+    const reasons = body.candidates.flatMap((c) => c.reasons);
+    expect(reasons.length).toBeGreaterThan(0);
+    for (const reason of reasons) {
+      expect(reason).not.toMatch(/percentile|=|\d\.\d/i);
+    }
+    expect(body.candidates[0]!.reasons).toContain('Top 5% of your Street photos');
+  });
+
   it('400s on a bad sort_by_date', async () => {
     const res = await app.request('/api/identity/suggestions?sort_by_date=sideways');
     expect(res.status).toBe(400);
     expect(await json(res)).toEqual({ error: 'sort_by_date must be newest or oldest' });
+  });
+});
+
+describe('lens standing in words', () => {
+  it('rounds the share above the photo up to a plain step', () => {
+    expect(lensStandingInWords(1, 'Street')).toBe('Top 1% of your Street photos');
+    expect(lensStandingInWords(0.97, 'Street')).toBe('Top 5% of your Street photos');
+    expect(lensStandingInWords(0.95, 'Street')).toBe('Top 5% of your Street photos');
+    expect(lensStandingInWords(0.949, 'Light')).toBe('Top 10% of your Light photos');
+    expect(lensStandingInWords(0.76, 'Light')).toBe('Top 25% of your Light photos');
+  });
+
+  it('describes a photo outside the top quarter without a number', () => {
+    expect(lensStandingInWords(0.6, 'Framing')).toBe('Better than most of your Framing photos');
+    expect(lensStandingInWords(0.2, 'Framing')).toBe('Strongest on Framing');
   });
 });
 

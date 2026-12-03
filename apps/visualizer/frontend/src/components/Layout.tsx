@@ -7,9 +7,10 @@ import { useBackendSocket } from '../hooks/useBackendSocket';
 import {
   APP_TITLE,
   NAV_INSIGHTS,
-  NAV_IDENTITY,
   NAV_PHOTOS,
   NAV_PROCESSING,
+  NAV_REDISCOVER,
+  REDISCOVER_ROUTE,
 } from '../constants/strings';
 
 export function Layout() {
@@ -17,7 +18,7 @@ export function Layout() {
   const navItems = [
     { to: '/', label: NAV_INSIGHTS, exact: true },
     { to: '/photos', label: NAV_PHOTOS },
-    { to: '/identity', label: NAV_IDENTITY },
+    { to: REDISCOVER_ROUTE, label: NAV_REDISCOVER },
     { to: '/processing', label: NAV_PROCESSING },
   ];
 

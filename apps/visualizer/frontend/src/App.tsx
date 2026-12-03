@@ -1,11 +1,11 @@
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { ErrorBoundary } from './components/ui/ErrorBoundary'
-import { IdentityPage } from './pages/IdentityPage'
+import { RediscoverPage } from './pages/RediscoverPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { PhotosPage } from './pages/PhotosPage'
 import { ReviewAndStartPage } from './pages/ReviewAndStartPage'
-import { ImagesRedirect, ProcessingRoute } from './routes/legacyRedirects'
+import { IdentityRedirect, ImagesRedirect, ProcessingRoute } from './routes/legacyRedirects'
 import { StackSuggestionsPage } from './pages/StackSuggestionsPage'
 import { ActivityPage } from './pages/ActivityPage'
 import { RunResultPage } from './pages/RunResultPage'
@@ -23,7 +23,8 @@ function App() {
             <Route path="images" element={<ImagesRedirect />} />
             <Route path="search" element={<Navigate to="/photos" replace />} />
             <Route path="analytics" element={<Navigate to="/photos" replace />} />
-            <Route path="identity" element={<ErrorBoundary><IdentityPage /></ErrorBoundary>} />
+            <Route path="rediscover" element={<ErrorBoundary><RediscoverPage /></ErrorBoundary>} />
+            <Route path="identity" element={<IdentityRedirect />} />
             <Route path="processing" element={<ErrorBoundary><ProcessingRoute /></ErrorBoundary>} />
             <Route path="review-and-start" element={<ErrorBoundary><ReviewAndStartPage /></ErrorBoundary>} />
             <Route path="stacks/confirm" element={<ErrorBoundary><StackSuggestionsPage /></ErrorBoundary>} />

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, fireEvent, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { MirrorPanel } from '../MirrorPanel'
 import { IdentityAPI, type MirrorExemplar, type MirrorResponse } from '../../../services/api'
 import { deleteMatching } from '../../../data/cache'
@@ -86,10 +87,14 @@ describe('MirrorPanel', () => {
     mockImageDetailModalDeps()
     mockImageDetailFilenames(['mir-a', 'mir-b', 'mir-c', 'other-a', 'other-b'])
 
-    render(<MirrorPanel />)
+    render(
+      <MemoryRouter>
+        <MirrorPanel />
+      </MemoryRouter>,
+    )
 
     await waitFor(() => {
-      expect(screen.getByText('Street')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 3, name: 'Street' })).toBeInTheDocument()
     })
 
     const streetSection = screen.getByRole('heading', { level: 3, name: 'Street' }).closest('section')
@@ -110,5 +115,51 @@ describe('MirrorPanel', () => {
     clickModalNav('next')
     await expectModalFilename('mir-c.jpg')
     expect(screen.queryByRole('heading', { level: 2, name: /other-a\.jpg/ })).toBeNull()
+  })
+
+  it('says what recurs in words, without token chips or raw statistics', async () => {
+    const payload = mirrorPayload()
+    payload.sections[0]!.descriptors = [
+      { token: 'shadow', log_odds: 1.2, count: 9 },
+      { token: 'reflections', log_odds: 1.1, count: 7 },
+    ]
+    vi.spyOn(IdentityAPI, 'getMirror').mockResolvedValue(payload)
+
+    render(
+      <MemoryRouter>
+        <MirrorPanel />
+      </MemoryRouter>,
+    )
+
+    expect(
+      await screen.findByText('The notes on these photos often mention shadow and reflections.'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'Street is the perspective your photos score highest on in 50% of them, against about 20% by chance.',
+      ),
+    ).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/z=|percentile/)
+  })
+
+  it('opens the photos a perspective carries in Photos', async () => {
+    vi.spyOn(IdentityAPI, 'getMirror').mockResolvedValue(mirrorPayload())
+    function At() {
+      const { pathname, search } = useLocation()
+      return <p data-testid="at">{`${pathname}${search}`}</p>
+    }
+
+    render(
+      <MemoryRouter initialEntries={['/rediscover']}>
+        <Routes>
+          <Route path="/rediscover" element={<MirrorPanel />} />
+          <Route path="/photos" element={<At />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    const street = (await screen.findByRole('heading', { level: 3, name: 'Street' })).closest('section')!
+    fireEvent.click(within(street).getByRole('button', { name: 'Open in Photos' }))
+    expect(screen.getByTestId('at')).toHaveTextContent('/photos?strongest_for=street')
   })
 })
