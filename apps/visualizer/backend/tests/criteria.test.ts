@@ -22,6 +22,8 @@ import { applyCriteriaDraft, validateCriteriaDraft, type CriteriaDraft } from '.
 import { criteriaEffect } from '../src/criteria/effect.js';
 import { criteriaMadeUnder, latestCheckedScope } from '../src/criteria/made-under.js';
 import { criterionHistory } from '../src/criteria/overview.js';
+import { listPerspectives } from '../src/db/library/scores.js';
+import { computePromptVersion } from '../src/vision/scoring-service.js';
 import { draftForCriteria } from '../src/review-and-start/criteria-draft.js';
 import { currentWorkRequest } from '../src/review-and-start/store.js';
 import { planWorkRequest } from '../src/review-and-start/plan.js';
@@ -191,6 +193,35 @@ describe('the effect of a draft on photos already checked', () => {
     expect(effect.with_forecast_update!.estimate).toEqual({ seconds: expect.any(Number), basis: expect.stringMatching(/measured|typical/) });
     expect(withLib((db) => readCriterionContent(db, 'perspective', 'street')!.description)).not.toMatch(/Edited\.$/);
     expect(fakeModels.calls).toHaveLength(0);
+  });
+
+  it('a rubric text edit needs new scores for the kept photos scored through it', async () => {
+    fx.cleanup();
+    fx = new LibraryFixture().seedFactoryDefaults().cullingStagesOn().activate();
+    await cullThree();
+    const street = withLib((db) => listPerspectives(db).find((p) => p.slug === 'street')!);
+    const kept = (fx.query("SELECT image_key FROM cull_verdicts WHERE verdict = 'passed'") as { image_key: string }[]).map(
+      (r) => r.image_key,
+    );
+    fx.addScores(
+      ...['a', 'b', 'c'].map((image_key) => ({
+        image_key,
+        perspective_slug: 'street',
+        score: 7,
+        prompt_version: computePromptVersion(street),
+      })),
+    );
+    const effect = withLib((db) => {
+      const content = readCriterionContent(db, 'perspective', 'street')!;
+      const draft: CriteriaDraft = {
+        kind: 'perspective',
+        subject: 'street',
+        content: { ...content, prompt_markdown: `${content.prompt_markdown}\nEdited.` },
+      };
+      return criteriaEffect(db, draft, latestCheckedScope(db).keys);
+    });
+    expect(kept.length).toBeGreaterThan(0);
+    expect(effect.scores_needed).toBe(kept.length);
   });
 
   it('a changed culling profile rule counts from stored answers too', async () => {
