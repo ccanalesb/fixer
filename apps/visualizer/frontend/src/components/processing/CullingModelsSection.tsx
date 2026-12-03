@@ -49,6 +49,7 @@ import {
 } from '../../constants/strings'
 import { applyPipelineStageChange } from '../cull/pipelineStageSwitch'
 import { useCatalogKind } from '../../hooks/useCatalogKind'
+import { useScrollToId } from '../../hooks/useScrollToId'
 import { forCatalogKind } from '../../utils/catalogKindCopy'
 import { PipelineSavedNote } from '../cull/PipelineSavedNote'
 import { useOptimisticPipeline } from '../cull/useOptimisticPipeline'
@@ -140,9 +141,7 @@ function CullingModelsSectionInner() {
   }, [])
 
   const { hash } = useLocation()
-  useEffect(() => {
-    if (hash.startsWith('#stage-')) document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-  }, [hash, stageModels])
+  useScrollToId(hash.startsWith('#stage-') ? hash.slice(1) : null, 'center')
 
   const save = async (stage: Stage, shown: Config, call: () => Promise<PipelineChangeResponse>) => {
     showConfig(shown)
