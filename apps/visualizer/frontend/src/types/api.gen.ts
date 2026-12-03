@@ -7953,6 +7953,7 @@ export interface components {
             description_best_perspective?: string | null;
             catalog_perspective_score?: number | null;
             catalog_score_perspective?: string | null;
+            catalog_score_perspective_name?: string | null;
             stack_id?: number | null;
             stack_member_count?: number | null;
             is_stack_representative?: boolean | null;
@@ -8091,6 +8092,7 @@ export interface components {
             description_best_perspective?: string | null;
             catalog_perspective_score?: number | null;
             catalog_score_perspective?: string | null;
+            catalog_score_perspective_name?: string | null;
             available_score_perspectives?: string[] | null;
             identity_aggregate_score?: number | null;
             identity_peak_percentile?: number | null;
