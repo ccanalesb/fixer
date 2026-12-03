@@ -1,6 +1,7 @@
 export { fromBestPhotoRow, fromCatalogListRow } from './adapters'
 export { modalPropsFor } from './modalView'
 export { useListNav } from './useListNav'
+export { useHistoryListNav } from './useHistoryListNav'
 export { ImageMetadataBadges } from './ImageMetadataBadges'
 export { PrimaryScorePill } from './PrimaryScorePill'
 export type { PrimaryScoreSource } from './PrimaryScorePill'
