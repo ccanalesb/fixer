@@ -159,6 +159,40 @@ describe('the effect of a draft on photos already checked', () => {
     expect(fakeModels.calls).toHaveLength(0);
   });
 
+  it('a changed question needs new answers even when the photos already wait for answers from an earlier save', async () => {
+    await cullThree();
+    const effect = withLib((db) => {
+      const slug = getCurrentPipelineSetting(db).config.culling_profiles[0]!.profile_slug;
+      const content = readCriterionContent(db, 'culling_profile', slug)!;
+      const dimensions = content.definition.dimensions.map((d, i) => (i === 0 ? { ...d, question: `${d.question} Edited.` } : d));
+      applyCriteriaDraft(db, { kind: 'culling_profile', subject: slug, content: { ...content, definition: { ...content.definition, dimensions } } });
+      return criteriaEffect(db, forecastDraft(db, { questions: editedQuestions(db) }), latestCheckedScope(db).keys);
+    });
+    expect(effect.instant).toBeNull();
+    expect(effect.answers_needed).toBe(3);
+  });
+
+  it('a rubric edit whose Forecast question follows: updating it too needs new answers; keeping it does not', async () => {
+    fx.cleanup();
+    fx = new LibraryFixture().seedFactoryDefaults().cullingStagesOn().activate();
+    await cullThree();
+    const effect = withLib((db) => {
+      const content = readCriterionContent(db, 'perspective', 'street')!;
+      const draft: CriteriaDraft = {
+        kind: 'perspective',
+        subject: 'street',
+        content: { ...content, description: `${content.description} Edited.` },
+      };
+      return criteriaEffect(db, draft, latestCheckedScope(db).keys);
+    });
+    expect(effect.forecast_questions.some((f) => f.after !== null)).toBe(true);
+    expect(effect).toMatchObject({ photos: 3, instant: { to_kept: 0, to_set_aside: 0 }, answers_needed: 0 });
+    expect(effect.with_forecast_update).toMatchObject({ instant: null, answers_needed: 3 });
+    expect(effect.with_forecast_update!.estimate).toEqual({ seconds: expect.any(Number), basis: expect.stringMatching(/measured|typical/) });
+    expect(withLib((db) => readCriterionContent(db, 'perspective', 'street')!.description)).not.toMatch(/Edited\.$/);
+    expect(fakeModels.calls).toHaveLength(0);
+  });
+
   it('a changed culling profile rule counts from stored answers too', async () => {
     await cullThree();
     const effect = withLib((db) => {
@@ -265,5 +299,31 @@ describe('deciding again under the current criteria', () => {
     expect(fx.query("SELECT verdict FROM cull_verdicts WHERE image_key = 'd'")[0]?.verdict).toBe('passed');
     expect(fx.query("SELECT verdict FROM cull_verdicts WHERE image_key = 'c'")[0]?.verdict).toBe('filtered');
     expect(fakeModels.calls).toHaveLength(0);
+  });
+
+  it('after a Forecast question changed, running again on the photos checked asks the new question', async () => {
+    await cullThree();
+    const version = withLib((db) => applyCriteriaDraft(db, forecastDraft(db, { questions: editedQuestions(db) })));
+
+    const { request, plan } = await (async () => {
+      const db = openLibraryDb(fx.dbPath);
+      try {
+        expect(draftForCriteria(db, { run_id: null, redecide_only: false, perspective_slug: null }, () => null)).toBe(true);
+        const { request } = currentWorkRequest(db);
+        return { request, plan: await planWorkRequest(db, request) };
+      } finally {
+        db.close();
+      }
+    })();
+    expect(request).toMatchObject({ redecide_only: false, describe: false, score: false });
+    expect(plan).toMatchObject({ ready: true, cull: { redecide_only: false, answers_needed: 3 } });
+
+    const job = jobForRequest(request);
+    expect(job.type).not.toBe(REDECIDE_JOB_TYPE);
+    await runJob(job.type, job.metadata);
+    expect(fakeModels.calls.length).toBeGreaterThan(0);
+    const made = withLib((db) => criteriaMadeUnder(db, ['a', 'b', 'c']))!;
+    expect(made.made_under.find((r) => r.kind === 'forecast')).toMatchObject({ version });
+    expect(made.outdated).toBe(false);
   });
 });

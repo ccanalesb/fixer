@@ -5,6 +5,7 @@
  * code a real save and the next run use: the stages the draft makes, the answers already stored under
  * them, and the decision rules. No model is asked. A rule, threshold or active-profile change is decided
  * at once from stored answers; a text change shows how many photos need new answers or scores instead.
+ * A rubric draft is worked out both ways: with its following Forecast questions kept, and updated too.
  */
 import { decidePhoto } from '../cull/decide.js';
 import { selectPhotosToCull } from '../cull/select.js';
@@ -18,21 +19,26 @@ import { selectKeysWithScoreWork } from '../jobs/handlers/work-keys.js';
 import { estimateRun, type RunEstimate } from '../review-and-start/estimate.js';
 import { readCriterionContent } from '../db/library/criterion-versions.js';
 import { forecastFollow, type ForecastQuestionFollow } from './forecast-follow.js';
-import { applyCriteriaDraft, type CriteriaDraft } from './save.js';
+import { saveCriteriaDraft, type CriteriaDraft } from './save.js';
 
-export interface CriteriaEffect {
-  /** Photos already checked that the effect is worked out on. */
-  photos: number;
+export interface DraftWork {
   /** Known at once, from stored answers; null while some photos need new answers first. */
   instant: { to_kept: number; to_set_aside: number } | null;
-  /** Photos the draft leaves without the culling or Forecast answers it needs. */
+  /** Photos left without a culling or Forecast answer the saved criteria need, whatever change made it so. */
   answers_needed: number;
   /** Kept photos whose score through the edited perspective would be made again. */
   scores_needed: number;
   /** Time the new answers and scores take, when applied. */
   estimate: RunEstimate;
+}
+
+export interface CriteriaEffect extends DraftWork {
+  /** Photos already checked that the effect is worked out on. */
+  photos: number;
   /** A rubric draft: the Forecast questions that follow the perspective, before and after. */
   forecast_questions: ForecastQuestionFollow[];
+  /** A rubric draft with questions that follow it: the effect when they are updated too; null otherwise. */
+  with_forecast_update: DraftWork | null;
 }
 
 interface Decided {
@@ -64,13 +70,13 @@ function scoreWork(db: Db, slug: string, keys: readonly string[]): Set<string> {
   return new Set(pairs.length > 0 ? selectKeysWithScoreWork(db, { perspective_slugs: [slug] }, pairs) : []);
 }
 
-export function criteriaEffect(db: Db, draft: CriteriaDraft, keys: readonly string[]): CriteriaEffect {
+function draftWork(db: Db, draft: CriteriaDraft, keys: readonly string[], updateForecast: boolean): DraftWork {
   const before = decideFromStored(db, keys);
   const kept = keys.filter((k) => before.verdicts.get(k) === 'passed');
   const slug = draft.kind === 'perspective' ? draft.subject : null;
   const scoresBefore = slug ? scoreWork(db, slug, kept) : new Set<string>();
   const { after, scoresAfter } = rolledBack(db, () => {
-    applyCriteriaDraft(db, draft);
+    saveCriteriaDraft(db, draft, { updateForecast });
     return { after: decideFromStored(db, keys), scoresAfter: slug ? scoreWork(db, slug, kept) : new Set<string>() };
   });
 
@@ -79,7 +85,7 @@ export function criteriaEffect(db: Db, draft: CriteriaDraft, keys: readonly stri
   let answersNeeded = 0;
   for (const key of keys) {
     if (after.needsAnswers.has(key)) {
-      if (!before.needsAnswers.has(key)) answersNeeded += 1;
+      answersNeeded += 1;
       continue;
     }
     const was = before.verdicts.get(key);
@@ -88,16 +94,23 @@ export function criteriaEffect(db: Db, draft: CriteriaDraft, keys: readonly stri
     if (was === 'passed' && now === 'filtered') toSetAside += 1;
   }
   const scoresNeeded = [...scoresAfter].filter((k) => !scoresBefore.has(k)).length;
+  return {
+    instant: answersNeeded > 0 ? null : { to_kept: toKept, to_set_aside: toSetAside },
+    answers_needed: answersNeeded,
+    scores_needed: scoresNeeded,
+    estimate: estimateRun({ cull: answersNeeded, score: scoresNeeded }),
+  };
+}
+
+export function criteriaEffect(db: Db, draft: CriteriaDraft, keys: readonly string[]): CriteriaEffect {
   const forecastQuestions =
     draft.kind === 'perspective'
       ? forecastFollow(db, draft.subject, readCriterionContent(db, 'perspective', draft.subject)!, draft.content)
       : [];
   return {
     photos: keys.length,
-    instant: answersNeeded > 0 ? null : { to_kept: toKept, to_set_aside: toSetAside },
-    answers_needed: answersNeeded,
-    scores_needed: scoresNeeded,
-    estimate: estimateRun({ cull: answersNeeded, score: scoresNeeded }),
+    ...draftWork(db, draft, keys, false),
     forecast_questions: forecastQuestions,
+    with_forecast_update: forecastQuestions.some((f) => f.after !== null) ? draftWork(db, draft, keys, true) : null,
   };
 }
