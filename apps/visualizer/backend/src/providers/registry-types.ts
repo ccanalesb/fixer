@@ -1,3 +1,5 @@
+import type { ProviderWhere } from './where.js';
+
 export interface ValueRef {
   from: 'literal' | 'env';
   value: string;
@@ -20,6 +22,8 @@ export interface ProviderConfig {
   request_timeout_seconds?: number;
   retry?: Record<string, unknown>;
   model_order?: string[];
+  /** When the photographer agreed to send photos to this online provider. */
+  photo_consent_at?: string | null;
 }
 
 export interface ProviderModelEntry {
@@ -56,6 +60,9 @@ export interface ProviderSummary {
   base_url: ValueRef;
   auth: ProviderAuthSummary;
   address_probe: ProviderAddressProbeSummary | null;
+  where: ProviderWhere;
+  /** When the photographer agreed to send photos to it; null when not, or not needed. */
+  photo_consent_at: string | null;
 }
 
 export interface CreateProviderInput {

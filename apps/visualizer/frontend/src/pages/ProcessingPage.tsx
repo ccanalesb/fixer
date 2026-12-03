@@ -1,25 +1,19 @@
-import { Suspense, useCallback, useState } from 'react';
+import { Suspense, useCallback } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Tabs, Tab } from '../components/ui/Tabs';
 import { CatalogCacheTab } from '../components/processing/CatalogCacheTab';
 import { JobsHealthBanner } from '../components/processing/JobsHealthBanner';
-import { ProvidersTab } from '../components/processing/ProvidersTab';
 import { SettingsTab } from '../components/processing/SettingsTab';
 import { PerspectivesTab } from '../components/processing/PerspectivesTab';
-import { Button } from '../components/ui/Button';
+import { ReviewAndStartReturnNotice } from '../components/review-and-start/ReturnNotice';
 import { usePageTab } from '../hooks/usePageTab';
-import { ErrorBoundary, ErrorState, catalogCacheChanged, perspectivesChanged, providersChanged } from '../data';
+import { ErrorBoundary, ErrorState, catalogCacheChanged, perspectivesChanged } from '../data';
 import { PROCESSING_TAB_IDS, usePageUiStore } from '../stores/pageUiStore';
 import {
   REVIEW_AND_START_OPEN,
-  REVIEW_AND_START_RETURN_PARAM,
-  REVIEW_AND_START_RETURN_VALUE,
   REVIEW_AND_START_ROUTE,
-  RS_RETURN_BACK,
-  RS_RETURN_NOTICE,
   TAB_PERSPECTIVES,
   TAB_CATALOG_CACHE,
-  TAB_PROVIDERS,
   TAB_SETTINGS,
   NAV_PROCESSING,
   ACTIVITY_ROUTE,
@@ -42,11 +36,6 @@ export function ProcessingPage() {
 
 function ProcessingTabs() {
   const navigate = useNavigate();
-  const location = useLocation();
-  // Read once: the tab sync below rewrites the query string to the tab alone.
-  const [fromReviewAndStart, setFromReviewAndStart] = useState(
-    () => new URLSearchParams(location.search).get(REVIEW_AND_START_RETURN_PARAM) === REVIEW_AND_START_RETURN_VALUE,
-  );
   const processingTab = usePageUiStore((s) => s.processingTab);
   const setProcessingTab = usePageUiStore((s) => s.setProcessingTab);
   const { activeTab, handleTabChange } = usePageTab({
@@ -104,27 +93,6 @@ function ProcessingTabs() {
         </ErrorBoundary>
       ),
     },
-    {
-      id: 'providers',
-      label: TAB_PROVIDERS,
-      content: (
-        <ErrorBoundary
-          fallback={({ error, reset }) => (
-            <ErrorState
-              error={error}
-              reset={() => {
-                providersChanged();
-                reset();
-              }}
-            />
-          )}
-        >
-          <Suspense fallback={tabSuspenseFallback}>
-            <ProvidersTab />
-          </Suspense>
-        </ErrorBoundary>
-      ),
-    },
     { id: 'settings', label: TAB_SETTINGS, content: <SettingsTab /> },
   ];
 
@@ -134,7 +102,7 @@ function ProcessingTabs() {
         <div>
           <h1 className="text-section text-text mb-2">{NAV_PROCESSING}</h1>
           <p className="text-text-secondary">
-            Perspectives, catalog cache management and AI providers
+            Perspectives, catalog cache management and settings
           </p>
         </div>
         <Link
@@ -146,22 +114,7 @@ function ProcessingTabs() {
         </Link>
       </div>
 
-      {fromReviewAndStart ? (
-        <div
-          className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-card border border-accent/25 bg-accent-light p-4"
-          role="status"
-        >
-          <p className="text-sm text-text">{RS_RETURN_NOTICE}</p>
-          <div className="flex gap-2">
-            <Link to={REVIEW_AND_START_ROUTE} className="text-sm font-semibold text-accent underline">
-              {RS_RETURN_BACK}
-            </Link>
-            <Button variant="ghost" size="sm" type="button" onClick={() => setFromReviewAndStart(false)}>
-              Dismiss
-            </Button>
-          </div>
-        </div>
-      ) : null}
+      <ReviewAndStartReturnNotice />
 
       <JobsHealthBanner />
 

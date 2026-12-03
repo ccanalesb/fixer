@@ -10,16 +10,20 @@ import { FallbackDispatcher, type FnFactory } from '../providers/fallback.js';
 import type { ProviderRegistry } from '../providers/registry.js';
 import { resolveModel, type Kind } from '../providers/resolution.js';
 import type { CancelCheck, LogCallback } from '../providers/retry.js';
+import type { AiFailure } from '../providers/ai-failure.js';
 
 export type VisionOpStatus = 'written' | 'skipped' | 'failed';
 
 export class VisionOpOutcome {
   readonly status: VisionOpStatus;
   readonly reason: string | null;
+  /** Set on a failure that is the AI helper's rather than the photo's. */
+  readonly aiFailure: AiFailure | null;
 
-  constructor(status: VisionOpStatus, reason: string | null = null) {
+  constructor(status: VisionOpStatus, reason: string | null = null, aiFailure: AiFailure | null = null) {
     this.status = status;
     this.reason = reason;
+    this.aiFailure = aiFailure;
   }
 
   get wrote(): boolean {

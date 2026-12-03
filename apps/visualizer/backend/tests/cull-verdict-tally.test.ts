@@ -48,10 +48,8 @@ async function bootFixture(): Promise<void> {
   fx = new LibraryFixture().cullingStagesOn().addForecastQuestions().activate();
   resetKimiJobModels();
   process.env.DATABASE_PATH = jobsDbPath;
-  if (!server) {
-    await startServer();
-    writeProviders();
-  }
+  if (!server) await startServer();
+  writeProviders();
   const modelsDir = prepareKimiJobCull(fx.dbPath, dir);
   writeKimiJobConfig(dir, modelsDir);
   process.env.LT_PROVIDERS_JSON = join(dir, 'providers.json');

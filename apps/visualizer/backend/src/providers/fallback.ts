@@ -12,9 +12,12 @@ import { config } from '../config.js';
 import { openDb } from '../db/connection.js';
 import { markModelImageRefused } from '../db/jobs/provider-models.js';
 import {
+  BillingError,
+  ConsentMissingError,
   ImageRefusedError,
   InvalidRequestError,
   isRetryableError,
+  ModelNotFoundError,
   ModelUnavailableError,
   ProviderConnectionError,
   ProviderError,
@@ -90,7 +93,14 @@ export class FallbackDispatcher {
       cancelCheck?: CancelCheck;
     },
   ): Promise<{ result: T; providerId: string; model: string }> {
-    const { attempts, emptyFallbacks } = await this.buildAttempts(opts.providerId, opts.model);
+    const { attempts, emptyFallbacks, withoutConsent } = await this.buildAttempts(opts.providerId, opts.model);
+    if (attempts.length === 0 && withoutConsent.length > 0) {
+      const pid = withoutConsent[0]!;
+      throw new ConsentMissingError(
+        `Photos may not be sent to ${providerDisplayName(this.registry, pid)} until you agree in AI helpers`,
+        { provider: pid, model: pid === opts.providerId ? opts.model : null },
+      );
+    }
     if (attempts.length === 0) throw new ProviderError(NO_PHOTO_PROVIDER_LEFT);
 
     const logCallback = opts.logCallback ?? null;
@@ -127,11 +137,16 @@ export class FallbackDispatcher {
           continue;
         }
 
-        if (isRetryableError(e) || e instanceof ProviderConnectionError) {
+        if (
+          isRetryableError(e) ||
+          e instanceof ProviderConnectionError ||
+          e instanceof BillingError ||
+          e instanceof ModelNotFoundError
+        ) {
           // `ProviderConnectionError` is not retryable — a refused connection is
           // permanent for that provider — but it IS provider-specific, so it
-          // cascades. `AuthenticationError` and `InvalidRequestError` are global
-          // and propagate instead.
+          // cascades, as do a billing problem and a missing model. `AuthenticationError`
+          // and `InvalidRequestError` are global and propagate instead.
           lastError = e;
           logCascade(logCallback, opts.operation, pid, mid, e, attempts, index);
           continue;
@@ -173,18 +188,28 @@ export class FallbackDispatcher {
     if (!this.registry.isEnabled(namedId)) {
       const named = providerDisplayName(this.registry, namedId);
       logCallback('warning', `[${operation}] ${named} is parked; using ${usingName}`);
+      return;
+    }
+    if (this.registry.needsPhotoConsent(namedId)) {
+      const named = providerDisplayName(this.registry, namedId);
+      logCallback('warning', `[${operation}] photos may not be sent to ${named} yet; using ${usingName}`);
     }
   }
 
   private async buildAttempts(
     primaryId: string,
     primaryModel: string,
-  ): Promise<{ attempts: [string, string][]; emptyFallbacks: string[] }> {
+  ): Promise<{ attempts: [string, string][]; emptyFallbacks: string[]; withoutConsent: string[] }> {
     const availableIds = new Set<string>();
+    const withoutConsent: string[] = [];
     for (const p of await this.registry.listProviders()) {
       if (!p.available || !this.registry.isCascadeEligible(p.id)) continue;
-      if (await providerReadsPhotos(this.registry, p.id)) availableIds.add(p.id);
+      if (!(await providerReadsPhotos(this.registry, p.id, { ignoreConsent: true }))) continue;
+      if (this.registry.needsPhotoConsent(p.id)) withoutConsent.push(p.id);
+      else availableIds.add(p.id);
     }
+    // The provider asked for comes first when it is the one lacking consent.
+    withoutConsent.sort((a, b) => Number(b === primaryId) - Number(a === primaryId));
 
     const attempts: [string, string][] = [];
     const emptyFallbacks: string[] = [];
@@ -213,6 +238,6 @@ export class FallbackDispatcher {
       else emptyFallbacks.push(pid);
     }
 
-    return { attempts, emptyFallbacks };
+    return { attempts, emptyFallbacks, withoutConsent };
   }
 }

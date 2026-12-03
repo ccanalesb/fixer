@@ -256,13 +256,13 @@ describe('transitions', () => {
     });
   });
 
-  it('refuses to retry a job that is not failed or cancelled', () => {
+  it('refuses to retry a job that is running or queued', () => {
     withDb((db) => {
       const jobId = createJob(db, 'catalog_sync', {});
       updateJobStatus(db, jobId, 'running');
       const outcome = transitionRetry(db, jobId);
       expect(outcome.edge).toBe('invalid');
-      expect(outcome.reason).toBe('Can only retry failed or cancelled jobs');
+      expect(outcome.reason).toBe('Can only retry failed, cancelled, paused or waiting jobs');
     });
   });
 
@@ -504,7 +504,7 @@ describe('POST /api/jobs/{job_id}/retry', () => {
     });
     const res = await send('POST', `/api/jobs/${jobId}/retry`);
     expect(res.status).toBe(400);
-    expect(await json(res)).toEqual({ error: 'Can only retry failed or cancelled jobs' });
+    expect(await json(res)).toEqual({ error: 'Can only retry failed, cancelled, paused or waiting jobs' });
   });
 
   it('404s an unknown id', async () => {

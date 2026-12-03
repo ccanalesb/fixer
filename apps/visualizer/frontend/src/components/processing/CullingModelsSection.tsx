@@ -28,8 +28,8 @@ import {
   CULLING_PROFILE_STAGE,
   CULLING_PROFILE_STAGE_HELP,
   CULLING_PROFILE_STAGE_HELP_FOLDER,
-  PROCESSING_PROVIDERS_ROUTE,
-  PROCESSING_PROVIDERS_STAGE_ROUTE,
+  AI_HELPERS_ADVANCED_ROUTE,
+  AI_HELPERS_STAGE_ROUTE,
   SCORE_FORECAST_CREATE_FROM_PERSPECTIVES,
   SCORE_FORECAST_EDIT_QUESTIONS,
   SCORE_FORECAST_HOW,
@@ -94,7 +94,7 @@ function ModelSummaryLine({ stage, view }: { stage: Stage; view: StageView }) {
   const model = view.saved.model
   const where = endpointLabel(view)
   const problem = view.on ? view.saved.usable.problem : null
-  const providersStageRoute = PROCESSING_PROVIDERS_STAGE_ROUTE(stage)
+  const providersStageRoute = AI_HELPERS_STAGE_ROUTE(stage)
 
   return (
     <div className="text-sm text-text-secondary">
@@ -245,7 +245,7 @@ function CullingModelsSectionInner() {
         <h4 className="text-sm font-semibold text-text">{CULLING_MODELS_SECTION}</h4>
         <p className="mt-1 text-sm text-text-secondary">
           {CULLING_MODELS_SECTION_LEAD}{' '}
-          <Link to={PROCESSING_PROVIDERS_ROUTE} className="text-accent underline">
+          <Link to={AI_HELPERS_ADVANCED_ROUTE} className="text-accent underline">
             Providers
           </Link>
           .

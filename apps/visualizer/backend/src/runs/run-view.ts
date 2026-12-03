@@ -10,10 +10,11 @@ import type { JobRow } from '../db/jobs/jobs.js';
 import { listRunPhotoKeys, runPhotosByDecision } from '../db/library/run-photos.js';
 import { RESUMED_AFTER_RESTART_META_KEY } from '../jobs/processor.js';
 import { SOURCE_UNAVAILABLE_META_KEY } from '../jobs/handlers/catalog-cache.js';
+import { readAiPause, readAiWait, type AiPause, type AiWait } from '../jobs/interruption.js';
 import { RUN_NAME_META_KEY, RUN_PHOTO_COUNT_META_KEY } from '../jobs/handlers/run-scope.js';
 import { selectKeysWithDescribeWork, selectKeysWithScoreWork } from '../jobs/handlers/work-keys.js';
 
-export type RunStatus = 'queued' | 'running' | 'stopped' | 'failed' | 'finished';
+export type RunStatus = 'queued' | 'running' | 'paused' | 'waiting' | 'stopped' | 'failed' | 'finished';
 
 /** Run types that decide photos, describe them, or score them. */
 const CULLS = new Set(['batch_analyze', 'batch_cull_photos_before_scoring']);
@@ -31,6 +32,10 @@ export function runStatusOf(job: Pick<JobRow, 'status'>): RunStatus {
       return 'queued';
     case 'running':
       return 'running';
+    case 'paused':
+      return 'paused';
+    case 'waiting':
+      return 'waiting';
     case 'cancelled':
       return 'stopped';
     case 'failed':
@@ -118,6 +123,10 @@ export interface RunView {
   photo_run: boolean;
   summary: RunSummary | null;
   follow_ups: RunFollowUp[];
+  /** Why a paused run paused. */
+  pause: AiPause | null;
+  /** What a waiting run waits for. */
+  wait: AiWait | null;
 }
 
 const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v : null);
@@ -171,6 +180,8 @@ export function buildRunView(
     photo_run: photoRun,
     summary,
     follow_ups: (opts.followUps ?? []).map((f) => ({ id: f.id, type: f.type, status: runStatusOf(f) })),
+    pause: status === 'paused' ? readAiPause(meta) : null,
+    wait: status === 'waiting' ? readAiWait(meta) : null,
   };
 }
 

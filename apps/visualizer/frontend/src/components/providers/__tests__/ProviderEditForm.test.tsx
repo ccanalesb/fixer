@@ -13,6 +13,8 @@ const baseProvider: Provider = {
   base_url: { from: 'literal', value: 'https://alpha.example/v1' },
   auth: { mode: 'bearer', has_key: true, secret_from: 'literal' },
   address_probe: null,
+  where: 'this_mac',
+  photo_consent_at: null,
 };
 
 describe('ProviderEditForm', () => {

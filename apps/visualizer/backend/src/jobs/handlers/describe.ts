@@ -32,10 +32,13 @@ import {
   readDescribeScoreCullSubObject,
 } from '../checkpoint.js';
 import type { JobRunner } from '../runner.js';
+import { RunInterruptedError } from '../interruption.js';
+import { aiFailureOf, type AiFailure } from '../../providers/ai-failure.js';
 import {
   asMetadata,
   cullStep,
   failureSeverityFromError,
+  settleJobError,
   mapPassProgress,
   OWN_JOB,
   readIntOrNull,
@@ -64,6 +67,8 @@ export interface DescribeAttempt {
   status: DescribeStatus;
   success: boolean;
   error: string | null;
+  /** Set when the AI helper failed rather than this photo: the run pauses or waits. */
+  aiFailure?: AiFailure | null;
 }
 
 /** A specific reason `describeMatchedImage` declined, for the job log. */
@@ -128,7 +133,12 @@ export async function describeSingleImage(
       error: diagnoseDescribeSkip(db, key, opts.force),
     };
   } catch (e) {
-    return { status: 'failed', success: false, error: e instanceof Error ? e.message : String(e) };
+    return {
+      status: 'failed',
+      success: false,
+      error: e instanceof Error ? e.message : String(e),
+      aiFailure: aiFailureOf(e),
+    };
   }
 }
 
@@ -278,11 +288,7 @@ export async function handleBatchDescribe(
       });
     });
   } catch (e) {
-    runner.failJob(
-      jobId,
-      e instanceof Error ? e.message : String(e),
-      failureSeverityFromError(e),
-    );
+    settleJobError(runner, jobId, e);
   }
 }
 
@@ -451,6 +457,7 @@ export async function runDescribePass(
   let consecutiveFailures = 0;
   let completed = 0;
   let stop = false;
+  let interruption: AiFailure | null = null;
 
   // Tracks how many images used an already-compressed preview instead of the original.
   const telemetry: DescribeTelemetry = { silentCompressionSkips: 0 };
@@ -517,6 +524,14 @@ export async function runDescribePass(
           runner.log(jobId, jobLogLevel(level), message),
       });
 
+      if (attempt.aiFailure) {
+        // Not this photo's failure: it stays to do, and the run pauses or waits.
+        if (!interruption) log('warning', `${key}: ${attempt.error}`);
+        interruption ??= attempt.aiFailure;
+        stop = true;
+        return;
+      }
+
       completed += 1;
       progress(
         progressFor(alreadyDone + completed),
@@ -560,6 +575,7 @@ export async function runDescribePass(
   }
   // `recordDone` may already have failed the job; do not overwrite that outcome.
   if (runner.hasFailed(jobId)) return null;
+  if (interruption) throw new RunInterruptedError(interruption);
 
   if (telemetry.silentCompressionSkips > 0) {
     log('info', `${telemetry.silentCompressionSkips} images already compressed, skipped.`);

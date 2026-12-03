@@ -40,7 +40,7 @@ import {
   SCORE_FORECAST_THRESHOLD_INVALID,
   CULLING_CHANGE_IN_PROVIDERS,
   CULLING_FIX_IN_PROVIDERS_LINK,
-  PROCESSING_PROVIDERS_STAGE_ROUTE,
+  AI_HELPERS_STAGE_ROUTE,
   STAGE_NO_QUESTIONS,
 } from '../../../constants/strings'
 import type { Job } from '../../../types/job'
@@ -214,7 +214,7 @@ describe('CullingModelsSection — settings model summary', () => {
     expect(profileRow()).toBeTruthy()
     expect(
       within(profileRow()).getByRole('link', { name: CULLING_CHANGE_IN_PROVIDERS }),
-    ).toHaveAttribute('href', PROCESSING_PROVIDERS_STAGE_ROUTE('culling_profile'))
+    ).toHaveAttribute('href', AI_HELPERS_STAGE_ROUTE('culling_profile'))
   })
 
   it('shows the short not-ready line when the stage is on but the model cannot run', async () => {
@@ -234,7 +234,7 @@ describe('CullingModelsSection — settings model summary', () => {
     expect(await within(profileRow()).findByText(/Its model isn't ready/)).toBeInTheDocument()
     expect(within(profileRow()).getByRole('link', { name: CULLING_FIX_IN_PROVIDERS_LINK })).toHaveAttribute(
       'href',
-      PROCESSING_PROVIDERS_STAGE_ROUTE('culling_profile'),
+      AI_HELPERS_STAGE_ROUTE('culling_profile'),
     )
   })
 })

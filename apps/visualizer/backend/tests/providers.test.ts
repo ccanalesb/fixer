@@ -163,6 +163,8 @@ describe('GET /api/providers/', () => {
         base_url: LOCAL_PROVIDER.base_url,
         auth: { mode: 'bearer', has_key: true, secret_from: 'literal' },
         address_probe: null,
+        where: 'this_mac',
+        photo_consent_at: null,
       },
       {
         id: 'cloud',
@@ -180,6 +182,8 @@ describe('GET /api/providers/', () => {
           env_set: false,
         },
         address_probe: null,
+        where: 'this_mac',
+        photo_consent_at: null,
       },
     ]);
   });

@@ -11,6 +11,7 @@ import { registerPackagedSpa } from './spa.js';
 import { HttpError } from './utils/responses.js';
 import { createOpenApiApp, openApiDoc } from './api/openapi.js';
 import { appModelsRoutes } from './api/app-models.js';
+import { aiHelpersRoutes } from './api/ai-helpers.js';
 import { descriptionsRoutes } from './api/descriptions.js';
 import { identityRoutes } from './api/identity.js';
 import { jobsRoutes } from './api/jobs.js';
@@ -64,6 +65,7 @@ export function createApp() {
   app.route('/api', cullingModelsRoutes);
   app.route('/api', scoreForecastQuestionsRoutes);
   app.route('/api', providersRoutes);
+  app.route('/api', aiHelpersRoutes);
   app.route('/api', reviewAndStartRoutes);
   app.route('/api', identityRoutes);
   app.route('/api/scores', scoresRoutes);

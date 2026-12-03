@@ -16,7 +16,8 @@ import {
 
 type Notice = { text: string; to: string; action: string; tone: 'done' | 'problem' }
 
-const ENDED = new Set<Job['status']>(['completed', 'failed'])
+/** Statuses that need the photographer to know, wherever they are. */
+const ENDED = new Set<Job['status']>(['completed', 'failed', 'paused'])
 
 /** A run that finishes, or stops on a problem, says so wherever the photographer is. */
 export function RunFinishNotice() {
@@ -29,9 +30,11 @@ export function RunFinishNotice() {
         setNotice({ text: RUN_NOTICE_RECOVERED, to: ACTIVITY_ROUTE, action: RUN_NOTICE_OPEN_ACTIVITY, tone: 'done' })
         return
       }
-      if (!ENDED.has(job.status) || seen.has(job.id)) return
+      // Once per outcome: a run that paused and later finished says both.
+      const seenKey = `${job.id}:${job.status}`
+      if (!ENDED.has(job.status) || seen.has(seenKey)) return
       if (job.metadata?.part_of_run || SINGLE_PHOTO_RUN_TYPES.has(job.type)) return
-      seen.add(job.id)
+      seen.add(seenKey)
       void RunsAPI.get(job.id)
         .then((run) =>
           setNotice({

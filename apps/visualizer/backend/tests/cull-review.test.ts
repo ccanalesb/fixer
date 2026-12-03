@@ -14,6 +14,7 @@ import { getCullProfile } from '../src/db/library/cull-profiles-read.js';
 import { saveProfileDefinition } from '../src/db/library/cull-profiles.js';
 import { factoryForecastQuestions, saveForecastQuestions } from '../src/db/library/score-forecast-questions.js';
 import { getJob, initJobsDb } from '../src/db/jobs/jobs.js';
+import { releaseWaitingJobs } from '../src/jobs/processor.js';
 import { getCullVerdict, upsertCullVerdict, type CullVerdictInput } from '../src/db/library/cull-verdicts.js';
 import { listCullUserActions, recordCullUserAction } from '../src/db/library/cull-user-actions.js';
 import { computePromptVersion } from '../src/vision/scoring-service.js';
@@ -251,7 +252,12 @@ describe('POST /api/cull/photos/keep', () => {
     seedVerdict(fx, filteredBase('filtered-send', 0.1, 'culling_profile'));
 
     const body = await json<KeepBody>(await post('/api/cull/photos/keep', ['filtered-send']));
-    expect(body).toEqual({ kept: ['filtered-send'], job_id: null, waiting_for_ai_helper: 1 });
+    expect(body).toMatchObject({ kept: ['filtered-send'], waiting_for_ai_helper: 1 });
+    const jobsDb = initJobsDb(jobsDbPath);
+    const waiting = getJob(jobsDb, body.job_id!)!;
+    jobsDb.close();
+    expect(waiting.status).toBe('waiting');
+    expect(waiting.metadata.ai_wait).toMatchObject({ reason: 'ai_helper' });
     const lib = new Database(fx.dbPath);
     expect(getCullVerdict(lib, 'filtered-send')!.verdict).toBe('passed');
     lib.close();
@@ -260,6 +266,30 @@ describe('POST /api/cull/photos/keep', () => {
     );
     expect(detail.decision).toBe('kept');
     expect(detail.needs_send_work).toBe(true);
+  });
+
+  it('gathers photos kept with no AI model into one waiting run, which goes on once an AI helper reads photos', async () => {
+    seedVerdict(fx, filteredBase('filtered-send', 0.1, 'culling_profile'));
+    seedVerdict(fx, filteredBase('filtered-low', 0.1, 'culling_profile'));
+    const first = await json<KeepBody>(await post('/api/cull/photos/keep', ['filtered-send']));
+    const second = await json<KeepBody>(await post('/api/cull/photos/keep', ['filtered-low']));
+    expect(second.job_id).toBe(first.job_id);
+
+    const jobsDb = initJobsDb(jobsDbPath);
+    try {
+      expect((getJob(jobsDb, first.job_id!)!.metadata as { image_keys: string[] }).image_keys).toEqual([
+        'filtered-send',
+        'filtered-low',
+      ]);
+      expect(await releaseWaitingJobs(jobsDb, { aiHelperReady: async () => false })).toEqual([]);
+      expect(getJob(jobsDb, first.job_id!)!.status).toBe('waiting');
+      expect(await releaseWaitingJobs(jobsDb, { aiHelperReady: async () => true })).toEqual([first.job_id]);
+      const released = getJob(jobsDb, first.job_id!)!;
+      expect(released.status).toBe('pending');
+      expect(released.metadata.ai_wait).toBeUndefined();
+    } finally {
+      jobsDb.close();
+    }
   });
 
   it('queues the missing description and score when an AI helper reads photos', async () => {
