@@ -6264,6 +6264,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/providers/{provider_id}/models/offered": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    provider_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The models the provider's server lists, asked now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProviderOfferedModelsResponse"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/providers/{provider_id}/models/{model_id}": {
         parameters: {
             query?: never;
@@ -6849,6 +6904,94 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["NoNewShootError"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/review-and-start/archive-rest/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The last run's choices on the whole archive, and what they would do */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ArchiveRestResponse"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/review-and-start/archive-rest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Draft kept: the last run's choices on the whole archive */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkRequestResponse"];
                     };
                 };
                 /** @description Unprocessable Content */
@@ -9259,6 +9402,11 @@ export interface components {
             vision?: boolean | null;
             image_refused_reason?: string | null;
         };
+        ProviderOfferedModelsResponse: {
+            answers: boolean;
+            models: string[];
+            error: string | null;
+        };
         AiHelpersStatus: {
             describe: {
                 provider_id: string | null;
@@ -9307,7 +9455,7 @@ export interface components {
         WorkRequestResponse: {
             request: components["schemas"]["WorkRequest"];
             /** @enum {string} */
-            source: "draft" | "last" | "default";
+            source: "draft" | "same_as_last" | "last" | "default";
         };
         WorkRequest: {
             scope: components["schemas"]["WorkScope"];
@@ -9446,6 +9594,10 @@ export interface components {
             error: string;
             /** @enum {string} */
             code: "no_new_shoot";
+        };
+        ArchiveRestResponse: {
+            request: components["schemas"]["WorkRequest"];
+            plan: components["schemas"]["WorkPlan"];
         };
         NoCheckedPhotosError: {
             error: string;
