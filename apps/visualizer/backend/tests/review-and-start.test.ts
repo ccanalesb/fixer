@@ -1,0 +1,270 @@
+/**
+ * `/api/review-and-start`: one request with its scope, capabilities and models; its plan before it runs;
+ * a draft that outlives the session; and a start that becomes one job and prefills the next request.
+ */
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createApp } from '../src/app.js';
+import { getJob, initJobsDb } from '../src/db/jobs/jobs.js';
+import { insertProviderModel } from '../src/db/jobs/provider-models.js';
+import { listPerspectives } from '../src/db/library/scores.js';
+import { openLibraryDb } from '../src/db/connection.js';
+import { computePromptVersion } from '../src/vision/scoring-service.js';
+import { DEFAULT_WORK_REQUEST, type WorkRequest } from '../src/review-and-start/request.js';
+import type { WorkPlan } from '../src/review-and-start/plan.js';
+import { LibraryFixture } from './helpers/library-fixture.js';
+import { LOCAL_PROVIDER, writeNewShapeProviders } from './helpers/provider-config.js';
+
+let fx: LibraryFixture;
+let dir: string;
+let server: Server | null = null;
+
+const json = async <T>(res: Response): Promise<T> => (await res.json()) as T;
+const send = (app: ReturnType<typeof createApp>, method: string, path: string, body?: unknown) =>
+  app.request(`/api/review-and-start${path}`, {
+    method,
+    headers: { 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+
+const FOLDER = '/Volumes/Photos/2026/Oct 24 Street';
+
+function folderRequest(over: Partial<WorkRequest> = {}): WorkRequest {
+  return {
+    ...DEFAULT_WORK_REQUEST,
+    scope: { kind: 'folder', folder: FOLDER, date_filter: null, image_keys: null, label: null },
+    ...over,
+  };
+}
+
+/** A provider whose `/models` answers. */
+async function answeringProvider(): Promise<string> {
+  server = createServer((_req, res) => {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ data: [{ id: 'small' }] }));
+  });
+  await new Promise<void>((resolve) => server!.listen(0, '127.0.0.1', resolve));
+  return `http://127.0.0.1:${(server!.address() as AddressInfo).port}/v1`;
+}
+
+function useProvider(baseUrl: string): void {
+  const providersPath = join(dir, 'providers.json');
+  writeNewShapeProviders(providersPath, {
+    providers: { local: { ...LOCAL_PROVIDER, base_url: { from: 'literal', value: baseUrl } } },
+    defaults: { description: { provider: 'local', model: 'small' } },
+    fallback_order: ['local'],
+  });
+  process.env.LT_PROVIDERS_JSON = providersPath;
+  const db = initJobsDb(join(dir, 'visualizer.db'));
+  insertProviderModel(db, {
+    providerId: 'local',
+    modelId: 'small',
+    modelName: 'Small',
+    origin: 'config',
+    acceptsImages: true,
+    refusedReason: null,
+  });
+  db.close();
+}
+
+/** 412 photos in the folder, 100 of them described and 50 scored on every active perspective; 7 elsewhere. */
+function seedShoot(): void {
+  for (let i = 0; i < 412; i++) fx.addImage({ key: `s${i}`, filepath: `${FOLDER}/IMG_${i}.jpg`, date_taken: '2026-10-24' });
+  for (let i = 0; i < 7; i++) fx.addImage({ key: `o${i}`, filepath: `${FOLDER} B/IMG_${i}.jpg` });
+  for (let i = 0; i < 100; i++) {
+    fx.exec(
+      "INSERT INTO image_descriptions (image_key, image_type, summary, model_used, described_at) VALUES (?, 'catalog', 'x', 'small', '2026-10-25')",
+      `s${i}`,
+    );
+  }
+  const db = openLibraryDb(fx.dbPath);
+  const perspectives = listPerspectives(db, { activeOnly: true });
+  db.close();
+  for (let i = 0; i < 50; i++) {
+    fx.addScores(
+      ...perspectives.map((p) => ({
+        image_key: `s${i}`,
+        perspective_slug: p.slug,
+        score: 7,
+        prompt_version: computePromptVersion(p),
+      })),
+    );
+  }
+}
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'lt-review-start-'));
+  const configPath = join(dir, 'config.yaml');
+  writeFileSync(configPath, `app_models_dir: ${join(dir, 'models')}\ncatalog_path: /somewhere/catalog.lrcat\n`);
+  process.env.LT_CONFIG_YAML = configPath;
+  process.env.DATABASE_PATH = join(dir, 'visualizer.db');
+  fx = new LibraryFixture().seedFactoryDefaults().activate();
+});
+
+afterEach(async () => {
+  if (server) await new Promise<void>((resolve) => server!.close(() => resolve()));
+  server = null;
+  delete process.env.LT_CONFIG_YAML;
+  delete process.env.LT_PROVIDERS_JSON;
+  delete process.env.DATABASE_PATH;
+  delete process.env.LIBRARY_DB;
+  fx.cleanup();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+describe('the plan for a folder', () => {
+  it('counts the photos, what is already described or scored, what is new, the models and an estimate', async () => {
+    useProvider(await answeringProvider());
+    seedShoot();
+    const app = createApp();
+    const res = await send(app, 'POST', '/plan', folderRequest());
+    expect(res.status).toBe(200);
+    const plan = await json<WorkPlan>(res);
+    expect(plan.photos).toBe(412);
+    expect(plan.describe).toMatchObject({ chosen: true, reused: 100, new: 312 });
+    expect(plan.score).toMatchObject({ chosen: true, reused: 50, new: 362 });
+    expect(plan.describe.model).toEqual({ provider_id: 'local', provider_name: 'Local', model: 'small', for_this_run: false });
+    expect(plan.score.model.model).toBe('small');
+    expect(plan.score.perspectives.length).toBeGreaterThan(0);
+    expect(plan.describe.readiness.ready).toBe(true);
+    expect(plan.ready).toBe(true);
+    expect(plan.estimate.basis).toBe('typical');
+    expect(plan.estimate.seconds).toBeGreaterThan(0);
+  });
+
+  it('names the model chosen for this run only', async () => {
+    useProvider(await answeringProvider());
+    seedShoot();
+    const plan = await json<WorkPlan>(
+      await send(createApp(), 'POST', '/plan', folderRequest({ model: { provider_id: 'local', model: 'other' } })),
+    );
+    expect(plan.describe.model).toMatchObject({ model: 'other', for_this_run: true });
+  });
+
+  it('redoing descriptions counts every photo in the folder as new', async () => {
+    useProvider(await answeringProvider());
+    seedShoot();
+    const plan = await json<WorkPlan>(
+      await send(createApp(), 'POST', '/plan', folderRequest({ redo: { cull: false, describe: true, score: false } })),
+    );
+    expect(plan.describe).toMatchObject({ reused: 0, new: 412 });
+  });
+
+  it('a describe model that is not answering says so on its line and blocks the start', async () => {
+    useProvider('http://127.0.0.1:1/v1');
+    seedShoot();
+    const app = createApp();
+    const plan = await json<WorkPlan>(await send(app, 'POST', '/plan', folderRequest()));
+    expect(plan.describe.readiness).toMatchObject({ ready: false, repair: 'ai_helpers' });
+    expect(plan.describe.readiness.message).toMatch(/^Local is not answering/);
+    expect(plan.ready).toBe(false);
+
+    const start = await send(app, 'POST', '/start', { request: folderRequest() });
+    expect(start.status).toBe(409);
+    expect(await json<{ code: string }>(start)).toMatchObject({ code: 'not_ready' });
+  });
+
+  it('with culling on, says the culling profile has no model yet, and what culling would check', async () => {
+    useProvider(await answeringProvider());
+    fx.cullingStagesOn().addForecastQuestions();
+    seedShoot();
+    const plan = await json<WorkPlan>(await send(createApp(), 'POST', '/plan', folderRequest()));
+    expect(plan.cull).toMatchObject({ on: true, forecast: true, reused: 0, new: 362 });
+    expect(plan.cull.profiles.length).toBeGreaterThan(0);
+    expect(plan.cull.profiles[0]!.version).toBeGreaterThan(0);
+    expect(plan.cull.readiness).toMatchObject({ ready: false, message: 'The culling profile has no model yet.', repair: 'ai_helpers' });
+    expect(plan.ready).toBe(false);
+  });
+
+  it('a provider that is turned off can be turned back on in place', async () => {
+    const providersPath = join(dir, 'providers.json');
+    writeNewShapeProviders(providersPath, {
+      providers: { local: { ...LOCAL_PROVIDER, enabled: false } },
+      defaults: { description: { provider: 'local', model: 'small' } },
+      fallback_order: ['local'],
+    });
+    process.env.LT_PROVIDERS_JSON = providersPath;
+    seedShoot();
+    const plan = await json<WorkPlan>(await send(createApp(), 'POST', '/plan', folderRequest()));
+    expect(plan.describe.readiness).toMatchObject({ ready: false, repair: 'turn_provider_on', provider_id: 'local' });
+  });
+});
+
+describe('the draft', () => {
+  it('is the request as it was left, after leaving and quitting', async () => {
+    useProvider(await answeringProvider());
+    const edited = folderRequest({ score: false, min_rating: 3, max_workers: 2 });
+    expect((await send(createApp(), 'PUT', '/draft', edited)).status).toBe(200);
+
+    // A new app over the same library is Fixer opened again.
+    const back = await json<{ request: WorkRequest; source: string }>(await send(createApp(), 'GET', ''));
+    expect(back).toEqual({ request: edited, source: 'draft' });
+  });
+
+  it('opens with Fixer defaults when nothing was started or left', async () => {
+    const res = await json<{ request: WorkRequest; source: string }>(await send(createApp(), 'GET', ''));
+    expect(res).toEqual({ request: DEFAULT_WORK_REQUEST, source: 'default' });
+  });
+});
+
+describe('start', () => {
+  it('becomes one job over the folder, clears the draft, and its choices prefill the next request', async () => {
+    useProvider(await answeringProvider());
+    seedShoot();
+    const app = createApp();
+    const request = folderRequest({ perspective_slugs: null, max_workers: 3 });
+    await send(app, 'PUT', '/draft', request);
+
+    const res = await send(app, 'POST', '/start', { request });
+    expect(res.status).toBe(201);
+    const { job } = await json<{ job: { id: string; type: string } }>(res);
+    expect(job.type).toBe('batch_analyze');
+    const db = initJobsDb(join(dir, 'visualizer.db'));
+    const stored = getJob(db, job.id);
+    db.close();
+    expect(stored?.metadata).toMatchObject({ folder: FOLDER, whole_scope: true, max_workers: 3, force_describe: false });
+
+    const next = await json<{ request: WorkRequest; source: string }>(await send(app, 'GET', ''));
+    expect(next).toEqual({ request, source: 'last' });
+  });
+
+  it('a single stage from Advanced runs only that capability', async () => {
+    useProvider(await answeringProvider());
+    seedShoot();
+    const res = await send(createApp(), 'POST', '/start', { request: folderRequest(), stage: 'describe' });
+    expect(res.status).toBe(201);
+    expect((await json<{ job: { type: string } }>(res)).job.type).toBe('batch_describe');
+  });
+});
+
+describe('folders', () => {
+  it('lists each folder holding photos with its count', async () => {
+    seedShoot();
+    const res = await json<{ folders: { path: string; label: string; photos: number }[] }>(
+      await send(createApp(), 'GET', '/folders'),
+    );
+    expect(res.folders).toEqual([
+      { path: FOLDER, label: 'Oct 24 Street', photos: 412 },
+      { path: `${FOLDER} B`, label: 'Oct 24 Street B', photos: 7 },
+    ]);
+  });
+});
+
+describe('a run over a folder', () => {
+  it('selects every photo in the folder, described or not, and none from a sibling folder', async () => {
+    seedShoot();
+    const { selectDescribeCandidates } = await import('../src/jobs/handlers/describe.js');
+    const { jobForRequest } = await import('../src/review-and-start/request.js');
+    const { metadata } = jobForRequest(folderRequest());
+    const db = openLibraryDb(fx.dbPath, { readonly: true });
+    const runner = { log: () => undefined } as unknown as Parameters<typeof selectDescribeCandidates>[0];
+    const selection = selectDescribeCandidates(runner, 'job', db, metadata, false);
+    db.close();
+    expect(selection).toHaveLength(412);
+    expect(selection.every(([k]) => k.startsWith('s'))).toBe(true);
+  });
+});

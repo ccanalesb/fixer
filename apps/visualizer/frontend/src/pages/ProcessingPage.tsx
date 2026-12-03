@@ -1,7 +1,6 @@
 import { Suspense, useCallback, useState, useTransition } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Tabs, Tab } from '../components/ui/Tabs';
-import { AnalyzeTab } from '../components/processing/AnalyzeTab';
 import { CatalogCacheTab } from '../components/processing/CatalogCacheTab';
 import { JobQueueTab } from '../components/processing/JobQueueTab';
 import { JobsHealthBanner } from '../components/processing/JobsHealthBanner';
@@ -14,10 +13,14 @@ import { useJobSocket } from '../hooks/useJobSocket';
 import { usePageTab } from '../hooks/usePageTab';
 import { JobsAPI } from '../services/api';
 import { ErrorBoundary, ErrorState, cullingChanged, keys, catalogCacheChanged, perspectivesChanged, providersChanged, retryJobsList, useQuery } from '../data';
-import { AnalyzeOptionsProvider } from '../stores/analyzeOptionsContext';
 import { PROCESSING_TAB_IDS, usePageUiStore } from '../stores/pageUiStore';
 import {
-  TAB_ANALYZE,
+  REVIEW_AND_START_OPEN,
+  REVIEW_AND_START_RETURN_PARAM,
+  REVIEW_AND_START_RETURN_VALUE,
+  REVIEW_AND_START_ROUTE,
+  RS_RETURN_BACK,
+  RS_RETURN_NOTICE,
   TAB_CULL,
   TAB_PERSPECTIVES,
   TAB_CATALOG_CACHE,
@@ -75,12 +78,17 @@ function JobQueueTabWithData({
 
 export function ProcessingPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  // Read once: the tab sync below rewrites the query string to the tab alone.
+  const [fromReviewAndStart, setFromReviewAndStart] = useState(
+    () => new URLSearchParams(location.search).get(REVIEW_AND_START_RETURN_PARAM) === REVIEW_AND_START_RETURN_VALUE,
+  );
   const processingTab = usePageUiStore((s) => s.processingTab);
   const setProcessingTab = usePageUiStore((s) => s.setProcessingTab);
   const { activeTab, handleTabChange } = usePageTab({
     pagePath: '/processing',
     tabIds: PROCESSING_TAB_IDS,
-    defaultTab: 'analyze',
+    defaultTab: 'cull',
     storedTab: processingTab,
     setStoredTab: setProcessingTab,
   });
@@ -99,23 +107,6 @@ export function ProcessingPage() {
   }, [navigate]);
 
   const tabs: Tab[] = [
-    {
-      id: 'analyze',
-      label: TAB_ANALYZE,
-      content: (
-        <ErrorBoundary
-          fallback={({ error, reset }) => (
-            <ErrorState error={error} reset={reset} title="Could not load analyze tab" />
-          )}
-        >
-          <Suspense fallback={tabSuspenseFallback}>
-            <AnalyzeOptionsProvider>
-              <AnalyzeTab />
-            </AnalyzeOptionsProvider>
-          </Suspense>
-        </ErrorBoundary>
-      ),
-    },
     {
       id: 'cull',
       label: TAB_CULL,
@@ -229,12 +220,38 @@ export function ProcessingPage() {
 
   return (
     <div>
-      <div className="mb-6">
-        <h1 className="text-section text-text mb-2">{NAV_PROCESSING}</h1>
-        <p className="text-text-secondary">
-          Descriptions, scoring, catalog cache management, and job monitoring
-        </p>
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-section text-text mb-2">{NAV_PROCESSING}</h1>
+          <p className="text-text-secondary">
+            Descriptions, scoring, catalog cache management, and job monitoring
+          </p>
+        </div>
+        <Link
+          to={REVIEW_AND_START_ROUTE}
+          className="rounded-base border-2 border-accent px-4 py-2 text-sm font-semibold text-white shadow-sm"
+          style={{ backgroundColor: 'var(--color-accent)' }}
+        >
+          {REVIEW_AND_START_OPEN}
+        </Link>
       </div>
+
+      {fromReviewAndStart ? (
+        <div
+          className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-card border border-accent/25 bg-accent-light p-4"
+          role="status"
+        >
+          <p className="text-sm text-text">{RS_RETURN_NOTICE}</p>
+          <div className="flex gap-2">
+            <Link to={REVIEW_AND_START_ROUTE} className="text-sm font-semibold text-accent underline">
+              {RS_RETURN_BACK}
+            </Link>
+            <Button variant="ghost" size="sm" type="button" onClick={() => setFromReviewAndStart(false)}>
+              Dismiss
+            </Button>
+          </div>
+        </div>
+      ) : null}
 
       <JobsHealthBanner />
 
