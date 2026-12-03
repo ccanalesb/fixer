@@ -27,6 +27,8 @@ export interface FolderSyncRankingSignals {
   metadata_changed: number;
   moved: number;
   newly_gone: number;
+  /** Photos marked missing that were found again unchanged. */
+  returned?: number;
 }
 
 export function noteRankingStaleAfterFolderSync(db: Db, report: FolderSyncRankingSignals): void {
@@ -35,7 +37,8 @@ export function noteRankingStaleAfterFolderSync(db: Db, report: FolderSyncRankin
     report.changed > 0 ||
     report.metadata_changed > 0 ||
     report.moved > 0 ||
-    report.newly_gone > 0
+    report.newly_gone > 0 ||
+    (report.returned ?? 0) > 0
   ) {
     libraryWrite(db, () => markChangedSinceRanking(db));
   }

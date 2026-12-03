@@ -39,7 +39,7 @@ import { libraryWrite } from '../../db/library/write.js';
 import { listCatalogKeysNeedingClipEmbedding } from '../../db/library/embeddings.js';
 import { fingerprintCatalogCacheBuild } from '../checkpoint.js';
 import type { JobRunner } from '../runner.js';
-import { runCatalogSyncPass, type CatalogSyncStageResult } from './catalog.js';
+import { missingCatalogSourcePath, runCatalogSyncPass, type CatalogSyncStageResult } from './catalog.js';
 import {
   asMetadata,
   failureSeverityFromError,
@@ -378,17 +378,22 @@ async function runCacheStages(
     return true;
   };
 
+  /** Stop on a source that is not there. Returns null so the stage is not recorded as done. */
+  const stopSourceMissing = (path: string): null => {
+    runner.mergeMetadata(jobId, { [SOURCE_UNAVAILABLE_META_KEY]: path });
+    runner.failJob(jobId, sourceUnavailableMessage(path), 'warning');
+    return null;
+  };
+
   banner('chain_start sync→embed→stack_detect→catalog_similarity');
 
   runner.setCurrentStep(jobId, 'Catalog sync');
   const sync = await stageOnce('sync', stages.sync, async () => {
     banner('stage=sync status=start');
     const fresh = await runCatalogSyncPass(runner, jobId, metadata, db, stages.sync);
-    // Not recorded as done: a retry after the drive is back must read it again.
+    // A retry after the drive is back must read it again.
     if (fresh?.missing_path !== undefined && opts.stopWhenSourceMissing) {
-      runner.mergeMetadata(jobId, { [SOURCE_UNAVAILABLE_META_KEY]: fresh.missing_path });
-      runner.failJob(jobId, sourceUnavailableMessage(fresh.missing_path), 'warning');
-      return null;
+      return stopSourceMissing(fresh.missing_path);
     }
     return fresh;
   });
@@ -405,10 +410,13 @@ async function runCacheStages(
   // Each stage reads `force` under its own name, because a chain re-run usually
   // means "re-embed" or "re-stack", not both.
   runner.setCurrentStep(jobId, 'Embedding');
-  const embed = await stageOnce('embed', stages.embed, () => {
+  const embed = await stageOnce('embed', stages.embed, async () => {
     banner('stage=embed status=start');
     const embedMetadata = { ...metadata, image_type: 'catalog', force: metadata['force_embed'] };
-    return runEmbedPass(runner, jobId, embedMetadata, db, { ...stages.embed, shouldYield: runQueued });
+    const fresh = await runEmbedPass(runner, jobId, embedMetadata, db, { ...stages.embed, shouldYield: runQueued });
+    // Previews of a folder that went away mid-stage fail one by one; that is the drive, not the photos.
+    const gone = fresh !== null && opts.stopWhenSourceMissing ? missingCatalogSourcePath(metadata) : null;
+    return gone === null ? fresh : stopSourceMissing(gone);
   });
   if (embed === null || embed === undefined) return null;
   banner(
