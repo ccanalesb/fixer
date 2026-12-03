@@ -1672,7 +1672,7 @@ export const CRITERIA_PROFILES_LEAD =
 export const CRITERIA_PROFILE_ACTIVE = (name: string) => `${name} active`
 export const CRITERIA_ACTIVE = 'Active'
 export const CRITERIA_OFF = 'Off'
-export const CRITERIA_NOT_MEASURED = 'Not measured'
+export const CRITERIA_NOT_MEASURED = 'Not measured against AI scores'
 export const CRITERIA_EDIT = 'Edit'
 export const CRITERIA_EDIT_RUBRIC = 'Edit rubric'
 export const CRITERIA_DUPLICATE = 'Duplicate'
@@ -1729,6 +1729,7 @@ export const CRITERIA_SAVE_NOTE =
   'Saving makes a new version and applies from the next run. Photos already checked keep their decision until you apply it to them.'
 export const CRITERIA_SAVED = (what: string) =>
   `${what} saved. It applies from the next run; photos already checked keep their decision.`
+export const CRITERIA_SAVED_OFF = (what: string) => `${what} saved. It is off: it applies from the first run after you turn it on.`
 export const CRITERIA_SAVED_SETUP = 'Saved. It applies from the next run; photos already checked keep their decision.'
 export const CRITERIA_APPLY = 'Apply to photos already checked…'
 export const CRITERIA_CLOSE = 'Close'

@@ -78,6 +78,7 @@ import {
   CRITERIA_SAVE,
   CRITERIA_SAVE_NOTE,
   CRITERIA_SAVED,
+  CRITERIA_SAVED_OFF,
   CRITERIA_SAVED_SETUP,
   CRITERIA_SAVED_WITH_FORECAST,
   CRITERIA_SAVING,
@@ -171,6 +172,8 @@ function CriteriaPageInner({ embedded }: { embedded: boolean }) {
   const follow = editing?.kind === 'perspective' && dirty && effect ? effect.forecast_questions : []
   const offersUpdate = follow.some((f) => f.after !== null)
   const mustChoose = offersUpdate && followChoice === null
+  const updatesForecast = offersUpdate && followChoice === 'update'
+  const impact = updatesForecast && effect?.with_forecast_update ? { ...effect, ...effect.with_forecast_update } : effect
 
   useEffect(() => {
     const id = location.hash.slice(1)
@@ -210,11 +213,7 @@ function CriteriaPageInner({ embedded }: { embedded: boolean }) {
     setError(null)
     setFieldErrors([])
     try {
-      const { version, forecast_version } = await CriteriaAPI.save(
-        draft,
-        editingNote(editing),
-        offersUpdate && followChoice === 'update',
-      )
+      const { version, forecast_version } = await CriteriaAPI.save(draft, editingNote(editing), updatesForecast)
       const label =
         editing.kind === 'culling_profile'
           ? editing.content.name
@@ -227,8 +226,10 @@ function CriteriaPageInner({ embedded }: { embedded: boolean }) {
             ? CRITERIA_SAVED_SETUP
             : forecast_version !== null
               ? CRITERIA_SAVED_WITH_FORECAST(`${label} v${version}`, forecast_version)
-              : CRITERIA_SAVED(`${label} v${version}`),
-        redecideOnly: effect !== null && effect.instant !== null && effect.answers_needed === 0 && effect.scores_needed === 0,
+              : editing.kind === 'culling_profile' && !overview.setup.active_profiles.includes(editing.subject)
+                ? CRITERIA_SAVED_OFF(`${label} v${version}`)
+                : CRITERIA_SAVED(`${label} v${version}`),
+        redecideOnly: impact !== null && impact.instant !== null && impact.answers_needed === 0 && impact.scores_needed === 0,
         perspective: editing.kind === 'perspective' ? editing.subject : null,
       })
       setEditing(null)
@@ -304,7 +305,7 @@ function CriteriaPageInner({ embedded }: { embedded: boolean }) {
       {editingNote(editing) ? (
         <p className="rounded-base bg-accent-light px-3 py-2 text-sm text-text">{CRITERIA_LOADED_NOTE(editingNote(editing)!)}</p>
       ) : null}
-      {dirty ? <ImpactBox effect={effect} error={effectError} /> : null}
+      {dirty ? <ImpactBox effect={impact} error={effectError} /> : null}
       <ForecastFollow follow={follow} choice={followChoice} onChoose={setFollowChoice} />
       {error ? (
         <p className="text-sm text-error" role="alert">
@@ -362,7 +363,7 @@ function CriteriaPageInner({ embedded }: { embedded: boolean }) {
                 size="sm"
                 variant="primary"
                 disabled={applying}
-                onClick={() => void apply({ run_id: checked.job_id, redecide_only: saved.redecideOnly, perspective_slug: saved.perspective })}
+                onClick={() => void apply({ run_id: null, redecide_only: saved.redecideOnly, perspective_slug: saved.perspective })}
               >
                 {CRITERIA_APPLY}
               </Button>
@@ -624,7 +625,7 @@ function CriteriaPageInner({ embedded }: { embedded: boolean }) {
                     <Badge>{CRITERIA_UP_TO_DATE}</Badge>
                   )}
                 </div>
-                <MadeUnder madeUnder={checked.made_under} runId={checked.job_id} />
+                <MadeUnder madeUnder={checked.made_under} runId={null} />
               </div>
             )}
           </Card>

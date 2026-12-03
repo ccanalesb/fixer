@@ -241,3 +241,66 @@ describe('CullingTab — Keep in any AI state', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })
+
+describe('CullingTab — profile readings', () => {
+  const dims = (levels: { level: number; fails: boolean; strong: boolean }[]) => [
+    { slug: 'impact', name: 'Immediate impact', levels },
+    { slug: 'structure', name: 'Visual structure', levels },
+  ]
+
+  function withProfile(level_sets: { id: string; dimensions: ReturnType<typeof dims> }[]) {
+    vi.spyOn(CullAPI, 'photoDetail').mockResolvedValue({
+      image_key: KEY,
+      filename: 'photo.jpg',
+      verdict: 'passed',
+      sent_by_hand: false,
+      completion: 'none',
+      needs_send_work: false,
+      score_forecast: [],
+      profile: { slug: 'default', name: 'Default culling profile', level_sets },
+      user_actions: [],
+      filtered_by: null,
+      score_forecast_p8: null,
+      decision: 'kept',
+      decided_by: 'culling_profile',
+      decided_by_profile: 'Default culling profile',
+      criterion: null,
+    })
+  }
+
+  beforeEach(() => {
+    deleteMatching(() => true)
+    mockGet.mockReset()
+    mockGet.mockResolvedValue(frame({ verdict: 'ok', flagged: false, restore_tier: null, instrument: null }))
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+    deleteMatching(() => true)
+  })
+
+  function renderWithVerdict() {
+    render(
+      <MemoryRouter>
+        <Suspense fallback={null}>
+          <CullingTab imageKey={KEY} showVerdict />
+        </Suspense>
+      </MemoryRouter>,
+    )
+  }
+
+  it('shows the level each question was answered at', async () => {
+    withProfile([{ id: '7', dimensions: dims([{ level: 2, fails: true, strong: false }]) }])
+    renderWithVerdict()
+    expect(await screen.findByText('Profile readings')).toBeInTheDocument()
+    expect(screen.getAllByText('2')).toHaveLength(2)
+  })
+
+  it('shows no table when no question has an answer', async () => {
+    withProfile([{ id: '7', dimensions: dims([]) }])
+    renderWithVerdict()
+    expect(await screen.findByRole('button', { name: 'Set aside' })).toBeInTheDocument()
+    expect(screen.queryByText('Profile readings')).not.toBeInTheDocument()
+  })
+})

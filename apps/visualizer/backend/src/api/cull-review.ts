@@ -15,7 +15,7 @@ import { readCurrentStages } from '../cull/stages.js';
 import { getCurrentPipelineSetting } from '../db/library/cull-pipeline.js';
 import { getCullVerdict } from '../db/library/cull-verdicts.js';
 import { getCullReviewSummary, listCullReviewPhotos } from '../db/library/cull-review.js';
-import { loadCurrentStageAnswers } from '../db/library/cull-stages.js';
+import { loadCurrentStageAnswers, loadStageAnswersAt } from '../db/library/cull-stages.js';
 import { getForecastQuestions } from '../db/library/score-forecast-questions.js';
 import { listPerspectives } from '../db/library/scores.js';
 import {
@@ -297,8 +297,11 @@ cullReviewRoutes.openapi(detailRoute, (c) => {
   const v = getCullVerdict(db, imageKey);
   if (!image && !v) return errorNotFound(c, 'image');
   const { pipeline: pipe, stages } = readCurrentStages(db);
-  const answers = loadCurrentStageAnswers(db, stages, [imageKey]).get(imageKey) ?? {};
-  const profile = resolveFilteringProfile(db, v?.filtered_by_stage_key ?? null, pipelineFallbackProfile(db));
+  // The answers the photo was decided with; a decision made before verdicts named their stage versions reads the current ones.
+  const answers = v
+    ? { ...loadCurrentStageAnswers(db, stages, [imageKey]).get(imageKey), ...loadStageAnswersAt(db, imageKey, v.stage_version_ids) }
+    : {};
+  const profile = v ? resolveFilteringProfile(db, v.filtered_by_stage_key, pipelineFallbackProfile(db)) : null;
   const profileBlock = profile
     ? buildProfileRowReadout(profile, profile.definition, profile.rule, answers)
     : { slug: '', name: '', level_sets: [] };

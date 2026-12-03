@@ -18,6 +18,7 @@ import { readStoredStageModelIds } from '../db/library/cull-stages.js';
 import { rolledBack } from '../db/library/write.js';
 import { canonicalJson } from '../utils/canonical-json.js';
 import { listCullProfiles } from '../db/library/cull-profiles-read.js';
+import { currentCriterionVersion } from '../db/library/criterion-versions.js';
 import { seedCullingDefaults } from '../db/library/cull-profiles.js';
 import { listCulledImageKeys } from '../db/library/cull-verdicts.js';
 import { listPerspectives } from '../db/library/scores.js';
@@ -278,20 +279,16 @@ export async function planWorkRequest(db: Db, request: WorkRequest): Promise<Wor
         ? undecided.length
         : undecided.filter((k) => withWork.has(k)).length;
   }
-  const all = listCullProfiles(db);
+  const all = listCullProfiles(db).map((p) => ({
+    slug: p.slug,
+    name: p.name,
+    version: currentCriterionVersion(db, 'culling_profile', p.slug)?.version ?? p.version,
+  }));
   const profiles = on.culling_profile
-    ? config.culling_profiles.flatMap((c) => {
-        const p = all.find((x) => x.slug === c.profile_slug);
-        return p ? [{ slug: p.slug, name: p.name, version: p.version }] : [];
-      })
+    ? config.culling_profiles.flatMap((c) => all.filter((p) => p.slug === c.profile_slug))
     : [];
   const choosable = current.culling_profiles_enabled
-    ? all.map((p) => ({
-        slug: p.slug,
-        name: p.name,
-        version: p.version,
-        active: current.culling_profiles.some((c) => c.profile_slug === p.slug),
-      }))
+    ? all.map((p) => ({ ...p, active: current.culling_profiles.some((c) => c.profile_slug === p.slug) }))
     : [];
   const stageReadinesses = [
     stageReadiness('culling_profile', resolved.culling_profile),
