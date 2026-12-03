@@ -473,6 +473,8 @@ export interface paths {
                     decision?: "kept" | "set_aside" | "not_checked";
                     why?: "you" | "culling_profile" | "score_forecast";
                     kept_by_you?: "true" | "false";
+                    worth_showing?: "true";
+                    strongest_for?: string;
                 };
                 header?: never;
                 path?: never;
@@ -531,6 +533,8 @@ export interface paths {
                     decision?: "kept" | "set_aside" | "not_checked";
                     why?: "you" | "culling_profile" | "score_forecast";
                     kept_by_you?: "true" | "false";
+                    worth_showing?: "true";
+                    strongest_for?: string;
                 };
                 header?: never;
                 path?: never;
