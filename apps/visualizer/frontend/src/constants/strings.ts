@@ -705,7 +705,7 @@ export const CATALOG_CACHE_PIPELINE_JOB_QUEUED = (label: string) =>
 export const CATALOG_CACHE_STACK_DETECT_HELPER =
   'Group burst-shot catalog images into stacks by date so only the representative frame is described and scored.'
 export const CATALOG_CACHE_SIMILARITY_HELPER =
-  'Materialize catalog-to-catalog similarity groups for review (preview shown above).'
+  'Find groups of similar photos across the archive.'
 
 /** Last-run badge labels rendered next to each trigger.
  *
@@ -717,17 +717,6 @@ export const CATALOG_CACHE_LAST_RUN_NEVER = 'Never run'
 export const CATALOG_CACHE_LAST_RUN_LABEL = (ago: string) => `Last run ${ago}`
 export const CATALOG_CACHE_PREPARE_CATALOG_HELPER =
   "Decodes and compresses every catalog image (RAW → JPEG) so culling, description, and scoring jobs don't pay decode cost on the hot path. Optional — runs lazily on first use if skipped."
-
-/** Primary card — latest similarity groups preview. */
-export const CATALOG_CACHE_SIMILARITY_PREVIEW_TITLE = 'Latest similarity groups'
-export const CATALOG_CACHE_SIMILARITY_EMPTY =
-  'No catalog similarity groups yet. Run catalog similarity from Pipeline stages after Embed Images completes.'
-export const CATALOG_CACHE_SIMILARITY_TOTAL_GROUPS_LABEL = (n: number) =>
-  `${n} group${n === 1 ? '' : 's'}`
-export const CATALOG_CACHE_SIMILARITY_VIEW_ALL = 'View all'
-export const CATALOG_CACHE_SIMILARITY_BEST_MATCH_PCT = (pct: number) => `Best match ${pct}%`
-export const CATALOG_CACHE_SIMILARITY_CANDIDATE_LABEL = (n: number) =>
-  `${n} candidate${n === 1 ? '' : 's'}`
 
 // Descriptions Page
 export const DESC_PAGE_TITLE = 'AI Descriptions'

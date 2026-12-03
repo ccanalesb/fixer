@@ -17,9 +17,6 @@ import {
   CATALOG_CACHE_NAS_TROUBLESHOOTING_DOC_URL,
   CATALOG_CACHE_NAS_TROUBLESHOOTING_LINK_LABEL,
   CATALOG_CACHE_PIPELINE_TITLE,
-  CATALOG_CACHE_SIMILARITY_BEST_MATCH_PCT,
-  CATALOG_CACHE_SIMILARITY_PREVIEW_TITLE,
-  CATALOG_CACHE_SIMILARITY_TOTAL_GROUPS_LABEL,
   CATALOG_CACHE_STACK_DETECT_LABEL,
   CATALOG_CACHE_SYNC_HELPER,
   CATALOG_CACHE_SYNC_LABEL,
@@ -246,65 +243,11 @@ describe('CatalogCacheTab', () => {
     expect(screen.queryByLabelText(/threshold/i)).toBeNull();
   });
 
-  it('fetches catalog similarity groups preview and renders group summary', async () => {
-    mockListCatalogSimilarityGroups.mockResolvedValue({
-      items: [
-        {
-          group_id: 7,
-          seed: {
-            id: 1,
-            key: 'seed-key',
-            filename: 's.jpg',
-            filepath: '/tmp/s.jpg',
-            date_taken: '2024-01-01',
-            rating: 5,
-            pick: 0,
-            color_label: '',
-            keywords: [],
-            title: '',
-            caption: '',
-            copyright: '',
-            width: 100,
-            height: 100,
-            instagram_posted: false,
-          },
-          candidates: [
-            {
-              id: 2,
-              key: 'cand-key',
-              filename: 'c.jpg',
-              filepath: '/tmp/c.jpg',
-              date_taken: '2024-01-02',
-              rating: 5,
-              pick: 0,
-              color_label: '',
-              keywords: [],
-              title: '',
-              caption: '',
-              copyright: '',
-              width: 100,
-              height: 100,
-              instagram_posted: false,
-              similarity: 0.91,
-            },
-          ],
-          candidate_count: 1,
-          best_similarity: 0.91,
-        },
-      ],
-      total: 22,
-    });
+  it('shows no similar-photo groups: they belong with the photos, not in Settings', async () => {
     renderCatalogCacheTab();
-    await waitFor(() => {
-      expect(mockListCatalogSimilarityGroups).toHaveBeenCalledWith({ limit: 12, offset: 0 });
-    });
-    expect(await screen.findByText(CATALOG_CACHE_SIMILARITY_PREVIEW_TITLE)).toBeTruthy();
-    expect(screen.getByText(CATALOG_CACHE_SIMILARITY_BEST_MATCH_PCT(91))).toBeTruthy();
-    expect(screen.getByText(CATALOG_CACHE_SIMILARITY_TOTAL_GROUPS_LABEL(22))).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'View all' })).toHaveAttribute(
-      'href',
-      ACTIVITY_ROUTE,
-    );
+    expect(await screen.findByRole('button', { name: CATALOG_CACHE_BUILD_CTA })).toBeTruthy();
+    expect(mockListCatalogSimilarityGroups).not.toHaveBeenCalled();
+    expect(screen.queryByText('Latest similarity groups')).toBeNull();
   });
 
   it('enqueues catalog_sync from pipeline section', async () => {
