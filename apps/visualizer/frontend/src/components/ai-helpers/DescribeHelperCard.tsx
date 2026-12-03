@@ -8,6 +8,7 @@ import {
   type DescriptionModel,
 } from '../../services/api'
 import { AddModelForm } from '../providers/AddModelForm'
+import { useOfferedModels } from '../providers/useOfferedModels'
 import { AddProviderCard } from '../providers/AddProviderCard'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
@@ -127,6 +128,8 @@ export function DescribeHelperCard({ tasks = BOTH_VISION_TASKS }: { tasks?: Visi
     })
 
   const openAiProvider = providers.find((p) => p.protocol !== 'system_one')
+  const addingModel = d.provider_id === null && models.models.length === 0 && openAiProvider ? openAiProvider : null
+  const offered = useOfferedModels(addingModel?.id ?? null)
   const candidate = models.models.find((m) => modelKey(m) === choice) ?? null
   const candidateProvider = candidate ? providers.find((p) => p.id === candidate.provider_id) : undefined
   const candidateNeedsConsent = candidateProvider?.where === 'online' && !candidateProvider.photo_consent_at
@@ -181,6 +184,7 @@ export function DescribeHelperCard({ tasks = BOTH_VISION_TASKS }: { tasks?: Visi
           <div className="mt-5">
             <h3 className="text-sm font-semibold text-text">{AI_HELPERS_ADD_MODEL_TO(openAiProvider.name)}</h3>
             <AddModelForm
+              offered={offered}
               onAdd={async (model) => {
                 await ProvidersAPI.addModel(openAiProvider.id, model)
                 setChoice(modelKey({ provider_id: openAiProvider.id, model_id: model.id }))

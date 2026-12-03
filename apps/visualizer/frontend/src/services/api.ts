@@ -995,6 +995,11 @@ export const ProvidersAPI = {
     ),
   listModels: (providerId: string) =>
     request<ProviderModel[]>(`/providers/${providerId}/models`),
+  /** The models the provider's server lists, asked now. */
+  offeredModels: (providerId: string) =>
+    request<components['schemas']['ProviderOfferedModelsResponse']>(
+      `/providers/${encodeURIComponent(providerId)}/models/offered`,
+    ),
   getFallbackOrder: () =>
     request<{ order: string[] }>('/providers/fallback-order'),
   getDefaults: () =>
@@ -1268,6 +1273,7 @@ export type PlanReadiness = components['schemas']['PlanReadiness']
 export type WorkRequestResponse = components['schemas']['WorkRequestResponse']
 export type PhotoFolder = components['schemas']['PhotoFoldersResponse']['folders'][number]
 export type NewShoot = components['schemas']['NewShoot']
+export type ArchiveRest = components['schemas']['ArchiveRestResponse']
 export type RunStage = 'all' | 'cull' | 'describe' | 'score'
 
 /** Review and start: the one way to start work on many photos. */
@@ -1290,6 +1296,11 @@ export const ReviewAndStartAPI = {
   newShoot: () => request<{ shoot: NewShoot | null }>('/review-and-start/new-shoot'),
   /** Keep as the draft the last run's choices with the new shoot as the scope. */
   draftNewShoot: () => request<WorkRequestResponse>('/review-and-start/new-shoot', { method: 'POST' }),
+  /** The last run's choices on the whole archive, and what they would do there. */
+  archiveRest: () =>
+    request<ArchiveRest>('/review-and-start/archive-rest/plan', { method: 'POST' }, 30_000),
+  /** Keep as the draft the last run's choices on the whole archive. */
+  draftArchiveRest: () => request<WorkRequestResponse>('/review-and-start/archive-rest', { method: 'POST' }),
   /** Keep as the draft photos already checked: decide them again from stored answers, or run again. */
   draftForCriteria: (body: CriteriaDraftRequest) =>
     request<WorkRequestResponse>('/review-and-start/draft/criteria', { method: 'POST', body: JSON.stringify(body) }),

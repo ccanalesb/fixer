@@ -16,4 +16,13 @@ describe('perspectiveSummary', () => {
       }),
     ).toBe('How colour holds the frame.')
   })
+
+  it('leaves out what the rubric tells the model about its score bands', () => {
+    expect(
+      perspectiveSummary({
+        description:
+          'How free the frame is from distracting elements. This is a baseline craft dimension that applies to EVERY photograph and can never be marked not_attempted.',
+      }),
+    ).toBe('How free the frame is from distracting elements.')
+  })
 })

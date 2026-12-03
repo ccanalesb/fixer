@@ -32,7 +32,7 @@ import {
   getProviderAddressProbe,
   upsertProviderAddressProbe,
 } from '../db/jobs/provider-probes.js';
-import { runAddressProbe, storedLiteralBaseAfterProbe } from './address-probe.js';
+import { listOfferedModels, runAddressProbe, storedLiteralBaseAfterProbe, type OfferedModels } from './address-probe.js';
 import {
   normalizeBaseUrlInput,
   providerAddressesEquivalent,
@@ -435,6 +435,23 @@ export class ProviderRegistry {
       }),
     );
     return row;
+  }
+
+  /** The models the provider's server lists, asked now. */
+  async listOfferedModels(providerId: string): Promise<OfferedModels> {
+    const cfg = this.providers[providerId];
+    if (!cfg) throw new UnknownProviderError(providerId);
+    const http = this.buildHttpEndpoint(cfg);
+    return listOfferedModels(
+      {
+        apiKey: http.apiKey,
+        authMode: http.authMode,
+        authHeaderName: http.authHeaderName,
+        extraHeaders: http.extraHeaders,
+        timeoutMs: 5000,
+      },
+      cfg.base_url.value,
+    );
   }
 
   readStoredAddressProbe(providerId: string): ProviderAddressProbeSummary | null {

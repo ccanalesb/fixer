@@ -137,6 +137,18 @@ describe('POST /api/providers/ system_one', () => {
     });
     expect(res.status).toBe(400);
   });
+
+  it('refuses one without a key, saying so in words', async () => {
+    const res = await send('POST', '/api/providers/', {
+      name: 'Studio GPU',
+      protocol: 'system_one',
+      base_url: stubBase,
+      models: ['clef-flash'],
+      auth: { mode: 'none' },
+    });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'A System One server needs an API key: add the one it gave you.' });
+  });
 });
 
 describe('GET /api/providers/{id}/address-change-impact', () => {
