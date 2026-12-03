@@ -240,7 +240,7 @@ function DecisionActions({ imageKey, detail }: { imageKey: string; detail: CullR
     try {
       if (to === 'keep') {
         const r = await CullAPI.keepPhotos([imageKey])
-        setQueued(r.job_id !== null)
+        setQueued(r.job_id !== null && r.waiting_for_ai_helper === 0)
       } else {
         await CullAPI.setAsidePhotos([imageKey])
       }

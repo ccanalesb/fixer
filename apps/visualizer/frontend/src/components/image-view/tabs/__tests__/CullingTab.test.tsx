@@ -3,7 +3,7 @@ import { Suspense } from 'react'
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react'
 import { deleteMatching } from '../../../../data/cache'
 import { useQuery } from '../../../../data'
-import { keys } from '../../../../data/keys'
+import { cullingChanged, keys } from '../../../../data/keys'
 import { MemoryRouter } from 'react-router-dom'
 import { CullAPI, CullingModelsAPI, type FrameSubstanceResponse } from '../../../../services/api'
 import { CullingTab } from '../CullingTab'
@@ -239,5 +239,26 @@ describe('CullingTab — Keep in any AI state', () => {
     await waitFor(() => expect(keep).toHaveBeenCalledWith([KEY]))
     expect(usable).not.toHaveBeenCalled()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('says the description waits when the run for it is waiting for an AI helper', async () => {
+    const setAside = await CullAPI.photoDetail(KEY)
+    vi.spyOn(CullAPI, 'keepPhotos').mockImplementation(async () => {
+      vi.spyOn(CullAPI, 'photoDetail').mockResolvedValue({ ...setAside, decision: 'kept', decided_by: 'you' })
+      cullingChanged()
+      return { kept: [KEY], job_id: 'job-1', waiting_for_ai_helper: 1 }
+    })
+    render(
+      <MemoryRouter>
+        <Suspense fallback={null}>
+          <CullingTab imageKey={KEY} showVerdict />
+        </Suspense>
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Keep' }))
+
+    const note = await screen.findByText(/Kept by you: Fixer will not mark it as rejected/)
+    expect(note).toHaveTextContent('wait for an AI helper')
+    expect(note).not.toHaveTextContent('Fixer is describing and scoring it')
   })
 })
