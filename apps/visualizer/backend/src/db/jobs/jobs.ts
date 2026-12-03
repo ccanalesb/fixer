@@ -13,6 +13,7 @@ import type { Db } from '../connection.js';
 import { nowIsoLocal } from '../../utils/datetime.js';
 import { migrateLegacyVisionColumn } from './provider-models.js';
 import { ensureProviderProbeSchema } from './provider-probes.js';
+import { ensureAiHelperTestSchema } from './ai-helper-tests.js';
 
 /**
  * Default tail length when a caller does not ask for the full history.
@@ -22,7 +23,12 @@ import { ensureProviderProbeSchema } from './provider-probes.js';
  */
 export const DEFAULT_LOG_TAIL = 1000;
 
-export type JobStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled';
+/**
+ * `paused`: an AI helper failed and the photographer decides how to go on.
+ * `waiting`: the run goes on by itself once a limit resets or an AI helper can read photos.
+ * Neither is finished: both keep the photos done and the checkpoint.
+ */
+export type JobStatus = 'pending' | 'running' | 'paused' | 'waiting' | 'completed' | 'failed' | 'cancelled';
 export type JobLogLevel = 'debug' | 'info' | 'warning' | 'error';
 
 export interface JobLog {
@@ -50,6 +56,8 @@ export interface JobRow {
   completed_at: string | null;
   metadata: Record<string, unknown>;
 }
+
+const ACTIVE_SQL = "status IN ('running', 'pending', 'paused', 'waiting')";
 
 /** Fields `updateJobField` may write. Whitelisted because the column is interpolated. */
 const ALLOWED_JOB_UPDATE_FIELDS = new Set(['error', 'result', 'metadata', 'current_step']);
@@ -115,6 +123,7 @@ export function ensureJobsSchema(db: Db): void {
   migrateLegacyLogs(db);
   migrateLegacyVisionColumn(db);
   ensureProviderProbeSchema(db);
+  ensureAiHelperTestSchema(db);
 }
 
 /**
@@ -484,12 +493,18 @@ export function countJobs(db: Db, status?: string | null): number {
   return row ? Math.trunc(row.c) : 0;
 }
 
-/** Pending or running jobs, without log history. */
+/** Jobs not finished yet (pending, running, paused or waiting), without log history. */
 export function getActiveJobs(db: Db): JobRow[] {
   const rows = db
-    .prepare("SELECT * FROM jobs WHERE status IN ('running', 'pending')")
+    .prepare(`SELECT * FROM jobs WHERE ${ACTIVE_SQL}`)
     .all() as RawJobRow[];
   return withLogStats(db, rows, false);
+}
+
+/** Jobs waiting for a limit to reset or for an AI helper. */
+export function getWaitingJobs(db: Db): JobRow[] {
+  const rows = db.prepare("SELECT * FROM jobs WHERE status = 'waiting'").all() as RawJobRow[];
+  return rows.map((raw) => deserializeJob(raw, []));
 }
 
 export function getPendingJobs(db: Db): JobRow[] {
@@ -500,7 +515,6 @@ export function getPendingJobs(db: Db): JobRow[] {
 /** A job another run queued as its follow-up carries that run's id under this metadata key. */
 const PART_OF_RUN_SQL = "(CASE WHEN json_valid(metadata) THEN json_extract(metadata, '$.part_of_run') END)";
 const TOP_LEVEL_RUN_SQL = `${PART_OF_RUN_SQL} IS NULL`;
-const ACTIVE_SQL = "status IN ('running', 'pending')";
 
 /**
  * Jobs that are runs in their own right (not another run's follow-up), newest

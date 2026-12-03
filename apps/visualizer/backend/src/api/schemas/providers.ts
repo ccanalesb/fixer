@@ -35,6 +35,8 @@ export const ProviderAddressProbe = z
 
 export const ProviderProtocol = z.enum(['openai', 'system_one']).openapi('ProviderProtocol');
 
+export const ProviderWhere = z.enum(['this_mac', 'your_network', 'online']).openapi('ProviderWhere');
+
 export const Provider = z
   .object({
     id: z.string(),
@@ -46,6 +48,9 @@ export const Provider = z
     base_url: ValueRef,
     auth: ProviderAuthSummary,
     address_probe: ProviderAddressProbe.nullish(),
+    where: ProviderWhere,
+    /** When the photographer agreed to send photos to this online provider. */
+    photo_consent_at: z.string().nullable(),
   })
   .strict()
   .openapi('Provider');

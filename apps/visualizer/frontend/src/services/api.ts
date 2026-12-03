@@ -56,6 +56,7 @@ export type {
 } from '../types/frameSubstance'
 import type { Job, JobsGetOptions, JobsHealth, JobsListResponse } from '../types/job'
 import type { Run, RunDecision, RunsListResponse } from '../types/run'
+import type { AiHelperTestResult, AiHelpersStatus } from '../types/aiHelpers'
 import type {
   PerspectiveDetail,
   PerspectiveScore,
@@ -165,6 +166,7 @@ export type {
   StackSuggestionAcceptResponse,
   StackSuggestionsResponse,
 }
+export type { AiHelperTestResult, AiHelpersStatus }
 export type {
   DescriptionModel,
   DescriptionModelsResponse,
@@ -344,6 +346,38 @@ export const RunsAPI = {
   },
 
   get: (id: string) => request<Run>(`/runs/${encodeURIComponent(id)}`),
+
+  /** Retry when the limit resets: the paused run waits and goes on by itself. */
+  waitForLimit: (id: string) =>
+    request<Run>(`/runs/${encodeURIComponent(id)}/wait-for-limit`, { method: 'POST' }),
+
+  /** Switch model for this run, and continue it. */
+  switchModel: (id: string, body: { provider_id: string; model: string }) =>
+    request<Run>(`/runs/${encodeURIComponent(id)}/switch-model`, { method: 'POST', body: JSON.stringify(body) }),
+}
+
+export const AiHelpersAPI = {
+  status: () => request<AiHelpersStatus>('/ai-helpers/'),
+
+  /** Send one photo to the describe model, or to a model being chosen (`save` keeps it only if it answers). */
+  testDescribe: async (body: { provider_id?: string | null; model?: string | null; save?: boolean } = {}) => {
+    const result = await request<AiHelperTestResult>('/ai-helpers/describe/test', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }, 180_000)
+    providersChanged()
+    return result
+  },
+
+  /** Agree to send photos to an online provider, or withdraw it. */
+  setConsent: async (providerId: string, given: boolean) => {
+    const result = await request<Provider>(`/providers/${encodeURIComponent(providerId)}/consent`, {
+      method: 'PUT',
+      body: JSON.stringify({ given }),
+    })
+    providersChanged()
+    return result
+  },
 }
 
 export const JobsAPI = {

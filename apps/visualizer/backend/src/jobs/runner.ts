@@ -17,6 +17,8 @@ import {
   type JobRow,
 } from '../db/jobs/jobs.js';
 import { CHECKPOINT_VERSION } from './checkpoint.js';
+import type { AiFailure } from '../providers/ai-failure.js';
+import { AI_PAUSE_META_KEY, AI_WAIT_META_KEY, interruptionFor } from './interruption.js';
 
 export type EmitProgress = (jobId: string, progress: number, currentStep: string) => void;
 
@@ -195,6 +197,34 @@ export class JobRunner {
       .run(error, resolved, jobId);
     this.lastProgressLog.delete(jobId);
     this.progressFloor.delete(jobId);
+    this.clearCancelRegistration(jobId);
+  }
+
+  /**
+   * Pause the run, or make it wait for a limit, after an AI helper failed. What the run
+   * did and its checkpoint stay; a cancel that landed meanwhile wins.
+   */
+  interruptJob(jobId: string, failure: AiFailure): void {
+    const row = getJob(this.db, jobId, { logsLimit: 0 });
+    if (!row || row.status === 'cancelled') {
+      this.clearCancelRegistration(jobId);
+      return;
+    }
+    const outcome = interruptionFor(failure);
+    if (outcome.kind === 'paused') {
+      updateJobStatus(this.db, jobId, 'paused');
+      this.mergeMetadata(jobId, { [AI_PAUSE_META_KEY]: outcome.pause, [AI_WAIT_META_KEY]: null });
+      addJobLog(this.db, jobId, 'warning', `Paused: ${outcome.pause.message} (${failure.detail})`);
+    } else {
+      updateJobStatus(this.db, jobId, 'waiting');
+      this.mergeMetadata(jobId, { [AI_WAIT_META_KEY]: outcome.wait, [AI_PAUSE_META_KEY]: null });
+      addJobLog(
+        this.db,
+        jobId,
+        'warning',
+        `Waiting for ${outcome.wait.provider_name ?? 'the AI service'}'s limit to reset, until ${outcome.wait.until} (${failure.detail})`,
+      );
+    }
     this.clearCancelRegistration(jobId);
   }
 

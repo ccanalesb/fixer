@@ -24,11 +24,14 @@ import {
   readDescribeScoreCullSubObject,
 } from '../checkpoint.js';
 import type { JobRunner } from '../runner.js';
+import { RunInterruptedError } from '../interruption.js';
+import { aiFailureOf, type AiFailure } from '../../providers/ai-failure.js';
 import { performance } from 'node:perf_hooks';
 import {
   asMetadata,
   cullStep,
   failureSeverityFromError,
+  settleJobError,
   jobLogLevel,
   mapPassProgress,
   OWN_JOB,
@@ -69,7 +72,7 @@ export async function scoreSingleImage(
       cancelCheck: opts.cancelCheck ?? null,
     });
   } catch (e) {
-    return new VisionOpOutcome('failed', e instanceof Error ? e.message : String(e));
+    return new VisionOpOutcome('failed', e instanceof Error ? e.message : String(e), aiFailureOf(e));
   }
 }
 
@@ -250,7 +253,7 @@ export async function handleBatchScore(
       });
     });
   } catch (e) {
-    runner.failJob(jobId, e instanceof Error ? e.message : String(e), failureSeverityFromError(e));
+    settleJobError(runner, jobId, e);
   }
 }
 
@@ -370,6 +373,7 @@ export async function runScorePass(
   let consecutiveFailures = 0;
   let completed = 0;
   let stop = false;
+  let interruption: AiFailure | null = null;
 
   /**
    * Record a finished unit. Returns false when the checkpoint has outgrown what
@@ -431,6 +435,14 @@ export async function runScorePass(
         cancelCheck,
       });
 
+      if (outcome.aiFailure) {
+        // Not this photo's failure: it stays to do, and the run pauses or waits.
+        if (!interruption) log('warning', `${key}|${slug}: ${outcome.reason}`);
+        interruption ??= outcome.aiFailure;
+        stop = true;
+        return;
+      }
+
       completed += 1;
       progress(
         progressFor(alreadyDone + completed),
@@ -475,6 +487,7 @@ export async function runScorePass(
   }
   // `recordDone` may already have failed the job; do not overwrite that outcome.
   if (runner.hasFailed(jobId)) return null;
+  if (interruption) throw new RunInterruptedError(interruption);
 
   if (scored === 0 && consecutiveFailures >= CONSECUTIVE_FAILURE_LIMIT) {
     runner.failJob(

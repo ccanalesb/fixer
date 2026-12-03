@@ -12,6 +12,7 @@ import {
   getActiveJobs,
   getJob,
   getPendingJobs,
+  getWaitingJobs,
   initJobsDb,
   updateJobField,
   updateJobStatus,
@@ -23,6 +24,8 @@ import { getJobLogStatsBulk } from '../db/jobs/jobs.js';
 import { JOB_TYPES_BY_NAME } from './registry.js';
 import { ensureCatalogCache } from './handlers/catalog-cache.js';
 import { JobRunner } from './runner.js';
+import { AI_WAIT_META_KEY, readAiWait } from './interruption.js';
+import { ProviderRegistry } from '../providers/registry.js';
 
 /** Emit at most one progress broadcast per job per second. */
 const PROGRESS_THROTTLE_MS = 1000;
@@ -138,6 +141,62 @@ export function recoverOrphanedJobs(db: Db): string[] {
   return recovered;
 }
 
+/** How often a run waiting for an AI helper checks whether one can read photos. */
+const AI_HELPER_CHECK_MS = 10_000;
+let lastAiHelperCheck = 0;
+
+async function aiHelperReadsPhotos(): Promise<boolean> {
+  try {
+    return await new ProviderRegistry().hasPhotoReadingProvider();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Queue again the waiting runs whose wait is over: a limit that has reset, or an AI
+ * helper that can now read photos. Returns their ids.
+ */
+export async function releaseWaitingJobs(
+  db: Db,
+  opts: { nowMs?: number; aiHelperReady?: () => Promise<boolean> } = {},
+): Promise<string[]> {
+  const waiting = getWaitingJobs(db);
+  if (waiting.length === 0) return [];
+  const nowMs = opts.nowMs ?? Date.now();
+  let helperReady: boolean | null = null;
+  const released: string[] = [];
+  for (const job of waiting) {
+    const wait = readAiWait(job.metadata);
+    let due = false;
+    let message = '';
+    if (wait?.reason === 'limit') {
+      const until = wait.until ? Date.parse(wait.until) : Number.NaN;
+      due = !Number.isFinite(until) || until <= nowMs;
+      message = 'The limit has reset; continuing';
+    } else if (wait?.reason === 'ai_helper') {
+      if (helperReady === null) {
+        const throttled = !opts.aiHelperReady && nowMs - lastAiHelperCheck < AI_HELPER_CHECK_MS;
+        if (!throttled) lastAiHelperCheck = nowMs;
+        helperReady = throttled ? false : await (opts.aiHelperReady ?? aiHelperReadsPhotos)();
+      }
+      due = helperReady;
+      message = 'An AI helper can read photos now; continuing';
+    } else {
+      due = true;
+      message = 'Continuing';
+    }
+    if (!due) continue;
+    const meta = { ...(job.metadata ?? {}) };
+    delete meta[AI_WAIT_META_KEY];
+    updateJobField(db, job.id, 'metadata', meta);
+    updateJobStatus(db, job.id, 'pending');
+    addJobLog(db, job.id, 'info', message);
+    released.push(job.id);
+  }
+  return released;
+}
+
 /**
  * One pass over the pending queue.
  *
@@ -146,6 +205,11 @@ export function recoverOrphanedJobs(db: Db): string[] {
  */
 export async function tick(db: Db, activeRunner: JobRunner): Promise<void> {
   health.last_iteration_at = nowSeconds();
+
+  for (const jobId of await releaseWaitingJobs(db)) {
+    const payload = buildEmitPayload(db, jobId);
+    if (payload) emitJobEvent('job_updated', payload);
+  }
 
   for (const job of getPendingJobs(db)) {
     const jobId = job.id;

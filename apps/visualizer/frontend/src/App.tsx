@@ -10,7 +10,8 @@ import { StackSuggestionsPage } from './pages/StackSuggestionsPage'
 import { ActivityPage } from './pages/ActivityPage'
 import { RunResultPage } from './pages/RunResultPage'
 import { ThemeProvider } from './contexts/ThemeContext'
-import { REVIEW_AND_START_ROUTE } from './constants/strings'
+import { AI_HELPERS_ROUTE, REVIEW_AND_START_ROUTE } from './constants/strings'
+import { AiHelpersPage } from './pages/AiHelpersPage'
 
 function App() {
   return (
@@ -30,12 +31,13 @@ function App() {
             <Route path="instagram" element={<Navigate to="/photos" replace />} />
             <Route path="matching" element={<Navigate to="/processing" replace />} />
             <Route path="descriptions" element={<Navigate to={REVIEW_AND_START_ROUTE} replace />} />
+            <Route path="ai-helpers" element={<ErrorBoundary><AiHelpersPage /></ErrorBoundary>} />
             <Route path="activity" element={<ErrorBoundary><ActivityPage /></ErrorBoundary>} />
             <Route path="activity/:runId" element={<ErrorBoundary><RunResultPage /></ErrorBoundary>} />
             <Route path="jobs" element={<Navigate to="/activity" replace />} />
             <Route
               path="providers"
-              element={<Navigate to={{ pathname: '/processing', search: '?tab=providers' }} replace />}
+              element={<Navigate to={AI_HELPERS_ROUTE} replace />}
             />
           </Route>
         </Routes>

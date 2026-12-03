@@ -13,6 +13,8 @@ const baseProvider: Provider = {
   base_url: { from: 'literal', value: 'http://localhost/v1' },
   auth: { mode: 'none', has_key: false },
   address_probe: null,
+  where: 'this_mac',
+  photo_consent_at: null,
 };
 
 const models: ProviderModel[] = [

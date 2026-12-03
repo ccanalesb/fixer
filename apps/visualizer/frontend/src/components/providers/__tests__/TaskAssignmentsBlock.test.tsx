@@ -35,7 +35,7 @@ import {
   TASK_OFF_IN_SETTINGS,
   TASK_TURN_ON_IN_SETTINGS,
   THIS_APP_SECTION_ID,
-  PROCESSING_PROVIDERS_SYSTEM_ONE_ROUTE,
+  AI_HELPERS_SYSTEM_ONE_ROUTE,
   REVIEW_AND_START_ROUTE,
 } from '../../../constants/strings'
 import type { Job } from '../../../types/job'
@@ -287,7 +287,7 @@ describe('TaskAssignmentsBlock', () => {
     expect(within(cull).getByRole('option', { name: `Studio (http://studio:8000) ${STAGE_ENDPOINT_PARKED}` })).toBeInTheDocument()
     expect(within(cull).getByRole('link', { name: STAGE_PROVIDERS_LINK })).toHaveAttribute(
       'href',
-      PROCESSING_PROVIDERS_SYSTEM_ONE_ROUTE,
+      AI_HELPERS_SYSTEM_ONE_ROUTE,
     )
   })
 
