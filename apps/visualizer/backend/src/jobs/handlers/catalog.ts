@@ -40,6 +40,10 @@ import {
  * `added` and `stale` are always present, at zero, so the chain's summary line
  * reads the same whether the sync ran or was stepped over.
  */
+/** Why a sync cannot run before the photographer has chosen where their photos are. */
+export const NO_CATALOG_CHOSEN_MESSAGE =
+  'No folder or Lightroom catalog is chosen yet. Choose where your photos are in Settings.';
+
 export interface CatalogSyncStageResult {
   added: number;
   stale: number;
@@ -50,6 +54,8 @@ export interface CatalogSyncStageResult {
   keywords_backfilled?: number;
   /** Set when no catalog is configured, or the configured one is not there. */
   skipped?: true;
+  /** The configured catalog or folder that could not be found, when that is why it was skipped. */
+  missing_path?: string;
   /** Set when the catalog exists but could not be read. */
   failed?: true;
   error?: string;
@@ -101,20 +107,22 @@ export async function runCatalogSyncPass(
   ctx: PassContext,
 ): Promise<CatalogSyncStageResult | null> {
   const prefix = ctx.logPrefix;
-  const unrunnable = (message: string): CatalogSyncStageResult | null => {
+  const unrunnable = (message: string, missingPath?: string): CatalogSyncStageResult | null => {
     if (ctx.settle === 'job') {
       runner.failJob(jobId, message, 'warning');
       return null;
     }
     runner.log(jobId, 'warning', `${prefix}status=skipped ${message}`);
-    return { skipped: true, error: message, added: 0, stale: 0 };
+    const result: CatalogSyncStageResult = { skipped: true, error: message, added: 0, stale: 0 };
+    if (missingPath !== undefined) result.missing_path = missingPath;
+    return result;
   };
 
   const catalogPath = resolveSyncCatalogPath(metadata);
   if (!catalogPath) {
-    return unrunnable('No catalog path configured. Set catalog_path in config.yaml.');
+    return unrunnable(NO_CATALOG_CHOSEN_MESSAGE);
   }
-  if (!existsSync(catalogPath)) return unrunnable(`Catalog not found: ${catalogPath}`);
+  if (!existsSync(catalogPath)) return unrunnable(`Catalog not found: ${catalogPath}`, catalogPath);
 
   const progress = (pct: number, message: string): void =>
     runner.updateProgress(jobId, mapPassProgress(ctx, pct), `${prefix}${message}`);

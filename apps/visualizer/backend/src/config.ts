@@ -379,7 +379,7 @@ export function describeLibraryDb(): LibraryDbStatus {
       ? null
         : location.source === 'env'
         ? `LIBRARY_DB is set to '${location.path}' but that file does not exist.`
-        : 'No library for the configured catalog yet. Set catalog_path in config.yaml.',
+        : 'Fixer has no library for these photos yet. Choose where your photos are in Settings.',
   };
 }
 

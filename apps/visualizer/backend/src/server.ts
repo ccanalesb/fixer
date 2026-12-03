@@ -12,6 +12,7 @@ import { createServer } from 'node:net';
 import { Server as SocketIOServer } from 'socket.io';
 import { config } from './config.js';
 import {
+  ensureLibraryBeforeCatalogChosen,
   legacyUpgradeFailureMessage,
   legacyUpgradeLines,
   runLegacyUpgradeOnce,
@@ -73,6 +74,7 @@ for (const line of legacyUpgrade ? legacyUpgradeLines(legacyUpgrade) : []) {
 
 // A library.db that cannot be found or upgraded still lets the server start; its requests answer 500 saying why.
 try {
+  ensureLibraryBeforeCatalogChosen();
   upgradeLibraryDb(resolveOpenLibraryPaths().libraryDbPath);
 } catch (e) {
   process.stderr.write(`library.db not upgraded: ${e instanceof Error ? e.message : String(e)}\n`);

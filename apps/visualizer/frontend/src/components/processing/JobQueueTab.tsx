@@ -144,7 +144,7 @@ export function JobQueueTab({
             </svg>
             <h3 className="mt-2 text-sm font-medium text-text">No jobs</h3>
             <p className="mt-1 text-sm text-text-secondary">
-              Start a matching or description job to see it here
+              Start preparing your photos, culling or describing to see it here
             </p>
           </div>
         </Card>

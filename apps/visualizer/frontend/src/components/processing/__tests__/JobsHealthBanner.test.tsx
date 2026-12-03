@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { ComponentProps } from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { deleteMatching } from '../../../data/cache';
 import { JobsHealthBanner } from '../JobsHealthBanner';
 
@@ -13,7 +14,11 @@ vi.mock('../../../services/api', () => ({
 }));
 
 function renderBanner(props: ComponentProps<typeof JobsHealthBanner> = {}) {
-  return render(<JobsHealthBanner pollIntervalMs={0} {...props} />);
+  return render(
+    <MemoryRouter>
+      <JobsHealthBanner pollIntervalMs={0} {...props} />
+    </MemoryRouter>,
+  );
 }
 
 describe('JobsHealthBanner', () => {
@@ -34,7 +39,7 @@ describe('JobsHealthBanner', () => {
     expect(container.textContent).toBe('');
   });
 
-  it('renders the unavailable banner with reason and blocked job types', async () => {
+  it('names the problem in plain words, with the internals under technical details', async () => {
     mockHealth.mockResolvedValue({
       library_db: {
         path: '/missing/library.db',
@@ -49,7 +54,9 @@ describe('JobsHealthBanner', () => {
     renderBanner();
     const banner = await screen.findByTestId('jobs-health-banner-unavailable');
     expect(banner).toBeTruthy();
-    expect(banner.textContent).toContain('Catalog unavailable');
+    expect(banner.textContent).toContain("Your photos aren't available");
+    expect(screen.getByRole('link', { name: 'Choose where your photos are in Settings' })).toBeTruthy();
+    expect(banner.querySelector('details')?.textContent).toContain('batch_describe');
     expect(banner.textContent).toContain('LIBRARY_DB points to a missing file.');
     expect(banner.textContent).toContain('batch_describe');
     expect(banner.textContent).toContain('batch_embed_image');

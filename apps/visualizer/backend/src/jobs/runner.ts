@@ -245,6 +245,19 @@ export class JobRunner {
     });
   }
 
+  /** Set top-level `jobs.metadata` keys; a `null` value removes the key. */
+  mergeMetadata(jobId: string, patch: Record<string, unknown>): void {
+    const row = getJob(this.db, jobId, { logsLimit: 0 });
+    if (!row) return;
+    const meta: Record<string, unknown> =
+      row.metadata && typeof row.metadata === 'object' ? { ...row.metadata } : {};
+    for (const [key, value] of Object.entries(patch)) {
+      if (value === null) delete meta[key];
+      else meta[key] = value;
+    }
+    updateJobField(this.db, jobId, 'metadata', meta);
+  }
+
   /** Drop the resume checkpoint, e.g. after a clean completion. */
   clearCheckpoint(jobId: string): void {
     const row = getJob(this.db, jobId, { logsLimit: 0 });

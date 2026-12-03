@@ -13,6 +13,7 @@ import { upgradeLibraryDb } from '../src/api/library-db.js';
 import { config } from '../src/config.js';
 import { openLibraryDb, type Db } from '../src/db/connection.js';
 import {
+  firstCatalogImportCompleted,
   getLibraryMeta,
   initLibraryDb,
   LIBRARY_SCHEMA_VERSION,
@@ -133,6 +134,44 @@ describe('initLibraryDb', () => {
       db.close();
     }
     expect(() => upgradeLibraryDb(path)).toThrow(/schema version 16, below 17/);
+  });
+
+  /** A photo row as the first sync leaves it, before the rest of the import has run. */
+  const withOnePhoto = (db: Db): void => {
+    db.prepare("INSERT INTO images (key, filename, filepath) VALUES ('k', 'a.jpg', '/p/a.jpg')").run();
+  };
+
+  it('keeps first-run setup open on a current library whose import stopped after reading photos', () => {
+    const { db, path } = init();
+    withOnePhoto(db);
+    db.close();
+
+    upgradeLibraryDb(path);
+
+    const reopened = openLibraryDb(path, { readonly: true });
+    try {
+      expect(firstCatalogImportCompleted(reopened)).toBe(false);
+    } finally {
+      reopened.close();
+    }
+  });
+
+  it('treats a library from before the first-import mark, with photos, as past first run', () => {
+    const { db, path } = init();
+    withOnePhoto(db);
+    // The column version 18 dropped, so its upgrade has something to drop.
+    db.exec("ALTER TABLE cull_profiles ADD COLUMN model TEXT NOT NULL DEFAULT 'culling-model'");
+    db.pragma('user_version = 17');
+    db.close();
+
+    upgradeLibraryDb(path);
+
+    const reopened = openLibraryDb(path, { readonly: true });
+    try {
+      expect(firstCatalogImportCompleted(reopened)).toBe(true);
+    } finally {
+      reopened.close();
+    }
   });
 
   it('leaves a current library as it is', () => {

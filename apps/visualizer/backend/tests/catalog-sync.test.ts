@@ -491,7 +491,7 @@ describe('catalog_sync handler', () => {
     const job = await runJob();
 
     expect(job.status).toBe('failed');
-    expect(job.error).toBe('No catalog path configured. Set catalog_path in config.yaml.');
+    expect(job.error).toBe('No folder or Lightroom catalog is chosen yet. Choose where your photos are in Settings.');
     expect(job.error_severity).toBe('warning');
   });
 
