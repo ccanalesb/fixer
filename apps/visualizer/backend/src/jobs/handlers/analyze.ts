@@ -17,6 +17,7 @@ import type { BatchCullResult } from './cull-pass.js';
 import { runDescribePass, selectDescribeCandidates } from './describe.js';
 import { mergeSkipReasonCounts } from './path-diagnostics.js';
 import { runScorePass } from './score.js';
+import { noteRunPhotos, runScopeKeys } from './run-scope.js';
 import { selectKeysWithDescribeWork, selectKeysWithScoreWork } from './work-keys.js';
 
 const CULL_STAGE = analyzeStage([2, 30], '[cull] ', 'cull');
@@ -79,6 +80,7 @@ export async function handleBatchAnalyze(
           ...selectKeysWithScoreWork(db, scoreMetadata, selection),
         ]),
       ];
+      noteRunPhotos(runner, jobId, db, runScopeKeys(metadata, selection, workKeys));
 
       runner.updateProgress(jobId, 0, 'Frame substance');
       const stage = await runCullStageBeforeDescribeAndScore(

@@ -496,3 +496,32 @@ export function getPendingJobs(db: Db): JobRow[] {
   const rows = db.prepare("SELECT * FROM jobs WHERE status = 'pending'").all() as RawJobRow[];
   return rows.map((raw) => deserializeJob(raw, []));
 }
+
+/** A job another run queued as its follow-up carries that run's id under this metadata key. */
+const PART_OF_RUN_SQL = "(CASE WHEN json_valid(metadata) THEN json_extract(metadata, '$.part_of_run') END)";
+const TOP_LEVEL_RUN_SQL = `${PART_OF_RUN_SQL} IS NULL`;
+const ACTIVE_SQL = "status IN ('running', 'pending')";
+
+/**
+ * Jobs that are runs in their own right (not another run's follow-up), newest
+ * first: the active ones, or every other one.
+ */
+export function listRunJobs(
+  db: Db,
+  opts: { active: boolean; limit?: number; offset?: number },
+): { jobs: JobRow[]; total: number } {
+  const where = `${TOP_LEVEL_RUN_SQL} AND ${opts.active ? ACTIVE_SQL : `NOT ${ACTIVE_SQL}`}`;
+  const rows = db
+    .prepare(`SELECT * FROM jobs WHERE ${where} ORDER BY created_at DESC LIMIT ? OFFSET ?`)
+    .all(opts.limit ?? 50, opts.offset ?? 0) as RawJobRow[];
+  const total = (db.prepare(`SELECT COUNT(*) AS c FROM jobs WHERE ${where}`).get() as { c: number }).c;
+  return { jobs: withLogStats(db, rows, false), total: Math.trunc(total) };
+}
+
+/** Jobs queued as follow-ups of `jobId`, oldest first. */
+export function listFollowUpJobs(db: Db, jobId: string): JobRow[] {
+  const rows = db
+    .prepare(`SELECT * FROM jobs WHERE ${PART_OF_RUN_SQL} = ? ORDER BY created_at ASC`)
+    .all(jobId) as RawJobRow[];
+  return rows.map((raw) => deserializeJob(raw, []));
+}

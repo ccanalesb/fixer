@@ -44,7 +44,7 @@ import {
   FIRST_RUN_USE_PATH,
   FIRST_RUN_WELCOME_SUBTITLE,
   FIRST_RUN_WELCOME_TITLE,
-  PROCESSING_JOB_QUEUE_ROUTE,
+  ACTIVITY_ROUTE,
   SETTINGS_CATALOG_REMOTE_HINT,
 } from '../../constants/strings'
 import {
@@ -403,7 +403,7 @@ export function FirstRunSetupScreen({
                       {FIRST_RUN_RETRY_IMPORT}
                     </Button>
                     <Link
-                      to={PROCESSING_JOB_QUEUE_ROUTE}
+                      to={ACTIVITY_ROUTE}
                       className="text-sm font-medium text-accent hover:underline"
                     >
                       {FIRST_RUN_SEE_JOB_LOG}

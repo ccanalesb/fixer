@@ -7,7 +7,7 @@ import {
   CULLING_CANCEL,
   CULLING_CREATE_QUESTIONS,
   CULLING_FIX_IN_PROVIDERS,
-  PROCESSING_JOB_QUEUE_ROUTE,
+  ACTIVITY_ROUTE,
   PROCESSING_PROVIDERS_STAGE_ROUTE,
   PROCESSING_SETTINGS_STAGE_ROUTE,
   STAGE_DIALOG_TURN_BACK_ON,
@@ -33,7 +33,7 @@ export function StageFixLink({
   const problem = usable[stage].problem
   if (problem === 'converting') {
     return (
-      <Link to={PROCESSING_JOB_QUEUE_ROUTE} className={LINK_BUTTON} onClick={onClick}>
+      <Link to={ACTIVITY_ROUTE} className={LINK_BUTTON} onClick={onClick}>
         {APP_MODEL_VIEW_JOB}
       </Link>
     )

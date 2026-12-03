@@ -55,6 +55,11 @@ export interface CatalogImageFilters {
   hasRepetition?: boolean | null;
   /** `present` — on disk or in the catalog; `missing` — gone from folder or Lightroom catalog. */
   catalogPresence?: 'present' | 'missing' | null;
+  /**
+   * Only these photos: one number of a run's results. Every one of them is listed,
+   * burst members too, so the grid shows exactly the count it was opened from.
+   */
+  onlyKeys?: readonly string[] | null;
 }
 
 /**
@@ -82,6 +87,10 @@ export function appendQueryCatalogImageFilters(
   if (f.why) clauses.push(decisionWhySql('i.key', f.why));
   if (f.keptByYou === true) clauses.push(keptByYouSql('i.key'));
   else if (f.keptByYou === false) clauses.push(`NOT ${keptByYouSql('i.key')}`);
+  if (f.onlyKeys) {
+    clauses.push('i.key IN (SELECT value FROM json_each(?))');
+    bindings.push(JSON.stringify(f.onlyKeys));
+  }
 
   if (f.catalogPresence === 'present') clauses.push('i.catalog_missing_since IS NULL');
   else if (f.catalogPresence === 'missing') clauses.push('i.catalog_missing_since IS NOT NULL');
@@ -212,5 +221,5 @@ export function appendQueryCatalogImageFilters(
   }
 
   // Primary-grid stack collapse: non-representative members are hidden. Appended last.
-  clauses.push('(m_st.image_key IS NULL OR i.key = st.representative_key)');
+  if (!f.onlyKeys) clauses.push('(m_st.image_key IS NULL OR i.key = st.representative_key)');
 }

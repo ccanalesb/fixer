@@ -15,7 +15,6 @@ export const NAV_IDENTITY = 'Identity'
 export const TAB_CATALOG = 'Catalog'
 export const TAB_PERSPECTIVES = 'Perspectives'
 export const TAB_CATALOG_CACHE = 'Catalog Cache'
-export const TAB_JOB_QUEUE = 'Job Queue'
 export const TAB_PROVIDERS = 'Providers'
 export const TAB_SETTINGS = 'Settings'
 
@@ -264,7 +263,7 @@ export const FIRST_RUN_SEE_PROGRESS = 'see progress'
 export const FIRST_RUN_SETUP_ROUTE = '/'
 export const FIRST_RUN_STEP_IMPORT_STOPPED = 'Import it — stopped'
 export const FIRST_RUN_RETRY_IMPORT = 'Retry import'
-export const FIRST_RUN_SEE_JOB_LOG = 'See the log in Job Queue'
+export const FIRST_RUN_SEE_JOB_LOG = 'See it in Activity'
 export const FIRST_RUN_PHOTOS_KEPT_IN_PHOTOS = (count: number) =>
   count === 1
     ? 'Your 1 photo was read and is in Photos.'
@@ -524,7 +523,7 @@ export const JOB_SKIP_MISSING_FILE = "Missing file"
 export const JOB_SKIP_EMPTY_PATH = "Empty path"
 export const JOB_SKIP_NO_DB_ROW = "No DB row"
 
-// Job Queue
+// Activity
 export const JOB_QUEUE_PAGINATION_RANGE = (start: number, end: number, total: number) =>
   `Showing ${start}–${end} of ${total}`
 
@@ -629,10 +628,12 @@ export const PROCESSING_EMBED_CATALOG_BODY =
 export const PROCESSING_EMBED_CATALOG_START = 'Run Embed images job'
 export const PROCESSING_EMBED_CATALOG_STARTING = 'Starting Embed images job…'
 export const PROCESSING_EMBED_CATALOG_QUEUED =
-  'Embed images job queued. Open Job Queue to monitor progress.'
+  'Embed images job queued. Open Activity to follow it.'
 export const PROCESSING_EMBED_CATALOG_FAILED_PREFIX = 'Couldn’t start Embed images job:'
-export const PROCESSING_OPEN_JOB_QUEUE = 'Open Job Queue'
-export const PROCESSING_JOB_QUEUE_ROUTE = '/processing?tab=jobs'
+export const PROCESSING_OPEN_ACTIVITY = 'Open Activity'
+export const ACTIVITY_ROUTE = '/activity'
+/** One run's results page. */
+export const RUN_RESULT_ROUTE = (runId: string) => `/activity/${encodeURIComponent(runId)}`
 export const PROCESSING_SETTINGS_ROUTE = '/processing?tab=settings'
 /** Processing → Settings, scrolled to a culling stage's row in Culling models. */
 export const PROCESSING_SETTINGS_STAGE_ROUTE = (stage: 'culling_profile' | 'score_forecast') =>
@@ -642,7 +643,7 @@ export const PROCESSING_CATALOG_CACHE_ROUTE = '/processing?tab=cache'
 /** Catalog Cache tab — composite pipeline + Advanced stage triggers (Phase 08 / CACHE-01). */
 export const CATALOG_CACHE_BUILD_CTA = 'Build catalog cache'
 export const CATALOG_CACHE_BUILD_SUCCESS =
-  'Catalog cache build started! Check the Job Queue tab for progress.'
+  'Catalog cache build started! Follow it in Activity.'
 export const CATALOG_CACHE_CARD_TITLE = 'Catalog Vision Cache'
 /** Shown when the jobs health endpoint reports no library without a specific reason. */
 export const CATALOG_LIBRARY_UNAVAILABLE =
@@ -690,7 +691,7 @@ export const CATALOG_CACHE_PREPARE_CATALOG_TITLE = 'Pre-compress catalog images'
 export const CATALOG_CACHE_EMBED_CATALOG_HELPER =
   'Compute CLIP visual embeddings for every catalog image so catalog similarity can find related shots. Catalog file paths must be readable from the server — mount NAS shares before running.'
 export const CATALOG_CACHE_PIPELINE_JOB_QUEUED = (label: string) =>
-  `${label} job queued. Open Job Queue to monitor progress.`
+  `${label} job queued. Open Activity to follow it.`
 export const CATALOG_CACHE_STACK_DETECT_HELPER =
   'Group burst-shot catalog images into stacks by date so only the representative frame is described and scored.'
 export const CATALOG_CACHE_SIMILARITY_HELPER =
@@ -738,7 +739,7 @@ export const DESC_PAGE_NO_DESCRIPTION = 'No description yet'
 export const DESC_PAGE_EMPTY = 'No images found.'
 
 export const DESC_BATCH_JOB_STARTED = (idPrefix: string) => `Job started (ID: ${idPrefix})`
-export const DESC_BATCH_VIEW_IN_JOBS = 'View in Jobs'
+export const DESC_BATCH_VIEW_IN_JOBS = 'See it in Activity'
 export const DESC_BATCH_FAILED_PREFIX = 'Failed:'
 
 // Description Panel
@@ -1010,7 +1011,7 @@ export const LR_WRITEBACK_CLOSE_LR = 'Close Lightroom Classic to write'
 export const LR_WRITEBACK_WRITE_RESULT = (n: number) =>
   `Wrote ${n.toLocaleString('en-US')} photos to Lightroom Classic`
 export const LR_WRITEBACK_WRITING_PROGRESS = 'Writing to Lightroom Classic… ·'
-export const LR_WRITEBACK_WRITING_JOB_LINK = 'Job Queue'
+export const LR_WRITEBACK_WRITING_JOB_LINK = 'Activity'
 export const LR_WRITEBACK_STOP_WRITING_TITLE = 'Stop writing to Lightroom Classic?'
 export const LR_WRITEBACK_STOP_WRITING_BODY =
   'The running write-back job is cancelled. Photos already written keep their stars or reject flag; you can undo them from each photo.'
@@ -1106,7 +1107,7 @@ export const THIS_APP_UNUSED = 'No task uses it'
 export const CULLING_MODELS_LOADING = 'Loading culling models…'
 export const CULLING_MODELS_SAVED = 'Saved · re-decide job queued ·'
 export const CULLING_MODELS_SAVED_JOB_WAITING = 'Saved · the re-decide job already queued applies it ·'
-export const CULLING_MODELS_VIEW_QUEUE = 'View in Job queue'
+export const CULLING_MODELS_VIEW_QUEUE = 'See it in Activity'
 export const CULLING_MODELS_SAVE = 'Save'
 export const CULLING_MODELS_CANCEL = 'Cancel'
 export const CULLING_MODELS_NOT_SAVED = 'Not saved'
@@ -1358,11 +1359,8 @@ const withReturn = (route: string) => {
 export const REVIEW_AND_START_AI_HELPERS_ROUTE = withReturn('/processing?tab=providers')
 export const REVIEW_AND_START_CULLING_CRITERIA_ROUTE = withReturn('/processing?tab=settings')
 export const REVIEW_AND_START_PERSPECTIVES_ROUTE = withReturn('/processing?tab=perspectives')
-/**
- * Where a started run is followed. The job queue shows it today, and the run's results page takes this
- * over; `run` names the job for it.
- */
-export const runResultsRoute = (jobId: string) => `/processing?tab=jobs&run=${encodeURIComponent(jobId)}`
+/** Where a started run is followed: its results page in Activity. */
+export const runResultsRoute = (jobId: string) => RUN_RESULT_ROUTE(jobId)
 
 export const REVIEW_AND_START_TITLE = 'Review and start'
 export const REVIEW_AND_START_OPEN = 'Review and start…'
@@ -1452,3 +1450,42 @@ export function formatEstimate(seconds: number): string {
   const hours = Math.round(minutes / 6) / 10
   return `about ${hours.toLocaleString('en-US')} ${hours === 1 ? 'hour' : 'hours'}`
 }
+// Activity and run results
+export const ACTIVITY_TITLE = 'Activity'
+export const ACTIVITY_SUBTITLE =
+  'What Fixer is doing and has done. Work carries on while you use the rest of Fixer, and after you close and reopen it.'
+export const ACTIVITY_RUNNING_NOW = 'Running now'
+export const ACTIVITY_NOTHING_RUNNING = 'Nothing is running.'
+export const ACTIVITY_PAST_RUNS = 'Past runs'
+export const ACTIVITY_NO_PAST_RUNS = 'Nothing has run yet. Runs you start, and preparing your photos, show here.'
+export const ACTIVITY_SHOW_MORE = 'Show more'
+export const ACTIVITY_LOAD_FAILED = 'Could not load Activity:'
+export const RUN_FIELD_PHOTOS = 'Photos'
+export const RUN_FIELD_DOES = 'Fixer will'
+export const RUN_FIELD_AI = 'AI'
+export const RUN_FIELD_SO_FAR = 'So far'
+export const RUN_FIELD_WHEN = 'When'
+export const RUN_STOP = 'Stop'
+export const RUN_RESUME = 'Resume'
+export const RUN_OPEN_RESULT = 'Open result'
+export const RUN_OPEN_SO_FAR = 'Open what’s done'
+export const RUN_BACK_TO_ACTIVITY = '‹ Activity'
+export const RUN_TECHNICAL_DETAILS = 'Technical details'
+export const RUN_TECHNICAL_DETAILS_OPEN = (what: string) => `Log and data of ${what}`
+export const RUN_STOPPED_KEEPS = (done: string) => `The ${done} already done are kept; Resume continues with the same request.`
+export const RUN_STILL_TO_DO = (n: number) => `${n.toLocaleString('en-US')} still to do`
+export const RUN_DONE_OF = (done: number, total: number) =>
+  `${done.toLocaleString('en-US')} of ${total.toLocaleString('en-US')} done; these are below.`
+export const RUN_RUNNING_NOW = 'running now.'
+export const RUN_NOT_FOUND = 'This run is not in Activity any more.'
+export const RUN_NO_PHOTOS = 'This run does not work on a set of photos, so it has no photos to show.'
+export const RUN_DISAGREE_HINT = 'Disagree with a decision? Open the photo to see why.'
+export const RUN_TAB_ALL = 'All'
+export const RUN_TAB_KEPT = 'Kept'
+export const RUN_TAB_SET_ASIDE = 'Set aside'
+export const RUN_TAB_TO_DO = 'Still to do'
+export const RUN_GRID_EMPTY = 'No photos here.'
+export const RUN_NOTICE_OPEN_RESULT = 'Open result'
+export const RUN_NOTICE_OPEN_ACTIVITY = 'Open Activity'
+export const RUN_NOTICE_DISMISS = 'Dismiss'
+export const RUN_NOTICE_RECOVERED = 'Fixer reopened and is continuing the work it was doing.'

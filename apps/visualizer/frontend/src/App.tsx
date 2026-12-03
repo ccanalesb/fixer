@@ -7,6 +7,8 @@ import { PhotosPage } from './pages/PhotosPage'
 import { ReviewAndStartPage } from './pages/ReviewAndStartPage'
 import { ImagesRedirect, ProcessingRoute } from './routes/legacyRedirects'
 import { StackSuggestionsPage } from './pages/StackSuggestionsPage'
+import { ActivityPage } from './pages/ActivityPage'
+import { RunResultPage } from './pages/RunResultPage'
 import { ThemeProvider } from './contexts/ThemeContext'
 import { REVIEW_AND_START_ROUTE } from './constants/strings'
 
@@ -28,7 +30,9 @@ function App() {
             <Route path="instagram" element={<Navigate to="/photos" replace />} />
             <Route path="matching" element={<Navigate to="/processing" replace />} />
             <Route path="descriptions" element={<Navigate to={REVIEW_AND_START_ROUTE} replace />} />
-            <Route path="jobs" element={<Navigate to={{ pathname: '/processing', search: '?tab=jobs' }} replace />} />
+            <Route path="activity" element={<ErrorBoundary><ActivityPage /></ErrorBoundary>} />
+            <Route path="activity/:runId" element={<ErrorBoundary><RunResultPage /></ErrorBoundary>} />
+            <Route path="jobs" element={<Navigate to="/activity" replace />} />
             <Route
               path="providers"
               element={<Navigate to={{ pathname: '/processing', search: '?tab=providers' }} replace />}

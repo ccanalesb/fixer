@@ -34,7 +34,7 @@ export async function handleBatchRedecideCullVerdicts(
         );
         try {
           const { enqueueLrWritebackIfEnabled } = await import('./lr-writeback.js');
-          enqueueLrWritebackIfEnabled(db);
+          enqueueLrWritebackIfEnabled(db, { partOfRun: jobId });
         } catch (e) {
           runner.log(
             jobId,

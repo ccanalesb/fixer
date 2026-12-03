@@ -16,7 +16,7 @@ import {
   APP_MODELS_EMPTY,
   THIS_APP_CARD_TITLE,
   CULLING_MODELS_CANCEL,
-  PROCESSING_JOB_QUEUE_ROUTE,
+  ACTIVITY_ROUTE,
 } from '../../../constants/strings'
 import type { Job } from '../../../types/job'
 
@@ -67,7 +67,7 @@ describe('ThisAppCard', () => {
     expect(within(row('my-run-best')).getByText(APP_MODEL_CONVERTING)).toBeInTheDocument()
     expect(within(row('my-run-best')).getByRole('link', { name: APP_MODEL_VIEW_JOB })).toHaveAttribute(
       'href',
-      PROCESSING_JOB_QUEUE_ROUTE,
+      ACTIVITY_ROUTE,
     )
   })
 

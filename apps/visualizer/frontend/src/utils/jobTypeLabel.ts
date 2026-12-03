@@ -12,7 +12,7 @@ const JOB_TYPE_LABELS: Record<string, string> = {
   batch_describe: 'Describe',
   batch_score: 'Score',
   batch_cull_photos_before_scoring: 'Cull photos',
-  batch_redecide_cull_verdicts: 'Re-decide culling',
+  batch_redecide_cull_verdicts_from_stored_answers: 'Re-decide culling',
   batch_embed_image: CATALOG_CACHE_EMBED_CATALOG_LABEL,
   batch_stack_detect: CATALOG_CACHE_STACK_DETECT_LABEL,
   batch_catalog_similarity: CATALOG_CACHE_SIMILARITY_LABEL,
@@ -25,7 +25,7 @@ const JOB_TYPE_LABELS: Record<string, string> = {
   single_score: 'Score one photo',
 }
 
-/** User-facing job type label for lists such as Job Queue and catalog switch modals. */
+/** User-facing job type label for lists such as Activity and catalog switch modals. */
 export function jobTypeLabel(type: Job['type'] | string): string {
   return JOB_TYPE_LABELS[type] ?? type
 }
