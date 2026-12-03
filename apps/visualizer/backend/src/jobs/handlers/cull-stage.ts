@@ -10,6 +10,9 @@ import {
   type PassContext,
 } from './common.js';
 import { runCullPass, type BatchCullResult } from './cull-pass.js';
+import { configForRun, readRunProfileChoice } from '../../cull/run-pipeline.js';
+import { stagesOn } from '../../cull/stage-models.js';
+import { getCurrentPipelineSetting } from '../../db/library/cull-pipeline.js';
 import { runFrameSubstanceDetection, type FrameSubstanceRunResult } from './frame-substance.js';
 import type { VerdictTally } from '../../cull/verdict-tally.js';
 
@@ -105,10 +108,16 @@ export async function runCullStageBeforeDescribeAndScore(
 
   runner.setCurrentStep(jobId, CULL_STEP_LABEL);
   const passedOnlyByHand = new Set<string>();
+  const on = stagesOn(configForRun(db, getCurrentPipelineSetting(db).config, readRunProfileChoice(metadata)));
   const cullStep =
     (await runCullPass(runner, jobId, metadata, db, ctx, {
-      // Forced, the whole window is culled again, not only the photos this job will describe or score.
-      imageKeys: opts.forceCull ? undefined : candidateKeys,
+      // Criteria apply from the next run: with culling on, every photo in the selection not decided under them is
+      // culled, not only those this job will describe or score. Forced, the whole window is culled again.
+      imageKeys: opts.forceCull
+        ? undefined
+        : on.culling_profile || on.score_forecast
+          ? [...new Set(selection.map(([k]) => k))]
+          : candidateKeys,
       askModelsForSentByHand: false,
       force: opts.forceCull,
       onDecision: (key, decision) => {
