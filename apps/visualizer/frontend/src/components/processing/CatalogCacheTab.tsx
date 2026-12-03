@@ -1,5 +1,4 @@
 import { useCallback, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { ClipModelDownloadConfirm } from '../setup/ClipModelDownloadConfirm';
 import { useClipModelStatus } from '../../hooks/useClipModelStatus';
 import { useCatalogKind } from '../../hooks/useCatalogKind';
@@ -9,13 +8,10 @@ import { Card, CardHeader, CardTitle, CardContent } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/badges';
 import { CollapsibleSection } from '../ui/CollapsibleSection';
-import { ImageTile, fromCatalogListRow } from '../image-view';
 import {
-  ImagesAPI,
   JobsAPI,
   SystemAPI,
   type CachePipelineRun,
-  type CatalogSimilarityGroup,
 } from '../../services/api';
 import { formatTimeAgo } from '../../utils/date';
 import {
@@ -39,12 +35,6 @@ import {
   CATALOG_CACHE_PROGRESS_LABEL,
   CATALOG_CACHE_SIMILARITY_HELPER,
   CATALOG_CACHE_SIMILARITY_LABEL,
-  CATALOG_CACHE_SIMILARITY_BEST_MATCH_PCT,
-  CATALOG_CACHE_SIMILARITY_CANDIDATE_LABEL,
-  CATALOG_CACHE_SIMILARITY_EMPTY,
-  CATALOG_CACHE_SIMILARITY_PREVIEW_TITLE,
-  CATALOG_CACHE_SIMILARITY_TOTAL_GROUPS_LABEL,
-  CATALOG_CACHE_SIMILARITY_VIEW_ALL,
   CATALOG_CACHE_STACK_DETECT_HELPER,
   CATALOG_CACHE_STACK_DETECT_LABEL,
   CATALOG_CACHE_SYNC_HELPER,
@@ -102,10 +92,6 @@ export function CatalogCacheTab({ onOpenActivity }: CatalogCacheTabProps) {
   const catalogKind = useCatalogKind();
   const [showPipeline, setShowPipeline] = useState(false);
   const stats = useQuery(keys.catalog.cache.stats(), fetchCacheStats);
-  const catalogSimilarity = useQuery(
-    keys.catalog.similarity.groups({ limit: 12, offset: 0 }),
-    () => ImagesAPI.listCatalogSimilarityGroups({ limit: 12, offset: 0 }),
-  );
   const pipelineStatus = useQuery(
     keys.catalog.cache.pipelineStatus(),
     () => SystemAPI.cachePipelineStatus(),
@@ -310,11 +296,6 @@ export function CatalogCacheTab({ onOpenActivity }: CatalogCacheTabProps) {
                 {MSG_FAILED_START_JOB}: {buildError}
               </p>
             ) : null}
-
-            <CatalogSimilarityGroupsPreview
-              groups={catalogSimilarity.items ?? []}
-              total={catalogSimilarity.total}
-            />
           </div>
 
           <CollapsibleSection
@@ -477,74 +458,4 @@ function LastRunBadge({ run }: { run: CachePipelineRun | null }) {
       </span>
     </div>
   );
-}
-
-function CatalogSimilarityGroupsPreview({
-  groups,
-  total,
-}: {
-  groups: CatalogSimilarityGroup[]
-  total?: number
-}) {
-  if (groups.length === 0) {
-    return (
-      <p className="rounded-base border border-border bg-surface p-4 text-sm text-text-secondary">
-        {CATALOG_CACHE_SIMILARITY_EMPTY}
-      </p>
-    )
-  }
-
-  return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        <h3 className="text-sm font-semibold text-text">{CATALOG_CACHE_SIMILARITY_PREVIEW_TITLE}</h3>
-        <div className="flex items-center gap-3">
-          <span className="text-xs text-text-secondary">
-            {CATALOG_CACHE_SIMILARITY_TOTAL_GROUPS_LABEL(total ?? groups.length)}
-          </span>
-          <Link
-            to={ACTIVITY_ROUTE}
-            className="text-xs font-medium text-accent hover:underline"
-          >
-            {CATALOG_CACHE_SIMILARITY_VIEW_ALL}
-          </Link>
-        </div>
-      </div>
-      <div className="space-y-4">
-        {groups.map((group) => (
-          <div key={group.group_id} className="rounded-base border border-border bg-surface p-3">
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <span className="text-sm font-medium text-text">
-                {CATALOG_CACHE_SIMILARITY_BEST_MATCH_PCT(Math.round(group.best_similarity * 100))}
-              </span>
-              <span className="text-xs text-text-secondary">
-                {CATALOG_CACHE_SIMILARITY_CANDIDATE_LABEL(group.candidate_count)}
-              </span>
-            </div>
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-              <ImageTile
-                image={fromCatalogListRow(group.seed)}
-                variant="strip"
-                primaryScoreSource="catalog"
-                onClick={() => {}}
-              />
-              {group.candidates.slice(0, 3).map((candidate) => (
-                <div key={candidate.key} className="space-y-1">
-                  <ImageTile
-                    image={fromCatalogListRow(candidate)}
-                    variant="strip"
-                    primaryScoreSource="catalog"
-                    onClick={() => {}}
-                  />
-                  <p className="text-center text-xs text-text-secondary">
-                    {Math.round((candidate.similarity ?? 0) * 100)}%
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
 }
