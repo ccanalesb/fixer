@@ -255,6 +255,8 @@ describe('DashboardPage first-run setup', () => {
       frame_substance_run: null,
       perspective_coverage: [],
     })
+    vi.spyOn(OnboardingAPI, 'get').mockRejectedValue(new Error('no setup in this library'))
+    vi.spyOn(ReviewAndStartAPI, 'newShoot').mockResolvedValue({ shoot: null })
   })
 
   afterEach(() => {
