@@ -8066,11 +8066,12 @@ export interface components {
         AiFailureLayer: "address" | "not_answering" | "key" | "billing" | "model" | "limit" | "consent" | "answer";
         RunWait: {
             /** @enum {string} */
-            reason: "limit" | "ai_helper" | "culling_model";
+            reason: "limit" | "ai_helper" | "culling_model" | "reading";
             until: string | null;
             provider_id: string | null;
             provider_name: string | null;
             model?: string | null;
+            found?: number | null;
             since: string;
         } | null;
         RunSwitchModelBody: {
@@ -9492,6 +9493,8 @@ export interface components {
             date_filter: string | null;
             image_keys: string[] | null;
             label: string | null;
+            /** @description A selection chosen as the photos taken in the last N days: the run takes them again when it records its photos */
+            last_days?: number | null;
         };
         WorkPlan: {
             photos: number;
