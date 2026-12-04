@@ -206,6 +206,7 @@ const scopeOf = (kind: WorkScope['kind'], prev: WorkScope, folders: PhotoFolder[
   date_filter: kind === 'dates' ? (prev.date_filter ?? '1months') : null,
   image_keys: kind === 'selection' ? prev.image_keys : null,
   label: kind === 'selection' ? prev.label : null,
+  last_days: kind === 'selection' ? (prev.last_days ?? null) : null,
 })
 
 export function ReviewAndStartPage() {

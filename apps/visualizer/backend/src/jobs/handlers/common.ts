@@ -447,6 +447,18 @@ export function selectCatalogKeys(
   return rows.map((r) => [r.key, 'catalog']);
 }
 
+/** Photos (not videos) taken in the last `days` days, newest first. */
+export function keysTakenInLastDays(db: Db, days: number): string[] {
+  const rows = db
+    .prepare(`SELECT i.key AS key FROM images i WHERE i.date_taken >= date('now', ?) AND ${CATALOG_NOT_VIDEO_SQL}
+      ORDER BY i.date_taken DESC`)
+    .all(`-${days} days`) as { key: string }[];
+  return rows.map((r) => r.key);
+}
+
+/** Job metadata: the run's photos are the ones taken in the last N days, chosen when it records them. */
+export const TAKEN_IN_LAST_DAYS_META_KEY = 'taken_in_last_days';
+
 /** Narrow a job to explicit catalog keys (send-by-hand and similar). */
 export function selectionFromImageKeys(db: Db, keys: readonly string[]): [string, string][] {
   const out: [string, string][] = [];

@@ -7,7 +7,9 @@
  */
 import { config, loadLibraryConfig } from '../config.js';
 import { APP_MODEL_INSTALL_JOB_TYPE, listAppModels } from '../app-models/install.js';
-import type { Db } from '../db/connection.js';
+import { openLibraryDb, type Db } from '../db/connection.js';
+import { archiveFilesRead } from '../db/library/bootstrap.js';
+import { requireLibraryDb } from './library-db.js';
 import {
   addJobLog,
   getActiveJobs,
@@ -161,9 +163,23 @@ function cullingModelPreparing(jobsDb: Db, model: string): boolean {
   return listAppModels(modelsDir, jobsDb).some((m) => m.name === model && m.status === 'converting');
 }
 
+/** Whether the open library's files have all been read; false when no library can be opened. */
+function libraryFilesRead(): boolean {
+  try {
+    const db = openLibraryDb(requireLibraryDb(), { readonly: true });
+    try {
+      return archiveFilesRead(db);
+    } finally {
+      db.close();
+    }
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Queue again the waiting runs whose wait is over: a limit that has reset, or an AI
- * helper that can now read photos. Returns their ids.
+ * Queue again the waiting runs whose wait is over: a limit that has reset, an AI
+ * helper that can now read photos, or the archive's files all read. Returns their ids.
  */
 export async function releaseWaitingJobs(
   db: Db,
@@ -171,6 +187,7 @@ export async function releaseWaitingJobs(
     nowMs?: number;
     aiHelperReady?: () => Promise<boolean>;
     cullingModelPreparing?: (jobsDb: Db, model: string) => boolean;
+    filesRead?: () => boolean;
   } = {},
 ): Promise<string[]> {
   const waiting = getWaitingJobs(db);
@@ -199,6 +216,10 @@ export async function releaseWaitingJobs(
       const model = wait.model ?? '';
       due = !(opts.cullingModelPreparing ?? cullingModelPreparing)(db, model);
       message = `${model || 'The culling model'} is ready; continuing`;
+    } else if (wait?.reason === 'reading') {
+      // A reading that stopped on a problem keeps the run waiting: it must not start with part of its photos.
+      due = (opts.filesRead ?? libraryFilesRead)();
+      message = 'Fixer has read your files; continuing';
     } else {
       due = true;
       message = 'Continuing';

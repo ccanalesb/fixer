@@ -18,6 +18,7 @@ import {
   RUN_WAIT_AI_HELPER,
   RUN_WAIT_CULLING_MODEL,
   RUN_WAIT_LIMIT,
+  RUN_WAIT_READING,
 } from '../../constants/strings'
 
 const LINK_BUTTON =
@@ -56,7 +57,9 @@ export function RunPausePanel({ run, onChanged }: { run: Run; onChanged: () => v
             ? RUN_WAIT_LIMIT(run.wait.provider_name ?? 'The AI service', countdown(run.wait.until, now))
             : run.wait.reason === 'culling_model'
               ? RUN_WAIT_CULLING_MODEL(run.wait.model ?? null)
-              : RUN_WAIT_AI_HELPER}
+              : run.wait.reason === 'reading'
+                ? `${RUN_WAIT_READING(run.wait.found ?? null)}.`
+                : RUN_WAIT_AI_HELPER}
         </p>
         {run.wait.reason === 'ai_helper' && (
           <Link to={AI_HELPERS_ROUTE} className={LINK_BUTTON}>

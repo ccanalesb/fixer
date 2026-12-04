@@ -194,6 +194,8 @@ export async function runCatalogSyncPass(
     return null;
   }
   libraryWrite(libDb, () => markCatalogReadCompleted(libDb));
+  // Released here, not on the next tick: archive preparation gives way to them only while they are queued.
+  runner.releaseRunsWaitingForReading();
   if (ctx.settle === 'stage') {
     if (isFolder) {
       const folderResult = outcome.result as FolderCatalogSyncResult;

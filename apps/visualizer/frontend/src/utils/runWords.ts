@@ -1,5 +1,5 @@
 import type { Run } from '../types/run'
-import { countOf } from '../constants/strings'
+import { countOf, RUN_WAIT_READING } from '../constants/strings'
 
 /** What an unnamed run is called, by job type. */
 const RUN_TITLES: Record<string, string> = {
@@ -97,6 +97,7 @@ function phaseOf(currentStep: string | null | undefined, decides: boolean): stri
 }
 
 const fmt = (n: number) => n.toLocaleString('en-US')
+const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1)
 
 export type RunBadge = { label: string; variant: 'default' | 'success' | 'warning' | 'error' | 'accent' }
 
@@ -167,6 +168,7 @@ export function pausedSentence(pause: Run['pause']): string {
 export function waitingSentence(wait: Run['wait'], nowMs: number = Date.now()): string {
   if (wait?.reason === 'ai_helper') return 'Waiting for an AI helper that can read photos'
   if (wait?.reason === 'culling_model') return `Waiting for ${wait.model ?? 'the culling model'} to finish preparing on this Mac`
+  if (wait?.reason === 'reading') return RUN_WAIT_READING(wait.found ?? null)
   const name = wait?.provider_name ?? 'the AI service'
   return `Waiting for ${possessive(name)} limit to reset, about ${minutesLeft(wait?.until, nowMs)} min`
 }
@@ -305,7 +307,11 @@ export function activityIndicatorLabel(active: readonly Run[]): string {
   if (active.length === 0) return 'Activity'
   const first = active.find((r) => r.status === 'running') ?? active[0]!
   const where =
-    first.status === 'running' ? `${runPercent(first)}%` : first.status === 'queued' ? 'queued' : first.status
+    first.status === 'running'
+      ? `${runPercent(first)}%`
+      : first.status === 'waiting' && first.wait?.reason === 'reading'
+        ? lowerFirst(waitingSentence(first.wait))
+        : first.status
   return `${active.length} running · ${runTitle(first)}, ${where}`
 }
 

@@ -13,15 +13,19 @@ import { openLibraryDb, type Db } from '../src/db/connection.js';
 import { syncCatalog } from '../src/lightroom/catalog-sync.js';
 import { createJob, getJob, initJobsDb } from '../src/db/jobs/jobs.js';
 import { JobRunner } from '../src/jobs/runner.js';
-import { tick } from '../src/jobs/processor.js';
+import { releaseWaitingJobs, tick } from '../src/jobs/processor.js';
 import { ensureCatalogCache } from '../src/jobs/handlers/catalog-cache.js';
+import { TAKEN_IN_LAST_DAYS_META_KEY } from '../src/jobs/handlers/common.js';
+import { RUN_PHOTO_COUNT_META_KEY } from '../src/jobs/handlers/run-scope.js';
+import { readAiWait } from '../src/jobs/interruption.js';
+import { JOB_TYPES_BY_NAME } from '../src/jobs/registry.js';
 import {
   CHANGED_SINCE_RANKING_META_KEY,
   markChangedSinceRanking,
 } from '../src/db/library/ranking-stale.js';
 import { libraryWrite } from '../src/db/library/write.js';
-import { FIRST_CATALOG_IMPORT_META_KEY } from '../src/db/library/bootstrap.js';
-import { runPreparation } from '../src/runs/run-view.js';
+import { FIRST_CATALOG_IMPORT_META_KEY, markCatalogReadCompleted } from '../src/db/library/bootstrap.js';
+import { buildRunView, runPreparation } from '../src/runs/run-view.js';
 
 vi.unmock('../src/jobs/handlers/catalog-cache.js');
 
@@ -295,21 +299,26 @@ describe('the catalog cache check', () => {
   });
 });
 
-describe("a run while the archive's first preparation waits behind it", () => {
-  async function checkWithPreparationQueued(metadata: Record<string, unknown>) {
-    return withJobsDb(async (db) => {
-      createJob(db, 'catalog_cache_build', {});
-      const runner = new JobRunner(db);
-      const jobId = createJob(db, 'batch_describe', metadata);
-      runner.startJob(jobId, 'batch_describe');
-      const ready = await ensureCatalogCache(runner, jobId, 'batch_describe', metadata);
-      return { ready, messages: getJob(db, jobId)!.logs.map((l) => l.message) };
-    });
-  }
+/** What the archive's preparation records once its sync has read every file. */
+const markFilesRead = (): void => fx.withDb((db) => libraryWrite(db, () => markCatalogReadCompleted(db)));
 
+async function checkWithPreparationQueued(metadata: Record<string, unknown>) {
+  return withJobsDb(async (db) => {
+    createJob(db, 'catalog_cache_build', {});
+    const runner = new JobRunner(db);
+    const jobId = createJob(db, 'batch_describe', metadata);
+    runner.startJob(jobId, 'batch_describe');
+    const ready = await ensureCatalogCache(runner, jobId, 'batch_describe', metadata);
+    const job = getJob(db, jobId)!;
+    return { ready, jobId, job, messages: job.logs.map((l) => l.message) };
+  });
+}
+
+describe("a run while the archive's first preparation waits behind it", () => {
   it('prepares only its own photos, and leaves bursts to the archive', async () => {
     await seedCatalog(['shot-a', 'shot-b', 'shot-c']);
     await withLibraryAsync((db) => syncCatalog(lrcatPath, db));
+    markFilesRead();
     const [first] = fx.query<{ key: string }>('SELECT key FROM images ORDER BY key LIMIT 1');
 
     const { ready, messages } = await checkWithPreparationQueued({ image_keys: [first!.key] });
@@ -324,6 +333,7 @@ describe("a run while the archive's first preparation waits behind it", () => {
   it("counts how many of the run's photos, and of the archive, are prepared", async () => {
     await seedCatalog(['shot-a', 'shot-b', 'shot-c']);
     await withLibraryAsync((db) => syncCatalog(lrcatPath, db));
+    markFilesRead();
     const [first] = fx.query<{ key: string }>('SELECT key FROM images ORDER BY key LIMIT 1');
     const metadata = { image_keys: [first!.key] };
     await checkWithPreparationQueued(metadata);
@@ -345,7 +355,7 @@ describe("a run while the archive's first preparation waits behind it", () => {
     const metadata = {};
     expect(fx.withDb((db) => runPreparation(db, { metadata }))).toMatchObject({ archive_photos: 3, reading: true });
 
-    await checkWithPreparationQueued(metadata);
+    await check();
 
     expect(fx.withDb((db) => runPreparation(db, { metadata }))).toMatchObject({ archive_photos: 3, reading: false });
   });
@@ -357,5 +367,100 @@ describe("a run while the archive's first preparation waits behind it", () => {
 
     expect(countOf('image_clip_embeddings')).toBe(2);
     expect(messages).toContain('[cache] stage=stack status=start');
+  });
+});
+
+describe("a run started while Fixer is still reading the archive's files", () => {
+  /** A first preparation that has found the photos so far, and has not read every file yet. */
+  async function foundSoFar(names: string[]): Promise<void> {
+    await seedCatalog(names);
+    await withLibraryAsync((db) => syncCatalog(lrcatPath, db));
+  }
+
+  const takenToday = (): void => fx.exec("UPDATE images SET date_taken = strftime('%Y-%m-%dT%H:%M:%S', 'now')");
+
+  it('waits for the reading to finish before it records its photos', async () => {
+    await foundSoFar(['shot-a', 'shot-b']);
+
+    const { ready, job } = await checkWithPreparationQueued({});
+
+    expect(ready).toBe(false);
+    expect(job.status).toBe('waiting');
+    expect(readAiWait(job.metadata)).toMatchObject({ reason: 'reading' });
+    expect(job.logs.map((l) => l.message)).toContain('Waiting for Fixer to finish reading your files');
+    expect(enc.encoded).toBe(0);
+  });
+
+  it('is queued again as soon as a sync has read every file, and then starts', async () => {
+    await foundSoFar(['shot-a', 'shot-b']);
+    const { jobId } = await checkWithPreparationQueued({});
+
+    await withJobsDb(async (db) => {
+      const runner = new JobRunner(db);
+      const sync = createJob(db, 'catalog_sync', {});
+      runner.startJob(sync, 'catalog_sync');
+      await JOB_TYPES_BY_NAME.get('catalog_sync')!.handler(runner, sync, {});
+      expect(getJob(db, jobId)!.status).toBe('pending');
+      expect(readAiWait(getJob(db, jobId)!.metadata)).toBeNull();
+
+      runner.startJob(jobId, 'batch_describe');
+      expect(await ensureCatalogCache(runner, jobId, 'batch_describe', {})).toBe(true);
+    });
+  });
+
+  it('stays waiting when the reading stops on a problem, rather than starting with part of its photos', async () => {
+    await foundSoFar(['shot-a', 'shot-b']);
+    rmSync(lrcatPath);
+
+    const { ready, jobId, job } = await withJobsDb(async (db) => {
+      const runner = new JobRunner(db);
+      const id = createJob(db, 'batch_describe', {});
+      runner.startJob(id, 'batch_describe');
+      return { ready: await ensureCatalogCache(runner, id, 'batch_describe', {}), jobId: id, job: getJob(db, id)! };
+    });
+
+    expect(ready).toBe(false);
+    expect(job.status).toBe('waiting');
+    await withJobsDb(async (db) => {
+      expect(await releaseWaitingJobs(db)).toEqual([]);
+      markFilesRead();
+      expect(await releaseWaitingJobs(db)).toEqual([jobId]);
+    });
+  });
+
+  it('takes every photo of the last week once the files are read, not only the ones found when it was chosen', async () => {
+    await foundSoFar(['shot-a', 'shot-b', 'shot-c']);
+    takenToday();
+    markFilesRead();
+    const keys = fx.query<{ key: string }>('SELECT key FROM images ORDER BY key').map((r) => r.key);
+    const metadata: Record<string, unknown> = { image_keys: [keys[0]], [TAKEN_IN_LAST_DAYS_META_KEY]: 7 };
+
+    const { ready, job } = await checkWithPreparationQueued(metadata);
+
+    expect(ready).toBe(true);
+    expect([...(metadata['image_keys'] as string[])].sort()).toEqual(keys);
+    expect([...(job.metadata!['image_keys'] as string[])].sort()).toEqual(keys);
+    expect(job.metadata![TAKEN_IN_LAST_DAYS_META_KEY]).toBeUndefined();
+  });
+
+  it('a resumed run keeps the photos it recorded and does not wait', async () => {
+    await foundSoFar(['shot-a']);
+
+    const { ready, job } = await checkWithPreparationQueued({ [RUN_PHOTO_COUNT_META_KEY]: 1 });
+
+    expect(ready).toBe(true);
+    expect(job.status).toBe('running');
+  });
+
+  it('shows a queued run as waiting for the reading, with the photos found so far', async () => {
+    await foundSoFar(['shot-a', 'shot-b', 'shot-c']);
+    const job = await withJobsDb(async (db) => getJob(db, createJob(db, 'batch_describe', { run_decides: false }))!);
+
+    const view = fx.withDb((db) => buildRunView(job, { libraryDb: db }));
+    expect(view.status).toBe('waiting');
+    expect(view.wait).toMatchObject({ reason: 'reading', found: 3 });
+
+    markFilesRead();
+    expect(fx.withDb((db) => buildRunView(job, { libraryDb: db })).status).toBe('queued');
   });
 });

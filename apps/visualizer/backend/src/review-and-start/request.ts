@@ -6,6 +6,7 @@
  */
 import { RUN_COMBINE_META_KEY, RUN_PROFILES_META_KEY } from '../cull/run-pipeline.js';
 import type { ProfilesCombine } from '../cull/types.js';
+import { TAKEN_IN_LAST_DAYS_META_KEY } from '../jobs/handlers/common.js';
 
 export type ScopeKind = 'all' | 'folder' | 'dates' | 'selection';
 
@@ -19,6 +20,11 @@ export interface WorkScope {
   image_keys: string[] | null;
   /** `selection`: what the photographer called it where they chose it. */
   label: string | null;
+  /**
+   * `selection` chosen as the photos taken in the last N days: the run takes them again when it
+   * records its photos, so it also has the ones found after the selection was made.
+   */
+  last_days?: number | null;
 }
 
 /** Which kind of work runs. Culling runs first whenever its stages are on in Criteria. */
@@ -71,6 +77,7 @@ export function normalizeWorkRequest(raw: unknown): WorkRequest {
     : 'all';
   const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v : null);
   const keys = Array.isArray(s['image_keys']) ? s['image_keys'].map(String) : null;
+  const lastDays = typeof s['last_days'] === 'number' && s['last_days'] >= 1 ? Math.trunc(s['last_days']) : null;
   const rating = typeof r['min_rating'] === 'number' && r['min_rating'] >= 1 ? Math.trunc(r['min_rating']) : null;
   const workers = typeof r['max_workers'] === 'number' && r['max_workers'] >= 1 ? Math.trunc(r['max_workers']) : 4;
   return {
@@ -80,6 +87,7 @@ export function normalizeWorkRequest(raw: unknown): WorkRequest {
       date_filter: kind === 'dates' ? str(s['date_filter']) : null,
       image_keys: kind === 'selection' ? keys : null,
       label: kind === 'selection' ? str(s['label']) : null,
+      ...(kind === 'selection' && lastDays !== null ? { last_days: lastDays } : {}),
     },
     min_rating: rating,
     describe: r['redecide_only'] ? false : r['describe'] === undefined ? true : Boolean(r['describe']),
@@ -116,6 +124,7 @@ export function scopeMetadata(request: WorkRequest): Record<string, unknown> {
   if (scope.kind === 'folder' && scope.folder) metadata['folder'] = scope.folder;
   if (scope.kind === 'dates') Object.assign(metadata, dateWindowMetadata(scope.date_filter));
   if (scope.kind === 'selection' && scope.image_keys?.length) metadata['image_keys'] = [...scope.image_keys];
+  if (scope.kind === 'selection' && scope.last_days) metadata[TAKEN_IN_LAST_DAYS_META_KEY] = scope.last_days;
   if (request.min_rating !== null) metadata['min_rating'] = request.min_rating;
   if (request.perspective_slugs?.length) metadata['perspective_slugs'] = [...request.perspective_slugs];
   if (request.model) {

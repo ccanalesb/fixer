@@ -10,6 +10,10 @@ export const WorkScope = z
     date_filter: z.string().nullable(),
     image_keys: z.array(z.string()).nullable(),
     label: z.string().nullable(),
+    last_days: z.int().min(1).nullable().optional().openapi({
+      description:
+        'A selection chosen as the photos taken in the last N days: the run takes them again when it records its photos',
+    }),
   })
   .openapi('WorkScope');
 
