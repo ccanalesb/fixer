@@ -23,9 +23,17 @@ import {
 import { stagesOn } from '../cull/stage-models.js';
 import { RESUMED_AFTER_RESTART_META_KEY } from '../jobs/processor.js';
 import { runScopeCatalogKeys, SOURCE_UNAVAILABLE_META_KEY } from '../jobs/handlers/catalog-cache.js';
-import { catalogReadCompleted, firstCatalogImportCompleted } from '../db/library/bootstrap.js';
+import { archiveFilesRead, catalogReadCompleted, firstCatalogImportCompleted } from '../db/library/bootstrap.js';
 import { embeddedImageKeys, listCatalogKeysForClipEmbedForce } from '../db/library/embeddings.js';
-import { readAiPause, readAiProblem, readAiWait, type AiPause, type AiWait } from '../jobs/interruption.js';
+import {
+  readAiPause,
+  readAiProblem,
+  readAiWait,
+  readingWait,
+  type AiPause,
+  type AiWait,
+} from '../jobs/interruption.js';
+import { PHOTO_RUN_TYPES } from '../jobs/photo-runs.js';
 import {
   RUN_CHECKED_COUNT_META_KEY,
   RUN_DECIDES_META_KEY,
@@ -330,6 +338,21 @@ export function runSummary(
 }
 
 /**
+ * What a run that has not recorded its photos waits for while Fixer still reads the archive's files:
+ * queued, it waits for the reading too, since it records its photos only once every file is read.
+ */
+function readingWaitOf(db: Db | null, job: JobRow, status: RunStatus): AiWait | null {
+  if (!db || !PHOTO_RUN_TYPES.has(job.type) || typeof job.metadata?.[RUN_PHOTO_COUNT_META_KEY] === 'number') {
+    return null;
+  }
+  const stored = readAiWait(job.metadata);
+  const waiting = status === 'waiting' && stored?.reason === 'reading';
+  if (!waiting && (status !== 'queued' || archiveFilesRead(db))) return null;
+  const found = listCatalogKeysForClipEmbedForce(db, { months: null, year: null, minRating: null }).length;
+  return { ...(waiting && stored ? stored : readingWait(job.created_at)), found };
+}
+
+/**
  * Build the view of one run. `libraryDb` is null when no library is open; then a
  * photo run has no summary. `detail` works out "still to do" whatever the status;
  * a list does it only for runs that have not finished.
@@ -339,7 +362,8 @@ export function buildRunView(
   opts: { libraryDb: Db | null; followUps?: readonly JobRow[]; detail?: boolean },
 ): RunView {
   const meta = job.metadata ?? {};
-  const status = runStatusOf(job);
+  const reading = readingWaitOf(opts.libraryDb, job, runStatusOf(job));
+  const status = reading ? 'waiting' : runStatusOf(job);
   const photoRun = isPhotoRun(job);
   const hasPhotos = typeof meta[RUN_PHOTO_COUNT_META_KEY] === 'number';
   const summary =
@@ -370,7 +394,7 @@ export function buildRunView(
     culling_profiles: opts.detail && opts.libraryDb ? runCullingProfiles(opts.libraryDb, job) : null,
     follow_ups: (opts.followUps ?? []).map((f) => ({ id: f.id, type: f.type, status: runStatusOf(f) })),
     pause: status === 'paused' ? readAiPause(meta) : null,
-    wait: status === 'waiting' ? readAiWait(meta) : null,
+    wait: reading ?? (status === 'waiting' ? readAiWait(meta) : null),
     problem: status === 'failed' ? readAiProblem(meta) : null,
     preparation: opts.detail && photoRun && opts.libraryDb ? runPreparation(opts.libraryDb, job) : null,
   };

@@ -27,6 +27,7 @@
  */
 import type { Db } from '../../db/connection.js';
 import {
+  archiveFilesRead,
   catalogCacheBuilt,
   firstCatalogImportCompleted,
   getLibraryMeta,
@@ -38,12 +39,16 @@ import { clearChangedSinceRanking, hasChangedSinceRanking } from '../../db/libra
 import { libraryWrite } from '../../db/library/write.js';
 import { listCatalogKeysNeedingClipEmbedding } from '../../db/library/embeddings.js';
 import { fingerprintCatalogCacheBuild } from '../checkpoint.js';
+import { PHOTO_RUN_TYPES } from '../photo-runs.js';
 import type { JobRunner } from '../runner.js';
 import { missingCatalogSourcePath, runCatalogSyncPass, type CatalogSyncStageResult } from './catalog.js';
+import { RUN_PHOTO_COUNT_META_KEY } from './run-scope.js';
 import {
   asMetadata,
   failureSeverityFromError,
+  keysTakenInLastDays,
   readIntOrNull,
+  TAKEN_IN_LAST_DAYS_META_KEY,
   resolveDateWindow,
   resolveFolderScope,
   resolveLibraryDbOrFail,
@@ -169,6 +174,10 @@ export async function handleCatalogCacheBuild(
  * previews and embeddings for every photo missing one, then stacks and similarity
  * unless nothing changed since they last ran. Returns false when a stage settled
  * the job (failed or cancelled), in which case the job's own work must not run.
+ *
+ * A run that has not recorded its photos yet records them only once Fixer has read every file of
+ * the archive: until then it waits, also when the reading stopped on a problem. `metadata` is the
+ * object the job's own work then reads; a scope chosen by a rule gets its photos in it here.
  */
 export async function ensureCatalogCache(
   runner: JobRunner,
@@ -180,24 +189,22 @@ export async function ensureCatalogCache(
     const dbPath = resolveLibraryDbOrFail(runner, jobId);
     if (dbPath === null) return false;
     const banner: Banner = (text, level = 'info') => runner.log(jobId, level, `[cache] ${text}`);
+    const recordsPhotos = PHOTO_RUN_TYPES.has(jobType) && typeof metadata[RUN_PHOTO_COUNT_META_KEY] !== 'number';
+    const waitForReading = (): false => {
+      runner.waitForReading(jobId);
+      return false;
+    };
     const done = await withLibraryDb(dbPath, async (db) => {
-      if (!firstCatalogImportCompleted(db) && runner.archivePreparationQueued()) {
-        return prepareRunPhotosFirst(runner, jobId, metadata, db, banner);
+      const preparationQueued = runner.archivePreparationQueued();
+      if (recordsPhotos && preparationQueued && !archiveFilesRead(db)) return waitForReading();
+      if (!firstCatalogImportCompleted(db) && preparationQueued) {
+        if (!(await prepareRunPhotosFirst(runner, jobId, metadata, db, banner))) return false;
+      } else if (!(await checkCache(runner, jobId, jobType, db, banner))) {
+        return false;
       }
-      banner(`checking the catalog cache before ${jobType}`);
-      const result = await runCacheStages(runner, jobId, {}, db, CHECK_STAGES, banner, {
-        skipRankingWhenCurrent: true,
-      });
-      if (result === null) return false;
-      const { sync, embed, ranking } = result;
-      if (ranking === null) {
-        banner('cache up to date');
-      } else {
-        banner(
-          `cache built: added=${sync.added} stale=${sync.stale} embedded=${embed.embedded} ` +
-            `skipped=${embed.skipped} failed=${embed.failed}`,
-        );
-      }
+      if (!recordsPhotos) return true;
+      if (!archiveFilesRead(db)) return waitForReading();
+      takeScopeByRule(runner, jobId, db, metadata);
       return true;
     });
     if (done) runner.setProgressFloor(jobId, CACHE_CHECK_PROGRESS_END);
@@ -208,8 +215,46 @@ export async function ensureCatalogCache(
   }
 }
 
+/** The whole cache check, sync through similarity; false when a stage settled the job. */
+async function checkCache(runner: JobRunner, jobId: string, jobType: string, db: Db, banner: Banner): Promise<boolean> {
+  banner(`checking the catalog cache before ${jobType}`);
+  const result = await runCacheStages(runner, jobId, {}, db, CHECK_STAGES, banner, {
+    skipRankingWhenCurrent: true,
+  });
+  if (result === null) return false;
+  const { sync, embed, ranking } = result;
+  if (ranking === null) {
+    banner('cache up to date');
+  } else {
+    banner(
+      `cache built: added=${sync.added} stale=${sync.stale} embedded=${embed.embedded} ` +
+        `skipped=${embed.skipped} failed=${embed.failed}`,
+    );
+  }
+  return true;
+}
+
+/** The photos of a scope chosen by a rule (taken in the last N days), as known now; null without one or none found. */
+function keysByRule(db: Db, metadata: Record<string, unknown>): string[] | null {
+  const days = readIntOrNull(metadata[TAKEN_IN_LAST_DAYS_META_KEY]);
+  if (days === null || days < 1) return null;
+  const keys = keysTakenInLastDays(db, days);
+  return keys.length > 0 ? keys : null;
+}
+
+/** Turn a scope chosen by a rule into the photos it holds now, once; the run then keeps them. */
+function takeScopeByRule(runner: JobRunner, jobId: string, db: Db, metadata: Record<string, unknown>): void {
+  if (metadata[TAKEN_IN_LAST_DAYS_META_KEY] === undefined) return;
+  const keys = keysByRule(db, metadata);
+  if (keys) metadata['image_keys'] = keys;
+  delete metadata[TAKEN_IN_LAST_DAYS_META_KEY];
+  runner.mergeMetadata(jobId, { ...(keys ? { image_keys: keys } : {}), [TAKEN_IN_LAST_DAYS_META_KEY]: null });
+}
+
 /** The photos a run works on, by its scope: the ones chosen, else its folder, dates and rating. */
 export function runScopeCatalogKeys(db: Db, metadata: Record<string, unknown>): string[] {
+  const byRule = keysByRule(db, metadata);
+  if (byRule) return byRule;
   const chosen = metadata['image_keys'];
   if (Array.isArray(chosen) && chosen.length > 0) return chosen.map(String);
   const { months, year } = resolveDateWindow(metadata);

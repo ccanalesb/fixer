@@ -53,14 +53,19 @@ export interface AiPause {
 }
 
 export interface AiWait {
-  /** `culling_model`: the culling model is still being prepared on this Mac. */
-  reason: 'limit' | 'ai_helper' | 'culling_model';
+  /**
+   * `culling_model`: the culling model is still being prepared on this Mac. `reading`: Fixer is
+   * still reading the archive's files, and the run records its photos once they are all read.
+   */
+  reason: 'limit' | 'ai_helper' | 'culling_model' | 'reading';
   /** For a limit: when the run goes on. */
   until: string | null;
   provider_id: string | null;
   provider_name: string | null;
   /** For the culling model: the model being prepared. */
   model?: string | null;
+  /** For reading: the archive's photos found so far, filled in when the run is shown. */
+  found?: number | null;
   since: string;
 }
 
@@ -87,6 +92,10 @@ export function cullingModelWait(model: string, nowMs: number = Date.now()): AiW
     model,
     since: new Date(nowMs).toISOString(),
   };
+}
+
+export function readingWait(since: string = new Date().toISOString()): AiWait {
+  return { reason: 'reading', until: null, provider_id: null, provider_name: null, since };
 }
 
 function providerFacts(providerId: string | null): { name: string | null; where: ProviderWhere | null } {
@@ -204,7 +213,7 @@ export function readAiProblem(meta: Record<string, unknown> | null | undefined):
 
 export function readAiWait(meta: Record<string, unknown> | null | undefined): AiWait | null {
   const v = record(meta?.[AI_WAIT_META_KEY]);
-  return v && (v.reason === 'limit' || v.reason === 'ai_helper' || v.reason === 'culling_model')
+  return v && (v.reason === 'limit' || v.reason === 'ai_helper' || v.reason === 'culling_model' || v.reason === 'reading')
     ? (v as unknown as AiWait)
     : null;
 }

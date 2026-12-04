@@ -3,7 +3,7 @@
  * the archive is offered after the first result.
  */
 import type { Db } from '../db/connection.js';
-import { selectCatalogKeys } from '../jobs/handlers/common.js';
+import { keysTakenInLastDays, selectCatalogKeys } from '../jobs/handlers/common.js';
 import { listPhotoFolders } from '../review-and-start/folders.js';
 import type { WorkScope } from '../review-and-start/request.js';
 
@@ -18,17 +18,7 @@ export interface StartingScope {
 const NO_SCOPE: Omit<WorkScope, 'kind'> = { folder: null, date_filter: null, image_keys: null, label: null };
 
 const LAST_WEEK_LABEL = 'The last week';
-
-/** Photos (not videos) taken in the last seven days, newest first. */
-function lastWeekKeys(db: Db): string[] {
-  const inCatalog = new Set(
-    selectCatalogKeys(db, { months: null, year: null, minRating: null, undescribedOnly: false }).map(([k]) => k),
-  );
-  const rows = db
-    .prepare("SELECT key FROM images WHERE date_taken >= date('now', '-7 days') ORDER BY date_taken DESC")
-    .all() as { key: string }[];
-  return rows.map((r) => r.key).filter((k) => inCatalog.has(k));
-}
+const WEEK_DAYS = 7;
 
 const countIn = (db: Db, months: number): number =>
   selectCatalogKeys(db, { months, year: null, minRating: null, undescribedOnly: false }).length;
@@ -50,14 +40,14 @@ function newestFolder(db: Db): { path: string; label: string; photos: number } |
 
 /** The starting scopes on offer, each with how many photos it holds now. */
 export function startingScopes(db: Db): StartingScope[] {
-  const week = lastWeekKeys(db);
+  const week = keysTakenInLastDays(db, WEEK_DAYS);
   const scopes: StartingScope[] = [
     {
       id: 'last_week',
       label: LAST_WEEK_LABEL,
       detail: 'Photos taken in the last seven days',
       photos: week.length,
-      scope: { ...NO_SCOPE, kind: 'selection', image_keys: week, label: LAST_WEEK_LABEL },
+      scope: { ...NO_SCOPE, kind: 'selection', image_keys: week, label: LAST_WEEK_LABEL, last_days: WEEK_DAYS },
     },
   ];
   const folder = newestFolder(db);

@@ -1711,6 +1711,11 @@ export const RUN_WAIT_LIMIT = (name: string, left: string) =>
   `${name} lets your key send a set number of photos in a while. Fixer continues on its own in ${left}; nothing is lost.`
 export const RUN_WAIT_AI_HELPER =
   'These photos get their description and score once an AI helper can read photos. Fixer continues on its own.'
+/** `found` is the archive's photos found so far; null when not known. */
+export const RUN_WAIT_READING = (found: number | null) =>
+  found === null
+    ? 'Waiting for Fixer to finish reading your files'
+    : `Waiting for Fixer to finish reading your files (${found.toLocaleString('en-US')} found so far)`
 export const RUN_WAIT_CULLING_MODEL = (model: string | null) =>
   `Waiting for ${model ?? 'the culling model'} to finish preparing on this Mac. Nothing runs on a photo before it sets aside frames; this goes on by itself.`
 

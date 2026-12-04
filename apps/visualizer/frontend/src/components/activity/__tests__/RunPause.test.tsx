@@ -174,4 +174,19 @@ describe('A run that pauses instead of failing', () => {
     expect(within(run).getByText('Waiting for laya-base to finish preparing on this Mac')).toBeTruthy()
     expect(within(run).getByText(/Nothing runs on a photo before it sets aside frames/)).toBeTruthy()
   })
+
+  it('shows a run waiting for Fixer to finish reading the files, with how many it found so far', async () => {
+    showActive(
+      makeRun({
+        name: 'Street 4',
+        status: 'waiting',
+        summary: null,
+        wait: { reason: 'reading', found: 256, until: null, provider_id: null, provider_name: null, since: '2026-10-24T18:20:00' },
+      }),
+    )
+
+    const run = await card()
+    expect(within(run).getByText('Waiting for Fixer to finish reading your files (256 found so far)')).toBeTruthy()
+    expect(within(run).getByText('Waiting for Fixer to finish reading your files (256 found so far).')).toBeTruthy()
+  })
 })

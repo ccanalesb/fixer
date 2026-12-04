@@ -220,11 +220,12 @@ describe('the starting scope', () => {
     expect(scopes.find((s) => s.id === 'newest_folder')).toMatchObject({ photos: 5, label: 'Street' });
 
     await send('PUT', '', { step: 'review', scope_choice: 'last_week' });
-    const draft = await json<{ request: { scope: { kind: string; image_keys: string[] } } }>(
+    const draft = await json<{ request: { scope: { kind: string; image_keys: string[]; last_days?: number } } }>(
       await createApp().request('/api/review-and-start'),
     );
     expect(draft.request.scope.kind).toBe('selection');
     expect([...draft.request.scope.image_keys].sort()).toEqual(['w0', 'w1', 'w2', 'w3', 'w4']);
+    expect(draft.request.scope.last_days).toBe(7);
   });
 });
 
@@ -243,6 +244,7 @@ describe('starting and reopening', () => {
     const { job } = await json<{ job: { id: string; type: string; metadata: Record<string, unknown> } }>(res);
     expect(job.type).toBe('batch_describe');
     expect([...(job.metadata['image_keys'] as string[])].sort()).toEqual(['w0', 'w1', 'w2', 'w3']);
+    expect(job.metadata['taken_in_last_days']).toBe(7);
 
     const view = await json<View>(await send('GET'));
     expect(view.active).toBe(false);

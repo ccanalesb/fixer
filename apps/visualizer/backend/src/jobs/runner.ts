@@ -10,6 +10,7 @@ import {
   addJobLog,
   getActiveJobs,
   getJob,
+  getWaitingJobs,
   jobLogHasMessage,
   updateJobField,
   updateJobStatus,
@@ -25,6 +26,8 @@ import {
   aiProblemFor,
   cullingModelWait,
   interruptionFor,
+  readAiWait,
+  readingWait,
 } from './interruption.js';
 import { PHOTO_RUN_TYPES } from './photo-runs.js';
 
@@ -297,6 +300,32 @@ export class JobRunner {
     this.mergeMetadata(jobId, { [AI_WAIT_META_KEY]: cullingModelWait(model), [AI_PAUSE_META_KEY]: null });
     addJobLog(this.db, jobId, 'info', `Waiting for ${model} to finish preparing on this Mac`);
     this.clearCancelRegistration(jobId);
+  }
+
+  /** Make the run wait, before it records its photos, for Fixer to read every file of the archive. */
+  waitForReading(jobId: string): void {
+    const row = getJob(this.db, jobId, { logsLimit: 0 });
+    if (!row || row.status === 'cancelled') {
+      this.clearCancelRegistration(jobId);
+      return;
+    }
+    updateJobStatus(this.db, jobId, 'waiting');
+    this.mergeMetadata(jobId, { [AI_WAIT_META_KEY]: readingWait(), [AI_PAUSE_META_KEY]: null });
+    addJobLog(this.db, jobId, 'info', 'Waiting for Fixer to finish reading your files');
+    this.clearCancelRegistration(jobId);
+  }
+
+  /** Queue again the runs waiting for the archive's files to be read; their ids. */
+  releaseRunsWaitingForReading(): string[] {
+    const released: string[] = [];
+    for (const job of getWaitingJobs(this.db)) {
+      if (readAiWait(job.metadata)?.reason !== 'reading') continue;
+      this.mergeMetadata(job.id, { [AI_WAIT_META_KEY]: null });
+      updateJobStatus(this.db, job.id, 'pending');
+      addJobLog(this.db, job.id, 'info', 'Fixer has read your files; continuing');
+      released.push(job.id);
+    }
+    return released;
   }
 
   /**

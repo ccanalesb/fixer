@@ -31,6 +31,22 @@ describe('how far a run is', () => {
   })
 })
 
+describe('a run waiting for Fixer to finish reading the files', () => {
+  const run = makeRun({
+    name: 'The last week',
+    status: 'waiting',
+    summary: null,
+    wait: { reason: 'reading', found: 1256, until: null, provider_id: null, provider_name: null, since: '2026-10-24T18:20:00' },
+  })
+
+  it('says so with the photos found so far, in its row and the header', () => {
+    expect(runStatusSentence(run)).toBe('Waiting for Fixer to finish reading your files (1,256 found so far)')
+    expect(activityIndicatorLabel([run])).toBe(
+      '1 running · The last week, waiting for Fixer to finish reading your files (1,256 found so far)',
+    )
+  })
+})
+
 describe('a finished run’s row', () => {
   it('says what a re-decide left to do beside what it kept and set aside', () => {
     const run = makeRun({

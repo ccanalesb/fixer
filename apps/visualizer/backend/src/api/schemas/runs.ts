@@ -29,15 +29,20 @@ export const RunPause = z
   })
   .openapi('RunPause');
 
-/** What a waiting run waits for: a limit to reset, an AI helper that can read photos, or its culling model. */
+/**
+ * What a waiting run waits for: a limit to reset, an AI helper that can read photos, its culling
+ * model, or Fixer to finish reading the archive's files before it records its photos.
+ */
 export const RunWait = z
   .object({
-    reason: z.enum(['limit', 'ai_helper', 'culling_model']),
+    reason: z.enum(['limit', 'ai_helper', 'culling_model', 'reading']),
     until: z.string().nullable(),
     provider_id: z.string().nullable(),
     provider_name: z.string().nullable(),
     /** For the culling model: the model still being prepared on this Mac. */
     model: z.string().nullable().optional(),
+    /** For reading: the archive's photos found so far. */
+    found: z.int().nullable().optional(),
     since: z.string(),
   })
   .openapi('RunWait');

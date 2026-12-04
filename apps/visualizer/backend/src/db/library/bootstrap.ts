@@ -527,6 +527,14 @@ export function catalogReadCompleted(db: Db): boolean {
   return getLibraryMeta(db, CATALOG_READ_META_KEY) !== null;
 }
 
+/**
+ * Whether Fixer has read every file of the archive at least once. A library whose first preparation
+ * finished before the read was recorded counts as read.
+ */
+export function archiveFilesRead(db: Db): boolean {
+  return catalogReadCompleted(db) || firstCatalogImportCompleted(db);
+}
+
 /** Record that a sync read the catalog to its end; idempotent. Does NOT commit — call inside `libraryWrite`. */
 export function markCatalogReadCompleted(db: Db): void {
   if (catalogReadCompleted(db)) return;
