@@ -9,7 +9,7 @@ import { mkdtemp, writeFile } from 'node:fs/promises';
 import { existsSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import sharp from 'sharp';
+import sharp from './sharp.js';
 import { applyOrientation, UPRIGHT, type OrientationCode } from './orientation.js';
 import { convertRawToJpg, isRawPath } from './raw-decode.js';
 import { decodeHeicToJpegPath, isHeicPath } from './heic-decode.js';

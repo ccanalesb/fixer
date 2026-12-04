@@ -12,7 +12,7 @@
  * some RAWs came out of the decoder already turned by the camera's tag; for a
  * quarter turn that is visible in the JPEG's shape, and those keep their outputs.
  */
-import sharp from 'sharp';
+import sharp from '../imaging/sharp.js';
 import { existsSync } from 'node:fs';
 import type { Db } from '../db/connection.js';
 import { VISION_CACHE_OVERSIZED_SENTINEL } from '../db/library/vision-cache.js';

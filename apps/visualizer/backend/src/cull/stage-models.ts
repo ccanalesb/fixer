@@ -7,7 +7,7 @@
  */
 import { readFile } from 'node:fs/promises';
 import { performance } from 'node:perf_hooks';
-import sharp from 'sharp';
+import sharp from '../imaging/sharp.js';
 import { setupErrorMessage } from '../app-models/files.js';
 import type { SystemOneQuestion } from '../systemone/question.js';
 import {

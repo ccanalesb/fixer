@@ -20,6 +20,9 @@ import {
   clearCatalogSimilarityResults,
   insertCatalogSimilarityGroup,
   listClipEmbeddedCatalogKeysNewestFirst,
+  listSimilaritySeededKeys,
+  markSimilaritySeeded,
+  pruneCatalogSimilarity,
   type SimilarityCandidateInput,
 } from '../../db/library/similarity.js';
 import { selectStackRepresentativeKeyForKeys } from '../../db/library/stacks.js';
@@ -54,10 +57,23 @@ const STACK_DETECT_SUMMARY_EVERY = 500;
 /* batch_catalog_similarity                                                    */
 /* -------------------------------------------------------------------------- */
 
+/**
+ * `full` ranks every embedded photo into emptied tables. `new` keeps what is
+ * there, drops the rows that involve a photo no longer embedded, ranked or shown
+ * in the grid, and ranks only the photos not ranked since their vector was written.
+ *
+ * `new` can miss a pair a full run finds: when an old photo's nearest neighbours
+ * would now include a new one, but not the other way round.
+ */
+export type SimilarityScope = 'full' | 'new';
+
 export interface BatchCatalogSimilarityResult {
+  scope: SimilarityScope;
   groups_created: number;
   candidates_created: number;
+  groups_pruned: number;
   embedded_catalog_images: number;
+  seeds: number;
   skipped_non_primary: number;
   skipped_no_embedding: number;
   skipped_flagged_frame: number;
@@ -103,6 +119,7 @@ export async function runSimilarityPass(
   metadata: Record<string, unknown>,
   db: Db,
   ctx: PassContext,
+  scope: SimilarityScope = 'full',
 ): Promise<BatchCatalogSimilarityResult | null> {
   const prefix = ctx.logPrefix;
   const log = (message: string): void => runner.log(jobId, 'info', `${prefix}${message}`);
@@ -114,18 +131,33 @@ export async function runSimilarityPass(
     clampedNumber(readIntOrNull(metadata['limit_per_seed']) ?? 8, 8, 1, 50),
   );
 
-  const allKeys = listClipEmbeddedCatalogKeysNewestFirst(db);
-  const total = allKeys.length;
+  const embeddedKeys = listClipEmbeddedCatalogKeysNewestFirst(db);
+  let seeds = embeddedKeys;
+  let groupsPruned = 0;
+  if (scope === 'full') {
+    libraryWrite(db, () => clearCatalogSimilarityResults(db));
+  } else {
+    const embedded = new Set(embeddedKeys);
+    const seeded = listSimilaritySeededKeys(db);
+    // What is left pairs ranked photos only, so no unranked seed below can find a
+    // pair already stored.
+    groupsPruned = libraryWrite(db, () =>
+      pruneCatalogSimilarity(
+        db,
+        (key) => embedded.has(key) && seeded.has(key) && catalogKeyIsPrimaryGridRow(db, key),
+      ),
+    );
+    // A stack member the grid hides is never recorded as ranked, so without this
+    // every pass would count it again.
+    seeds = embeddedKeys.filter((key) => !seeded.has(key) && catalogKeyIsPrimaryGridRow(db, key));
+  }
+  const total = seeds.length;
   log(
     'batch_catalog_similarity stage=find_similar_photos ' +
-      `min_similarity=${minSimilarity.toFixed(2)}, limit_per_seed=${limitPerSeed}, ` +
-      `embedded_catalog_images=${total}`,
+      `scope=${scope}, min_similarity=${minSimilarity.toFixed(2)}, limit_per_seed=${limitPerSeed}, ` +
+      `embedded_catalog_images=${embeddedKeys.length}, seeds=${total}, groups_pruned=${groupsPruned}`,
   );
-  progress(5, `Found ${total} embedded catalog images`);
-
-  // The whole table, not a diff: this job has no checkpoint, so a rerun that kept
-  // the old rows would double every group it re-derives.
-  libraryWrite(db, () => clearCatalogSimilarityResults(db));
+  progress(5, `Found ${total} catalog images to rank`);
 
   let groupsCreated = 0;
   let candidatesCreated = 0;
@@ -139,7 +171,7 @@ export async function runSimilarityPass(
   const seenPairs = new Set<string>();
   const yieldState = createEventLoopYieldState();
 
-  for (const [index, seedKey] of allKeys.entries()) {
+  for (const [index, seedKey] of seeds.entries()) {
     if (await pollCancelAndYield(db, () => runner.isCancelled(jobId), yieldState)) {
       runner.finalizeCancelled(jobId);
       return null;
@@ -168,8 +200,8 @@ export async function runSimilarityPass(
     for (const [candidateKey, distance] of pairs) {
       const similarity = Math.min(1, Math.max(0, 1 - distance));
       if (similarity < minSimilarity) continue;
-      const pairKey = [seedKey, candidateKey].sort().join('\u0000');
-      if (seenPairs.has(pairKey)) continue;
+      const pair = [seedKey, candidateKey].sort().join('\u0000');
+      if (seenPairs.has(pair)) continue;
       if (isCatalogSimilarityPairRejected(db, seedKey, candidateKey)) {
         skippedRejected += 1;
         continue;
@@ -178,7 +210,7 @@ export async function runSimilarityPass(
         skippedFlaggedFrame += 1;
         continue;
       }
-      seenPairs.add(pairKey);
+      seenPairs.add(pair);
       candidates.push({
         candidate_key: candidateKey,
         similarity,
@@ -187,8 +219,11 @@ export async function runSimilarityPass(
       });
     }
 
+    libraryWrite(db, () => {
+      if (candidates.length > 0) insertCatalogSimilarityGroup(db, { seedKey, candidates, jobId });
+      markSimilaritySeeded(db, seedKey);
+    });
     if (candidates.length > 0) {
-      libraryWrite(db, () => insertCatalogSimilarityGroup(db, { seedKey, candidates, jobId }));
       groupsCreated += 1;
       candidatesCreated += candidates.length;
     }
@@ -204,9 +239,12 @@ export async function runSimilarityPass(
   }
 
   const result: BatchCatalogSimilarityResult = {
+    scope,
     groups_created: groupsCreated,
     candidates_created: candidatesCreated,
-    embedded_catalog_images: total,
+    groups_pruned: groupsPruned,
+    embedded_catalog_images: embeddedKeys.length,
+    seeds: total,
     skipped_non_primary: skippedNonPrimary,
     skipped_no_embedding: skippedNoEmbedding,
     skipped_flagged_frame: skippedFlaggedFrame,
@@ -216,7 +254,8 @@ export async function runSimilarityPass(
   };
   log(
     `Catalog similarity complete: groups_created=${groupsCreated}, ` +
-      `candidates_created=${candidatesCreated}, embedded_catalog_images=${total}, ` +
+      `candidates_created=${candidatesCreated}, embedded_catalog_images=${embeddedKeys.length}, ` +
+      `seeds=${total}, groups_pruned=${groupsPruned}, ` +
       `skipped_non_primary=${skippedNonPrimary}, skipped_no_embedding=${skippedNoEmbedding}, ` +
       `skipped_flagged_frame=${skippedFlaggedFrame}, skipped_rejected=${skippedRejected}`,
   );

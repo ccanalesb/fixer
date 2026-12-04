@@ -1,5 +1,5 @@
 /**
- * Schema v21: "set aside by you" is a user action. SQLite cannot change a CHECK in place, so the
+ * Schema v22: "set aside by you" is a user action. SQLite cannot change a CHECK in place, so the
  * table is rebuilt with its rows and ids kept.
  */
 import type { Db } from '../connection.js';
@@ -27,7 +27,7 @@ export function upgradeCullUserActionsSetAside(db: Db): void {
     .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'cull_user_actions'")
     .get() as { sql: string } | undefined;
   if (!row || row.sql.includes('set_aside_by_hand')) return;
-  db.exec('ALTER TABLE cull_user_actions RENAME TO cull_user_actions_before_v21');
+  db.exec('ALTER TABLE cull_user_actions RENAME TO cull_user_actions_before_v22');
   db.exec('DROP INDEX IF EXISTS idx_cull_user_actions_image');
   db.exec(CULL_USER_ACTIONS_TABLE_SQL);
   db.exec(
@@ -36,7 +36,7 @@ export function upgradeCullUserActionsSetAside(db: Db): void {
         answered_pipeline_setting_version, answered_stage_version_ids)
      SELECT id, image_key, action, acted_at, answered_verdict, answered_filtered_by,
             answered_pipeline_setting_version, answered_stage_version_ids
-     FROM cull_user_actions_before_v21`,
+     FROM cull_user_actions_before_v22`,
   );
-  db.exec('DROP TABLE cull_user_actions_before_v21');
+  db.exec('DROP TABLE cull_user_actions_before_v22');
 }

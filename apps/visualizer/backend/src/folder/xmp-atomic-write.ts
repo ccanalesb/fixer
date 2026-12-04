@@ -112,7 +112,8 @@ export async function atomicReplaceFileAsync(
       await copyFile(destPath, tempPath);
     }
     await prepare(tempPath);
-    const handle = await open(tempPath, 'r');
+    // Windows refuses to fsync a handle opened read-only.
+    const handle = await open(tempPath, 'r+');
     try {
       await handle.sync();
     } finally {

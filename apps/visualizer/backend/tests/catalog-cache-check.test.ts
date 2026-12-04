@@ -221,6 +221,7 @@ describe('the catalog cache check', () => {
     fx.withDb((db) => {
       libraryWrite(db, () => markChangedSinceRanking(db));
     });
+    await seedCatalog(['shot-a', 'shot-b']);
 
     const clip = await import('../src/clip/similarity.js');
     vi.spyOn(clip, 'runClipSimilarForSeed').mockImplementation(() => {
@@ -266,6 +267,19 @@ describe('the catalog cache check', () => {
     expect(messages).toContain(
       '[cache] cache built: added=1 stale=0 embedded=1 skipped=0 failed=0',
     );
+  });
+
+  it('ranks similarity for the photo a sync added, not the whole catalog', async () => {
+    await seedCatalog(['shot-a', 'shot-b']);
+    await check();
+    await seedCatalog(['shot-a', 'shot-b', 'shot-c']);
+
+    const { messages } = await check();
+
+    const start = messages.find((m) => m.includes('stage=find_similar_photos'));
+    expect(start).toContain('scope=new');
+    expect(start).toContain('embedded_catalog_images=3, seeds=1');
+    expect(countOf('catalog_similarity_seeded')).toBe(3);
   });
 
   it('fails the job when the cache cannot be built', async () => {
