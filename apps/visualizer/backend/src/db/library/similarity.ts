@@ -37,10 +37,82 @@ export function listClipEmbeddedCatalogKeysNewestFirst(db: Db): string[] {
   return rows.filter((r) => r.key).map((r) => String(r.key));
 }
 
-/** Drop every materialized group and candidate; the job rebuilds them wholesale. */
+/** Drop every materialized group and candidate, and which photos they were ranked from. */
 export function clearCatalogSimilarityResults(db: Db): void {
   db.exec('DELETE FROM catalog_similarity_candidates');
   db.exec('DELETE FROM catalog_similarity_groups');
+  db.exec('DELETE FROM catalog_similarity_seeded');
+}
+
+/** Photos whose neighbours, ranked from their current vector, are in the tables. */
+export function listSimilaritySeededKeys(db: Db): Set<string> {
+  const rows = db.prepare('SELECT image_key FROM catalog_similarity_seeded').all() as {
+    image_key: string;
+  }[];
+  return new Set(rows.map((r) => String(r.image_key)));
+}
+
+/** Record that `imageKey` has been ranked as a seed. Call inside `libraryWrite`. */
+export function markSimilaritySeeded(db: Db, imageKey: string): void {
+  db.prepare('INSERT OR IGNORE INTO catalog_similarity_seeded (image_key) VALUES (?)').run(
+    imageKey,
+  );
+}
+
+/** Forget that `imageKey` was ranked, so the next pass ranks it again. Call inside `libraryWrite`. */
+export function forgetSimilaritySeeded(db: Db, imageKey: string): void {
+  db.prepare('DELETE FROM catalog_similarity_seeded WHERE image_key = ?').run(imageKey);
+}
+
+/**
+ * Drop every group whose seed, and every candidate whose photo, `keep` rejects;
+ * a group left with no candidates goes too. Returns how many groups went.
+ * Call inside `libraryWrite`.
+ */
+export function pruneCatalogSimilarity(db: Db, keep: (imageKey: string) => boolean): number {
+  const groups = db
+    .prepare('SELECT group_id, seed_key FROM catalog_similarity_groups')
+    .all() as { group_id: number; seed_key: string }[];
+  const candidates = db
+    .prepare('SELECT group_id, candidate_key FROM catalog_similarity_candidates')
+    .all() as { group_id: number; candidate_key: string }[];
+
+  const dropCandidates = db.prepare('DELETE FROM catalog_similarity_candidates WHERE group_id = ?');
+  const dropGroup = db.prepare('DELETE FROM catalog_similarity_groups WHERE group_id = ?');
+  const dropCandidate = db.prepare(
+    'DELETE FROM catalog_similarity_candidates WHERE group_id = ? AND candidate_key = ?',
+  );
+  const remaining = db.prepare(
+    `
+      SELECT COUNT(*) AS c, MAX(similarity) AS best
+      FROM catalog_similarity_candidates WHERE group_id = ?
+      `,
+  );
+  const refresh = db.prepare(
+    'UPDATE catalog_similarity_groups SET candidate_count = ?, best_similarity = ? WHERE group_id = ?',
+  );
+
+  const dropped = new Set<number>();
+  const drop = (groupId: number): void => {
+    dropCandidates.run(groupId);
+    dropGroup.run(groupId);
+    dropped.add(groupId);
+  };
+  for (const g of groups) if (!keep(String(g.seed_key))) drop(g.group_id);
+
+  const thinned = new Set<number>();
+  for (const c of candidates) {
+    if (dropped.has(c.group_id) || keep(String(c.candidate_key))) continue;
+    dropCandidate.run(c.group_id, c.candidate_key);
+    thinned.add(c.group_id);
+  }
+  for (const groupId of thinned) {
+    if (dropped.has(groupId)) continue;
+    const left = remaining.get(groupId) as { c: number; best: number | null };
+    if (Math.trunc(left.c) === 0) drop(groupId);
+    else refresh.run(Math.trunc(left.c), left.best ?? 0, groupId);
+  }
+  return dropped.size;
 }
 
 export interface SimilarityCandidateInput {

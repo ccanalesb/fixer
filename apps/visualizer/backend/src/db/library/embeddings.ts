@@ -7,9 +7,16 @@
  * cannot leave the image with no vector at all.
  */
 import type { Db } from '../connection.js';
+import { forgetSimilaritySeeded } from './similarity.js';
 
-/** Replace the vector for `imageKey`. Call inside `libraryWrite`. */
+/**
+ * Replace the vector for `imageKey`. Call inside `libraryWrite`.
+ *
+ * Similarity rows ranked from the old vector no longer hold, so the photo is
+ * ranked again by the next incremental similarity pass.
+ */
 export function upsertImageClipEmbedding(db: Db, imageKey: string, embeddingBlob: Buffer): void {
+  forgetSimilaritySeeded(db, imageKey);
   db.prepare('DELETE FROM image_clip_embeddings WHERE image_key = ?').run(imageKey);
   db.prepare('INSERT INTO image_clip_embeddings(embedding, image_key) VALUES (?, ?)').run(
     embeddingBlob,

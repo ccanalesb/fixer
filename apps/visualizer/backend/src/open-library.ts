@@ -4,7 +4,7 @@
  * own `--db` / `--catalog` rules over the same lookup (`cli/library-resolution.ts`).
  */
 import { config } from './config.js';
-import { resolveCatalogLibraryPaths } from './catalog-library.js';
+import { ensureLibraryBeforeCatalogChosen, resolveCatalogLibraryPaths } from './catalog-library.js';
 
 export interface OpenLibraryPaths {
   libraryDbPath: string;
@@ -18,4 +18,14 @@ export interface OpenLibraryPaths {
 export function resolveOpenLibraryPaths(): OpenLibraryPaths {
   const { libraryDbPath, visionCacheDir } = resolveCatalogLibraryPaths(config.LT_CONFIG_YAML);
   return { libraryDbPath, visionCacheDir };
+}
+
+/**
+ * The library the server opens at startup. A data folder (`LT_DATA_DIR`) with no
+ * catalog set yet gets an empty `library.db`: the desktop app waits for `/api/health`
+ * before it shows anything, including the screen that sets the catalog.
+ */
+export function prepareStartupLibrary(): string {
+  ensureLibraryBeforeCatalogChosen();
+  return resolveOpenLibraryPaths().libraryDbPath;
 }

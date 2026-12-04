@@ -8,7 +8,7 @@ import { writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { extname } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import sharp from 'sharp';
+import sharp from './sharp.js';
 import { decodeRaw, type DecodedRaw } from './libraw/decode.js';
 import type { OrientationCode } from './orientation.js';
 

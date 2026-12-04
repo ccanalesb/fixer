@@ -8,9 +8,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LibraryFixture } from './helpers/library-fixture.js';
 import { createJob, getJob, initJobsDb, updateJobField } from '../src/db/jobs/jobs.js';
-import type { Db } from '../src/db/connection.js';
+import { openLibraryDb, serializeFloat32, type Db } from '../src/db/connection.js';
+import { upsertImageClipEmbedding } from '../src/db/library/embeddings.js';
+import { libraryWrite } from '../src/db/library/write.js';
 import { CHECKPOINT_VERSION, fingerprintBatchStackDetect } from '../src/jobs/checkpoint.js';
-import { buildBurstSegments, parseDateTakenUtc } from '../src/jobs/handlers/stacks.js';
+import { chainStage } from '../src/jobs/handlers/common.js';
+import {
+  buildBurstSegments,
+  parseDateTakenUtc,
+  runSimilarityPass,
+} from '../src/jobs/handlers/stacks.js';
 import { JobRunner } from '../src/jobs/runner.js';
 import { tick } from '../src/jobs/processor.js';
 
@@ -27,9 +34,12 @@ interface StackResult {
 }
 
 interface SimilarityResult {
+  scope: string;
   groups_created: number;
   candidates_created: number;
+  groups_pruned: number;
   embedded_catalog_images: number;
+  seeds: number;
   skipped_non_primary: number;
   skipped_no_embedding: number;
   skipped_flagged_frame: number;
@@ -529,9 +539,139 @@ describe('the batch_catalog_similarity handler', () => {
     const job = await runJob('batch_catalog_similarity');
 
     expect(logMessages(job)).toContain(
-      'batch_catalog_similarity stage=find_similar_photos min_similarity=0.90, ' +
-        'limit_per_seed=8, embedded_catalog_images=3',
+      'batch_catalog_similarity stage=find_similar_photos scope=full, min_similarity=0.90, ' +
+        'limit_per_seed=8, embedded_catalog_images=3, seeds=3, groups_pruned=0',
     );
     expect(logMessages(job).some((m) => m.startsWith('Catalog similarity complete:'))).toBe(true);
+  });
+});
+
+describe('the incremental similarity pass', () => {
+  /** `a` and `b` are 95% alike; `far` is orthogonal to both. */
+  function seedThreeImages(): void {
+    const [va, vb] = pairWithSimilarity(0.95);
+    fx.addImage({ key: 'a', date_taken: '2024-01-02' });
+    fx.addImage({ key: 'b', date_taken: '2024-01-01' });
+    fx.addImage({ key: 'far', date_taken: '2023-01-01' });
+    fx.addClipEmbedding('a', va);
+    fx.addClipEmbedding('b', vb);
+    fx.addClipEmbedding('far', vectorAt(Math.PI / 2));
+  }
+
+  /** Run the pass as a cache-check stage, so it hands its summary back. */
+  async function runNewScope(): Promise<SimilarityResult> {
+    return withJobsDb(async (jobsDb) => {
+      const runner = new JobRunner(jobsDb);
+      const jobId = createJob(jobsDb, 'batch_catalog_similarity', {});
+      runner.startJob(jobId, 'batch_catalog_similarity');
+      const db = openLibraryDb(fx.dbPath);
+      try {
+        const result = await runSimilarityPass(runner, jobId, {}, db, chainStage([0, 100], ''), 'new');
+        return result as unknown as SimilarityResult;
+      } finally {
+        db.close();
+      }
+    });
+  }
+
+  const groups = (): { seed_key: string; candidate_count: number }[] =>
+    fx.query('SELECT seed_key, candidate_count FROM catalog_similarity_groups ORDER BY seed_key');
+
+  it('ranks every photo when nothing has been ranked yet', async () => {
+    seedThreeImages();
+
+    const result = await runNewScope();
+
+    expect(result.seeds).toBe(3);
+    expect(groups()).toEqual([{ seed_key: 'a', candidate_count: 1 }]);
+  });
+
+  it('ranks nothing again once every photo is ranked', async () => {
+    seedThreeImages();
+    await runJob('batch_catalog_similarity');
+
+    const result = await runNewScope();
+
+    expect(result.seeds).toBe(0);
+    expect(result.groups_pruned).toBe(0);
+    expect(groups()).toEqual([{ seed_key: 'a', candidate_count: 1 }]);
+  });
+
+  it('ranks only a newly embedded photo and keeps the groups already found', async () => {
+    seedThreeImages();
+    await runJob('batch_catalog_similarity');
+    fx.addImage({ key: 'c', date_taken: '2024-01-03' });
+    fx.addClipEmbedding('c', vectorAt(-Math.acos(0.95)));
+
+    const result = await runNewScope();
+
+    expect(result.seeds).toBe(1);
+    expect(result.embedded_catalog_images).toBe(4);
+    expect(groups()).toEqual([
+      { seed_key: 'a', candidate_count: 1 },
+      { seed_key: 'c', candidate_count: 1 },
+    ]);
+    expect(
+      fx.query<{ candidate_key: string }>(
+        `SELECT c.candidate_key FROM catalog_similarity_candidates c
+         JOIN catalog_similarity_groups g ON g.group_id = c.group_id WHERE g.seed_key = 'c'`,
+      ),
+    ).toEqual([{ candidate_key: 'a' }]);
+  });
+
+  it('drops the pairs of a photo whose vector was replaced, and ranks it again', async () => {
+    seedThreeImages();
+    await runJob('batch_catalog_similarity');
+    fx.withDb((db) => {
+      libraryWrite(db, () =>
+        upsertImageClipEmbedding(db, 'b', serializeFloat32(vectorAt(Math.PI))),
+      );
+    });
+
+    const result = await runNewScope();
+
+    expect(result.groups_pruned).toBe(1);
+    expect(result.seeds).toBe(1);
+    expect(groups()).toEqual([]);
+  });
+
+  it('drops the pairs of a photo a new stack hides', async () => {
+    seedThreeImages();
+    await runJob('batch_catalog_similarity');
+    fx.addStack(['a', 'b'], 'a');
+
+    const result = await runNewScope();
+
+    expect(result.groups_pruned).toBe(1);
+    expect(result.seeds).toBe(0);
+    expect(groups()).toEqual([]);
+  });
+
+  it('thins a group that keeps other candidates instead of dropping it', async () => {
+    seedThreeImages();
+    fx.addImage({ key: 'c', date_taken: '2023-06-01' });
+    fx.addClipEmbedding('c', vectorAt(-Math.acos(0.95)));
+    await runJob('batch_catalog_similarity');
+    expect(groups()).toEqual([{ seed_key: 'a', candidate_count: 2 }]);
+    fx.withDb((db) => {
+      libraryWrite(db, () =>
+        upsertImageClipEmbedding(db, 'c', serializeFloat32(vectorAt(Math.PI))),
+      );
+    });
+
+    const result = await runNewScope();
+
+    expect(result.groups_pruned).toBe(0);
+    expect(groups()).toEqual([{ seed_key: 'a', candidate_count: 1 }]);
+  });
+
+  it('starts over from an empty table on a full run', async () => {
+    seedThreeImages();
+    await runNewScope();
+
+    await runJob('batch_catalog_similarity');
+
+    expect(countOf('catalog_similarity_seeded')).toBe(3);
+    expect(groups()).toEqual([{ seed_key: 'a', candidate_count: 1 }]);
   });
 });

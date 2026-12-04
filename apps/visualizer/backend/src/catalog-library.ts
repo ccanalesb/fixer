@@ -362,16 +362,26 @@ function moveVisionCache(src: string, dest: string, fs: UpgradeFs): void {
   copyThenRemove(src, dest, fs);
 }
 
+/** Windows paths may use either separator. */
+const isPathSeparator = (ch: string | undefined): boolean => ch === '/' || ch === '\\';
+
+function withoutTrailingSeparator(path: string): string {
+  return isPathSeparator(path.at(-1)) ? path.slice(0, -1) : path;
+}
+
 function rewriteVisionCachePrefix(db: Db, oldPrefix: string, newPrefix: string): void {
-  const normalizedOld = oldPrefix.endsWith('/') ? oldPrefix.slice(0, -1) : oldPrefix;
-  const normalizedNew = newPrefix.endsWith('/') ? newPrefix.slice(0, -1) : newPrefix;
+  const normalizedOld = withoutTrailingSeparator(oldPrefix);
+  const normalizedNew = withoutTrailingSeparator(newPrefix);
   const rows = db
     .prepare('SELECT key, compressed_path FROM vision_cache WHERE compressed_path IS NOT NULL')
     .all() as { key: string; compressed_path: string }[];
   const update = db.prepare('UPDATE vision_cache SET compressed_path = ? WHERE key = ?');
   for (const row of rows) {
     const path = row.compressed_path;
-    if (path === normalizedOld || path.startsWith(`${normalizedOld}/`)) {
+    if (
+      path === normalizedOld ||
+      (path.startsWith(normalizedOld) && isPathSeparator(path[normalizedOld.length]))
+    ) {
       update.run(`${normalizedNew}${path.slice(normalizedOld.length)}`, row.key);
     }
   }
