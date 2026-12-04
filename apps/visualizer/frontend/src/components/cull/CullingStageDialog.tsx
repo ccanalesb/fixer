@@ -7,9 +7,9 @@ import {
   CULLING_CANCEL,
   CULLING_CREATE_QUESTIONS,
   CULLING_FIX_IN_PROVIDERS,
-  PROCESSING_JOB_QUEUE_ROUTE,
-  PROCESSING_PROVIDERS_STAGE_ROUTE,
-  PROCESSING_SETTINGS_STAGE_ROUTE,
+  ACTIVITY_ROUTE,
+  AI_HELPERS_STAGE_ROUTE,
+  AI_HELPERS_CULLING_MODEL_ROUTE,
   STAGE_DIALOG_TURN_BACK_ON,
   STAGE_DIALOG_TURN_OFF,
 } from '../../constants/strings'
@@ -33,20 +33,20 @@ export function StageFixLink({
   const problem = usable[stage].problem
   if (problem === 'converting') {
     return (
-      <Link to={PROCESSING_JOB_QUEUE_ROUTE} className={LINK_BUTTON} onClick={onClick}>
+      <Link to={ACTIVITY_ROUTE} className={LINK_BUTTON} onClick={onClick}>
         {APP_MODEL_VIEW_JOB}
       </Link>
     )
   }
   if (problem === 'no_questions') {
     return (
-      <Link to={PROCESSING_SETTINGS_STAGE_ROUTE(stage)} className={LINK_BUTTON} onClick={onClick}>
+      <Link to={AI_HELPERS_CULLING_MODEL_ROUTE(stage)} className={LINK_BUTTON} onClick={onClick}>
         {label ?? CULLING_CREATE_QUESTIONS}
       </Link>
     )
   }
   return (
-    <Link to={PROCESSING_PROVIDERS_STAGE_ROUTE(stage)} className={LINK_BUTTON} onClick={onClick}>
+    <Link to={AI_HELPERS_STAGE_ROUTE(stage)} className={LINK_BUTTON} onClick={onClick}>
       {label ?? CULLING_FIX_IN_PROVIDERS}
     </Link>
   )

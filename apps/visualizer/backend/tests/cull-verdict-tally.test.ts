@@ -26,6 +26,7 @@ function decision(overrides: Partial<PhotoDecision>): PhotoDecision {
     pendingStages: [],
     scoreForecastP8: null,
     sentByHandOverride: false,
+    setAsideByHand: false,
     cullingProfileVerdict: null,
     stages: {},
     ...overrides,
@@ -47,10 +48,8 @@ async function bootFixture(): Promise<void> {
   fx = new LibraryFixture().cullingStagesOn().addForecastQuestions().activate();
   resetKimiJobModels();
   process.env.DATABASE_PATH = jobsDbPath;
-  if (!server) {
-    await startServer();
-    writeProviders();
-  }
+  if (!server) await startServer();
+  writeProviders();
   const modelsDir = prepareKimiJobCull(fx.dbPath, dir);
   writeKimiJobConfig(dir, modelsDir);
   process.env.LT_PROVIDERS_JSON = join(dir, 'providers.json');
@@ -238,6 +237,7 @@ describe('verdict tally in jobs', () => {
         'score_forecast',
         'seconds_per_photo',
         'sent_by_hand_passed',
+        'set_aside_by_hand',
         'stage_seconds',
         'stage_versions',
         'total',
@@ -253,6 +253,7 @@ describe('verdict tally in jobs', () => {
         'pending',
         'pipeline_setting_version',
         'sent_by_hand_passed',
+        'set_aside_by_hand',
         'stage_versions',
         'total',
       ].sort(),
@@ -271,6 +272,7 @@ describe('verdict tally in jobs', () => {
         'score_forecast',
         'seconds_per_photo',
         'sent_by_hand_passed',
+        'set_aside_by_hand',
       ].sort(),
     );
     expect(Object.keys(describe.held_back ?? {}).sort()).toEqual(

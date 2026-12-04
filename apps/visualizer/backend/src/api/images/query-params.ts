@@ -32,6 +32,12 @@ export function boolTriState(raw: string | undefined): boolean | null {
   return null;
 }
 
+/** One of `values`, or null when absent or anything else. */
+export function oneOf<T extends string>(raw: string | undefined, values: readonly T[]): T | null {
+  const v = (raw ?? '').trim();
+  return (values as readonly string[]).includes(v) ? (v as T) : null;
+}
+
 /** An integer query param, or null when absent or unparseable. */
 export function intOrNull(raw: string | undefined): number | null {
   if (raw === undefined) return null;
@@ -110,9 +116,17 @@ function commonFilters(q: QuerySource): {
 
 export interface CatalogListParams {
   filters: CatalogImageFilters;
+  /** `run`: a run's id, whose photos the list is limited to. */
+  runId: string | null;
+  /** `run_decision`: one number of the run's summary. */
+  runDecision: 'kept' | 'set_aside' | 'to_do' | null;
   scorePerspectiveRaw: string;
   sortByScore: SortByScore | null;
   sortByDate: SortByDate | null;
+  /** `worth_showing=true`: only the Worth showing list. */
+  worthShowing: boolean;
+  /** `strongest_for=<slug>`: only the photos that carry this perspective in Your style. */
+  strongestForRaw: string;
   limitRaw: string | undefined;
   offsetRaw: string | undefined;
 }
@@ -144,12 +158,28 @@ export function parseCatalogListParams(q: QuerySource): Parsed<CatalogListParams
   const minScoreOnActive = scoreBound(q.query('min_score_on_active'), 'min_score_on_active');
   if (!minScoreOnActive.ok) return minScoreOnActive;
 
+  const runId = (q.query('run') ?? '').trim() || null;
+  const runDecisionRaw = (q.query('run_decision') ?? '').trim();
+  let runDecision: CatalogListParams['runDecision'] = null;
+  if (runDecisionRaw) {
+    if (runDecisionRaw !== 'kept' && runDecisionRaw !== 'set_aside' && runDecisionRaw !== 'to_do') {
+      return { ok: false, error: 'run_decision must be kept, set_aside or to_do' };
+    }
+    if (!runId) return { ok: false, error: 'run_decision requires run' };
+    runDecision = runDecisionRaw;
+  }
+
   return {
     ok: true,
     value: {
+      runId,
+      runDecision,
       filters: {
         ...filters,
         cullCatalog: boolTriState(q.query('cull_catalog')),
+        decision: oneOf(q.query('decision'), ['kept', 'set_aside', 'not_checked'] as const),
+        why: oneOf(q.query('why'), ['you', 'culling_profile', 'score_forecast'] as const),
+        keptByYou: boolTriState(q.query('kept_by_you')),
         minScore: minScore.value,
         minScoreOnActive: minScoreOnActive.value,
         burstStack: boolTriState(q.query('burst_stack')),
@@ -158,6 +188,8 @@ export function parseCatalogListParams(q: QuerySource): Parsed<CatalogListParams
       scorePerspectiveRaw,
       sortByScore,
       sortByDate,
+      worthShowing: q.query('worth_showing') === 'true',
+      strongestForRaw: (q.query('strongest_for') ?? '').trim(),
       limitRaw: q.query('limit'),
       offsetRaw: q.query('offset'),
     },

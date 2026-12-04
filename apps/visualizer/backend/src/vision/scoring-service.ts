@@ -35,6 +35,7 @@ import { nowIsoUtcSeconds } from '../utils/datetime.js';
 import { resolveFilepath } from '../utils/path-resolve.js';
 import { StructuredOutputError } from './structured-output.js';
 import { resolveVisionImage } from './vision-cache.js';
+import { aiFailureOf } from '../providers/ai-failure.js';
 import { runVisionOpPersist, VisionOpOutcome } from './vision-op.js';
 
 /** Stable rubric id: `{slug}:{sha256(prompt_markdown)[:16]}`. See D-23. */
@@ -66,7 +67,7 @@ export interface ScoreOptions {
 }
 
 /** Why a photo culling filtered was not scored. */
-export const CULL_FILTERED_SCORE_SKIP_REASON = 'Culling verdict: filtered (send it by hand to score it)';
+export const CULL_FILTERED_SCORE_SKIP_REASON = 'Set aside (Keep it to score it)';
 
 /**
  * Score one image for one perspective.
@@ -205,6 +206,6 @@ export async function scoreImageForPerspective(
     if (message.includes('UNIQUE constraint')) {
       return new VisionOpOutcome('skipped', 'Score already written by concurrent worker');
     }
-    return new VisionOpOutcome('failed', message);
+    return new VisionOpOutcome('failed', message, aiFailureOf(e));
   }
 }

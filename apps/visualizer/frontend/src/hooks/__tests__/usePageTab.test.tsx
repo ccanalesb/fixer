@@ -11,14 +11,14 @@ function LocationProbe() {
   return <div data-testid="location">{`${location.pathname}${location.search}`}</div>
 }
 
-function renderPageTab(initialPath: string, storedTab: 'catalog') {
-  usePageUiStore.setState({ imagesTab: storedTab })
+function renderPageTab(initialPath: string, storedTab: 'perspectives') {
+  usePageUiStore.setState({ processingTab: storedTab })
 
   const wrapper = ({ children }: { children: ReactNode }) => (
     <MemoryRouter initialEntries={[initialPath]}>
       <Routes>
         <Route
-          path="/images"
+          path="/processing"
           element={
             <>
               {children}
@@ -33,11 +33,11 @@ function renderPageTab(initialPath: string, storedTab: 'catalog') {
   return renderHook(
     () =>
       usePageTab({
-        pagePath: '/images',
-        tabIds: ['catalog'] as const,
-        defaultTab: 'catalog',
-        storedTab: usePageUiStore((s) => s.imagesTab),
-        setStoredTab: usePageUiStore((s) => s.setImagesTab),
+        pagePath: '/processing',
+        tabIds: ['perspectives', 'cache'] as const,
+        defaultTab: 'perspectives',
+        storedTab: usePageUiStore((s) => s.processingTab),
+        setStoredTab: usePageUiStore((s) => s.setProcessingTab),
       }),
     { wrapper },
   )
@@ -46,8 +46,8 @@ function renderPageTab(initialPath: string, storedTab: 'catalog') {
 describe('usePageTab', () => {
   beforeEach(() => {
     usePageUiStore.setState({
-      imagesTab: 'catalog',
-      processingTab: 'analyze',
+      photosPage: 1,
+      processingTab: 'perspectives',
       filterStates: {},
     })
   })
@@ -56,24 +56,24 @@ describe('usePageTab', () => {
     cleanup()
     deleteMatching(() => true)
     usePageUiStore.setState({
-      imagesTab: 'catalog',
-      processingTab: 'analyze',
+      photosPage: 1,
+      processingTab: 'perspectives',
       filterStates: {},
     })
   })
 
-  it('uses catalog as the default images tab', async () => {
-    const { result } = renderPageTab('/images', 'catalog')
+  it('uses the default tab', async () => {
+    const { result } = renderPageTab('/processing', 'perspectives')
     await waitFor(() => {
-      expect(result.current.activeTab).toBe('catalog')
+      expect(result.current.activeTab).toBe('perspectives')
     })
   })
 
   it('redirects away from deleted tab query params', async () => {
-    const { result } = renderPageTab('/images?tab=instagram', 'catalog')
+    const { result } = renderPageTab('/processing?tab=cull', 'perspectives')
     await waitFor(() => {
-      expect(result.current.activeTab).toBe('catalog')
+      expect(result.current.activeTab).toBe('perspectives')
     })
-    expect(usePageUiStore.getState().imagesTab).toBe('catalog')
+    expect(usePageUiStore.getState().processingTab).toBe('perspectives')
   })
 })

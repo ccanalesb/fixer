@@ -13,6 +13,7 @@ import {
   factoryForecastQuestions,
   saveForecastQuestions,
 } from '../src/db/library/score-forecast-questions.js';
+import { shippedForecastQuestions } from '../src/db/library/forecast-seeds.js';
 import { readCurrentStages, syncCurrentStages } from '../src/cull/stages.js';
 import { seedCullingStagesOn } from './helpers/culling-stages.js';
 
@@ -20,9 +21,11 @@ const MODEL = 'forecast-model@sha256:abc';
 
 let dir: string;
 let db: Db;
+/** A library with no questions saved, as one made before Fixer shipped its questions. */
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'lt-forecast-q-'));
   db = initLibraryDb(join(dir, 'library.db'));
+  db.exec('DELETE FROM score_forecast_question_versions');
   seedCullingStagesOn(db);
 });
 afterEach(() => {
@@ -44,7 +47,16 @@ function saveFactoryQuestions(): number {
 }
 
 describe('editing Score forecast questions', () => {
-  it('a new library starts with none, and no Score forecast stage', () => {
+  it('a new library starts with the questions Fixer ships', () => {
+    const fresh = initLibraryDb(join(dir, 'new-library.db'));
+    try {
+      expect(getForecastQuestions(fresh)).toMatchObject({ version: 1, questions: shippedForecastQuestions(fresh) });
+    } finally {
+      fresh.close();
+    }
+  });
+
+  it('with none saved, there is no Score forecast stage', () => {
     expect(getForecastQuestions(db)).toEqual({ questions: [], version: 0, versionId: null });
     expect(forecastStage()).toBeUndefined();
   });

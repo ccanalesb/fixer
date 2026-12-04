@@ -24,7 +24,15 @@ export interface ScoreForecastQuestion {
   optional: boolean;
   /** The "applies?" question; null unless optional. */
   applies: string | null;
+  /**
+   * Follows its perspective's rubric: a rubric edit offers to update it. False once written by hand.
+   * Absent on a question saved before questions could follow; it then follows when it names a perspective.
+   */
+  linked?: boolean;
 }
+
+/** Whether a rubric edit offers to update the question. */
+export const followsRubric = (q: ScoreForecastQuestion): boolean => q.perspective_slug !== null && q.linked !== false;
 
 export const excusalId = (id: string): string => `${id}${EXCUSAL_SUFFIX}`;
 
@@ -106,6 +114,22 @@ function perspectiveText(p: PerspectiveForQuestions): string {
   return paragraphs.find((s) => s && !s.startsWith('#') && !/^[-*]\s/.test(s))?.replace(/\s+/g, ' ') ?? '';
 }
 
+/** What a question written from the perspective holds: null levels when its bands cannot be read. */
+export function questionParts(p: PerspectiveForQuestions): {
+  name: string;
+  instructions: string;
+  levels: string[] | null;
+  applies: string | null;
+} {
+  const description = perspectiveText(p);
+  return {
+    name: p.display_name,
+    instructions: description,
+    levels: scoringLevels(p.prompt_markdown),
+    applies: p.optional === 1 ? `Does "${p.display_name}" apply to this photo? ${description}` : null,
+  };
+}
+
 /**
  * "Create questions from my perspectives": a script, no model. One question per perspective, its text
  * the perspective's description and its levels the scoring bands, plus "applies?" for an optional one.
@@ -118,24 +142,40 @@ export function questionsFromPerspectives(perspectives: readonly PerspectiveForQ
   const questions: ScoreForecastQuestion[] = [];
   const skipped: string[] = [];
   for (const p of perspectives) {
-    const levels = scoringLevels(p.prompt_markdown);
+    const { name, instructions, levels, applies } = questionParts(p);
     if (!levels) {
       skipped.push(p.display_name);
       continue;
     }
-    const description = perspectiveText(p);
-    const optional = p.optional === 1;
-    questions.push({
-      id: p.slug,
-      name: p.display_name,
-      perspective_slug: p.slug,
-      instructions: description,
-      levels,
-      optional,
-      applies: optional ? `Does "${p.display_name}" apply to this photo? ${description}` : null,
-    });
+    questions.push({ id: p.slug, name, perspective_slug: p.slug, instructions, levels, optional: p.optional === 1, applies });
   }
   return { questions, skipped };
+}
+
+/**
+ * The question after its perspective's rubric changed from `before` to `after`: each part the edit
+ * changes — name, text, a level, "applies?" — is written from the new rubric; the rest stays as the
+ * question has it, so a question Fixer tuned keeps what the edit did not touch.
+ */
+export function followRubric(
+  q: ScoreForecastQuestion,
+  before: PerspectiveForQuestions,
+  after: PerspectiveForQuestions,
+): ScoreForecastQuestion {
+  const was = questionParts(before);
+  const now = questionParts(after);
+  const pick = <T>(kept: T, from: T, to: T): T => (from === to ? kept : to);
+  let levels = q.levels;
+  const [from, to] = [was.levels, now.levels];
+  if (from && to) levels = q.levels.map((l, i) => pick(l, from[i]!, to[i]!));
+  else if (to) levels = to;
+  return {
+    ...q,
+    name: pick(q.name, was.name, now.name),
+    instructions: pick(q.instructions, was.instructions, now.instructions),
+    levels,
+    applies: q.optional ? pick(q.applies, was.applies, now.applies) : q.applies,
+  };
 }
 
 const ID = /^[a-z0-9]+(?:[-_][a-z0-9]+)*$/;

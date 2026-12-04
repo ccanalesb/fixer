@@ -276,7 +276,7 @@ describe('sent_by_hand reconcile errors', () => {
       runId: null,
     });
     db.close();
-    const res = await app.request('/api/cull/photos/send', {
+    const res = await app.request('/api/cull/photos/keep', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ image_keys: ['2024-06-01_s'] }),

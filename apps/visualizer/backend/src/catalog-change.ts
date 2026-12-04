@@ -111,15 +111,17 @@ function summarizePath(raw: string): CatalogSideSummary {
   };
 }
 
+/** Why a typed catalog or folder path cannot be used: nothing is there. */
+export function catalogPathNotFoundMessage(resolvedPath: string): string {
+  const what = inferCatalogKind(resolvedPath) === 'lightroom' ? 'the Lightroom catalog' : 'the folder';
+  return `Fixer can't find ${what} ${resolvedPath}. Check the path, or that the drive it is on is connected.`;
+}
+
 function validateCatalogPathRaw(raw: string): { ok: true; trimmed: string } | { ok: false; error: string } {
   const trimmed = raw.trim();
-  if (!trimmed) return { ok: false, error: 'catalog_path is required' };
+  if (!trimmed) return { ok: false, error: 'Enter where your photos are.' };
   const resolved = absoluteCatalogPath(trimmed);
-  if (!catalogExists(resolved)) {
-    return inferCatalogKind(resolved) === 'lightroom'
-      ? { ok: false, error: 'catalog_path must be an existing file' }
-      : { ok: false, error: 'catalog_path must be an existing folder' };
-  }
+  if (!catalogExists(resolved)) return { ok: false, error: catalogPathNotFoundMessage(resolved) };
   return { ok: true, trimmed };
 }
 

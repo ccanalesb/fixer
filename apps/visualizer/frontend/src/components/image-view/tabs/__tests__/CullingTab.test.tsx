@@ -3,15 +3,9 @@ import { Suspense } from 'react'
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react'
 import { deleteMatching } from '../../../../data/cache'
 import { useQuery } from '../../../../data'
-import { keys } from '../../../../data/keys'
+import { cullingChanged, keys } from '../../../../data/keys'
 import { MemoryRouter } from 'react-router-dom'
-import {
-  CullAPI,
-  CullingModelsAPI,
-  type CullingModelsUsable,
-  type CullingStageUsability,
-  type FrameSubstanceResponse,
-} from '../../../../services/api'
+import { CullAPI, CullingModelsAPI, type FrameSubstanceResponse } from '../../../../services/api'
 import { CullingTab } from '../CullingTab'
 
 const mockGet = vi.fn()
@@ -201,23 +195,7 @@ describe('CullingTab — frame substance', () => {
   })
 })
 
-const stageOk = (model: string): CullingStageUsability => ({
-  on: true,
-  problem: null,
-  model,
-  endpoint: 'this_app',
-  job_id: null,
-  provider_name: null,
-})
-
-const allStagesOk = (u: Partial<CullingModelsUsable> = {}): CullingModelsUsable => ({
-  culling_profile: stageOk('culling-model'),
-  score_forecast: stageOk('forecast-model'),
-  culling_profile_filter: true,
-  ...u,
-})
-
-describe('CullingTab — send through the culling gate', () => {
+describe('CullingTab — Keep in any AI state', () => {
   beforeEach(() => {
     deleteMatching(() => true)
     mockGet.mockReset()
@@ -234,6 +212,10 @@ describe('CullingTab — send through the culling gate', () => {
       user_actions: [],
       filtered_by: 'culling_profile',
       score_forecast_p8: null,
+      decision: 'set_aside',
+      decided_by: 'culling_profile',
+      decided_by_profile: 'Default culling profile',
+      criterion: null,
     })
   })
 
@@ -243,8 +225,84 @@ describe('CullingTab — send through the culling gate', () => {
     deleteMatching(() => true)
   })
 
+  it('keeps the photo at once, without checking whether culling models can run', async () => {
+    const usable = vi.spyOn(CullingModelsAPI, 'usable')
+    const keep = vi.spyOn(CullAPI, 'keepPhotos').mockResolvedValue({ kept: [KEY], job_id: null, waiting_for_ai_helper: 1 })
+    render(
+      <MemoryRouter>
+        <Suspense fallback={null}>
+          <CullingTab imageKey={KEY} showVerdict />
+        </Suspense>
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Keep' }))
+    await waitFor(() => expect(keep).toHaveBeenCalledWith([KEY]))
+    expect(usable).not.toHaveBeenCalled()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('says the description waits when the run for it is waiting for an AI helper', async () => {
+    const setAside = await CullAPI.photoDetail(KEY)
+    vi.spyOn(CullAPI, 'keepPhotos').mockImplementation(async () => {
+      vi.spyOn(CullAPI, 'photoDetail').mockResolvedValue({ ...setAside, decision: 'kept', decided_by: 'you' })
+      cullingChanged()
+      return { kept: [KEY], job_id: 'job-1', waiting_for_ai_helper: 1 }
+    })
+    render(
+      <MemoryRouter>
+        <Suspense fallback={null}>
+          <CullingTab imageKey={KEY} showVerdict />
+        </Suspense>
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Keep' }))
+
+    const note = await screen.findByText(/Kept by you: Fixer will not mark it as rejected/)
+    expect(note).toHaveTextContent('wait for an AI helper')
+    expect(note).not.toHaveTextContent('Fixer is describing and scoring it')
+  })
+})
+
+describe('CullingTab — profile readings', () => {
+  const dims = (levels: { level: number; fails: boolean; strong: boolean }[]) => [
+    { slug: 'impact', name: 'Immediate impact', levels },
+    { slug: 'structure', name: 'Visual structure', levels },
+  ]
+
+  function withProfile(level_sets: { id: string; dimensions: ReturnType<typeof dims> }[]) {
+    vi.spyOn(CullAPI, 'photoDetail').mockResolvedValue({
+      image_key: KEY,
+      filename: 'photo.jpg',
+      verdict: 'passed',
+      sent_by_hand: false,
+      completion: 'none',
+      needs_send_work: false,
+      score_forecast: [],
+      profile: { slug: 'default', name: 'Default culling profile', level_sets },
+      user_actions: [],
+      filtered_by: null,
+      score_forecast_p8: null,
+      decision: 'kept',
+      decided_by: 'culling_profile',
+      decided_by_profile: 'Default culling profile',
+      criterion: null,
+    })
+  }
+
+  beforeEach(() => {
+    deleteMatching(() => true)
+    mockGet.mockReset()
+    mockGet.mockResolvedValue(frame({ verdict: 'ok', flagged: false, restore_tier: null, instrument: null }))
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+    deleteMatching(() => true)
+  })
+
   function renderWithVerdict() {
-    return render(
+    render(
       <MemoryRouter>
         <Suspense fallback={null}>
           <CullingTab imageKey={KEY} showVerdict />
@@ -253,23 +311,17 @@ describe('CullingTab — send through the culling gate', () => {
     )
   }
 
-  it('sends the photo when every stage that is on can run', async () => {
-    vi.spyOn(CullingModelsAPI, 'usable').mockResolvedValue(allStagesOk())
-    const send = vi.spyOn(CullAPI, 'sendPhotos').mockResolvedValue({ sent_by_hand: [KEY], job_id: 'j', skipped_complete: 0 })
+  it('shows the level each question was answered at', async () => {
+    withProfile([{ id: '7', dimensions: dims([{ level: 2, fails: true, strong: false }]) }])
     renderWithVerdict()
-    fireEvent.click(await screen.findByRole('button', { name: 'Send to scoring' }))
-    await waitFor(() => expect(send).toHaveBeenCalledWith([KEY]))
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(await screen.findByText('Profile readings')).toBeInTheDocument()
+    expect(screen.getAllByText('2')).toHaveLength(2)
   })
 
-  it('opens the gate dialog and does not send when a stage that is on cannot run', async () => {
-    vi.spyOn(CullingModelsAPI, 'usable').mockResolvedValue(
-      allStagesOk({ score_forecast: { ...stageOk('forecast-model'), problem: 'no_model' } }),
-    )
-    const send = vi.spyOn(CullAPI, 'sendPhotos')
+  it('shows no table when no question has an answer', async () => {
+    withProfile([{ id: '7', dimensions: dims([]) }])
     renderWithVerdict()
-    fireEvent.click(await screen.findByRole('button', { name: 'Send to scoring' }))
-    expect(await screen.findByRole('dialog', { name: 'Score forecast has no model' })).toBeInTheDocument()
-    expect(send).not.toHaveBeenCalled()
+    expect(await screen.findByRole('button', { name: 'Set aside' })).toBeInTheDocument()
+    expect(screen.queryByText('Profile readings')).not.toBeInTheDocument()
   })
 })

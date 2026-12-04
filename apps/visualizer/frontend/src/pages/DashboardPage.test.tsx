@@ -8,10 +8,13 @@ import {
   ConfigAPI,
   IdentityAPI,
   JobsAPI,
+  OnboardingAPI,
+  ReviewAndStartAPI,
   SystemAPI,
 } from '../services/api'
 import {
-  EMPTY_BEST_PHOTOS_META,
+  EMPTY_MIRROR_RESPONSE,
+  EMPTY_POST_NEXT_META,
 } from '../__test-utils__/identityFixtures'
 import {
   FIRST_RUN_CHOOSE_FOLDER,
@@ -20,10 +23,12 @@ import {
   INSIGHTS_KPI_SCORING_9_PLUS,
   INSIGHTS_PAGE_TITLE,
   INSIGHTS_SECTION_EXPLORE,
-  INSIGHTS_SECTION_HIGHLIGHTS,
+  WORTH_SHOWING_TITLE,
+  YOUR_STYLE_TITLE,
   INSIGHTS_SECTION_NEXT_ACTIONS,
   INSIGHTS_SECTION_PERSPECTIVE_COVERAGE,
   INSIGHTS_FOOTER_TIMEZONE_FOLDER,
+  SETUP_CAPABILITIES_TITLE,
 } from '../constants/strings'
 
 const completedImportPipeline = {
@@ -80,20 +85,21 @@ describe('DashboardPage', () => {
         },
       ],
     })
-    vi.spyOn(IdentityAPI, 'getBestPhotos').mockImplementation(() =>
-      Promise.resolve({
-        items: [],
-        total: 0,
-        meta: EMPTY_BEST_PHOTOS_META,
-      }),
-    )
+    vi.spyOn(IdentityAPI, 'getSuggestions').mockResolvedValue({
+      candidates: [],
+      total: 0,
+      meta: EMPTY_POST_NEXT_META,
+      empty_state: null,
+    })
+    vi.spyOn(IdentityAPI, 'getMirror').mockResolvedValue(EMPTY_MIRROR_RESPONSE)
+    vi.spyOn(ReviewAndStartAPI, 'newShoot').mockResolvedValue({ shoot: null })
   })
 
   afterEach(() => {
     vi.restoreAllMocks()
   })
 
-  it('renders insights title and section headings', async () => {
+  it('renders insights title and section headings, with Worth showing and Your style', async () => {
     render(
       <MemoryRouter>
         <Suspense fallback={null}>
@@ -106,22 +112,12 @@ describe('DashboardPage', () => {
       await screen.findByRole('heading', { level: 1, name: INSIGHTS_PAGE_TITLE }),
     ).toBeInTheDocument()
     await waitFor(() => {
-      expect(screen.getByRole('tab', { name: 'Unposted' })).toBeInTheDocument()
+      expect(IdentityAPI.getSuggestions).toHaveBeenCalled()
     })
-    expect(screen.getByRole('tab', { name: 'Posted' })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'All' })).toBeInTheDocument()
-    expect(IdentityAPI.getBestPhotos).toHaveBeenCalledWith(
-      expect.objectContaining({ limit: 8, posted: false }),
-    )
-    expect(IdentityAPI.getBestPhotos).toHaveBeenCalledWith(
-      expect.objectContaining({ limit: 8, posted: true }),
-    )
-    expect(IdentityAPI.getBestPhotos).toHaveBeenCalledWith({ limit: 8 })
     expect(SystemAPI.insightsSummary).toHaveBeenCalled()
     expect(screen.getByRole('link', { name: new RegExp(INSIGHTS_KPI_SCORING_9_PLUS) })).toBeInTheDocument()
-    expect(
-      screen.getByRole('heading', { level: 2, name: INSIGHTS_SECTION_HIGHLIGHTS }),
-    ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: WORTH_SHOWING_TITLE })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: YOUR_STYLE_TITLE })).toBeInTheDocument()
     expect(
       screen.getByRole('heading', { level: 2, name: INSIGHTS_SECTION_NEXT_ACTIONS }),
     ).toBeInTheDocument()
@@ -130,6 +126,70 @@ describe('DashboardPage', () => {
     ).toBeInTheDocument()
     expect(
       screen.getByRole('heading', { level: 2, name: INSIGHTS_SECTION_EXPLORE }),
+    ).toBeInTheDocument()
+  })
+
+  it('shows setup’s steps instead while setup is under way', async () => {
+    vi.spyOn(OnboardingAPI, 'get').mockResolvedValue({
+      state: {
+        step: 'capabilities',
+        capabilities: { cull: false, describe: true, score: true, rediscover: true },
+        scope_choice: null,
+        first_run_id: null,
+        reopened: false,
+      },
+      active: true,
+      laya_base: {
+        offered: false,
+        status: 'not_added',
+        job_id: null,
+        last_error: null,
+        name: 'laya-base',
+        repository: 'thaitea/laya-vision',
+        source_url: 'https://huggingface.co/thaitea/laya-vision',
+        licence: 'CC BY-NC-SA 4.0',
+        licence_url: 'https://creativecommons.org/licenses/by-nc-sa/4.0/',
+        licence_terms: 'Non-commercial use.',
+        download_mb: 800,
+        tools: 'several GB of tools',
+      },
+      changes: null,
+    })
+    vi.spyOn(OnboardingAPI, 'scopes').mockResolvedValue({ scopes: [] })
+    render(
+      <MemoryRouter>
+        <Suspense fallback={null}>
+          <DashboardPage />
+        </Suspense>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByRole('heading', { level: 2, name: SETUP_CAPABILITIES_TITLE })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 1, name: INSIGHTS_PAGE_TITLE })).toBeNull()
+  })
+
+  it('offers the photos found on sync since the last run', async () => {
+    vi.spyOn(ReviewAndStartAPI, 'newShoot').mockResolvedValue({
+      shoot: {
+        count: 412,
+        when: 'Oct 24',
+        first_date: '2026-10-24',
+        last_date: '2026-10-24',
+        folder: null,
+        folder_name: null,
+        found_at: '2026-10-25T08:00:00Z',
+        label: '412 new photos from Oct 24',
+      },
+    })
+    render(
+      <MemoryRouter>
+        <Suspense fallback={null}>
+          <DashboardPage />
+        </Suspense>
+      </MemoryRouter>,
+    )
+    expect(
+      await screen.findByRole('heading', { level: 2, name: '412 new photos from Oct 24. Review them?' }),
     ).toBeInTheDocument()
   })
 
@@ -195,6 +255,8 @@ describe('DashboardPage first-run setup', () => {
       frame_substance_run: null,
       perspective_coverage: [],
     })
+    vi.spyOn(OnboardingAPI, 'get').mockRejectedValue(new Error('no setup in this library'))
+    vi.spyOn(ReviewAndStartAPI, 'newShoot').mockResolvedValue({ shoot: null })
   })
 
   afterEach(() => {

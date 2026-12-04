@@ -551,6 +551,24 @@ function resolveByCatalogLookup(configPath: string): CatalogLibraryPaths {
   return findCatalogLibrary(catalogAbs) ?? createCatalogLibrary(catalogAbs);
 }
 
+/**
+ * On a new install, before any catalog is chosen, create the empty library the app
+ * opens until then, so every screen loads and setup can ask where the photos are.
+ *
+ * Only for a data folder set by `LT_DATA_DIR` (the desktop app and any explicit
+ * install): without one the default is the repo root, where a source checkout keeps
+ * its own library. Returns the path it created, or `null` when it created nothing.
+ */
+export function ensureLibraryBeforeCatalogChosen(configPath = config.LT_CONFIG_YAML): string | null {
+  if (isLibraryDbPinned() || !process.env.LT_DATA_DIR?.trim()) return null;
+  if (catalogPathFromConfig(loadLibraryConfig(configPath))) return null;
+  const { libraryDbPath } = resolveCatalogLibraryPaths(configPath);
+  if (existsSync(libraryDbPath)) return null;
+  initLibraryDb(libraryDbPath).close();
+  invalidateOpenLibraryCache();
+  return libraryDbPath;
+}
+
 function lookupCacheKey(configPath: string): string {
   let written = 'absent';
   try {

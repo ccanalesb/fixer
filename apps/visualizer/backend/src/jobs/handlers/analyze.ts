@@ -8,8 +8,8 @@ import type { JobRunner } from '../runner.js';
 import {
   asMetadata,
   analyzeStage,
-  failureSeverityFromError,
   resolveLibraryDbOrFail,
+  settleJobError,
   withLibraryDb,
 } from './common.js';
 import { cullStageJobResultFields, runCullStageBeforeDescribeAndScore, type CullHeldBackCounts } from './cull-stage.js';
@@ -17,6 +17,7 @@ import type { BatchCullResult } from './cull-pass.js';
 import { runDescribePass, selectDescribeCandidates } from './describe.js';
 import { mergeSkipReasonCounts } from './path-diagnostics.js';
 import { runScorePass } from './score.js';
+import { keysOf, noteRunPhotos } from './run-scope.js';
 import { selectKeysWithDescribeWork, selectKeysWithScoreWork } from './work-keys.js';
 
 const CULL_STAGE = analyzeStage([2, 30], '[cull] ', 'cull');
@@ -79,6 +80,7 @@ export async function handleBatchAnalyze(
           ...selectKeysWithScoreWork(db, scoreMetadata, selection),
         ]),
       ];
+      noteRunPhotos(runner, jobId, db, keysOf(selection), workKeys);
 
       runner.updateProgress(jobId, 0, 'Frame substance');
       const stage = await runCullStageBeforeDescribeAndScore(
@@ -121,7 +123,7 @@ export async function handleBatchAnalyze(
       runner.completeJob(jobId, result);
     });
   } catch (e) {
-    runner.failJob(jobId, e instanceof Error ? e.message : String(e), failureSeverityFromError(e));
+    settleJobError(runner, jobId, e);
   }
 }
 

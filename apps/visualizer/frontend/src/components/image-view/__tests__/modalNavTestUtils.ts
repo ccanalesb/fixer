@@ -69,6 +69,10 @@ export function mockImageDetailModalDeps() {
     user_actions: [],
     filtered_by: null,
     score_forecast_p8: null,
+    decision: 'kept',
+    decided_by: 'fixer',
+    decided_by_profile: null,
+    criterion: null,
   })
 }
 

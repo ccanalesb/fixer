@@ -2,9 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Job, Provider, ProviderModel } from '../../services/api';
 import {
   PROVIDER_STATUS_AVAILABLE,
-  PROVIDER_STATUS_UNAVAILABLE,
+  PROVIDER_STATUS_CHECKING,
+  PROVIDER_STATUS_NEEDS_KEY,
   PROVIDER_MODELS_HEADING,
   PROVIDER_NO_MODELS,
+  PROVIDER_NO_MODELS_OFFERED,
   PROVIDER_PARK_SWITCH_LABEL,
   PROVIDER_MENU_LABEL,
   PROVIDER_REMOVE_ACTION,
@@ -16,6 +18,7 @@ import {
 import { Badge } from '../ui/badges';
 import { ModelList } from './ModelList';
 import { AddModelForm } from './AddModelForm';
+import { useOfferedModels } from './useOfferedModels';
 import { ProviderEditForm, type ProviderEditValues } from './ProviderEditForm';
 import { ProviderAddressProbe } from './ProviderAddressProbe';
 import { jobsUsingProvider } from './ProviderRemoveConfirm';
@@ -41,6 +44,8 @@ interface ProviderCardProps {
   onSetEnabled: (enabled: boolean) => Promise<void>;
   onRequestRemove: () => void;
   testingConnection?: boolean;
+  /** Its server is being asked again; what it answered before is no longer shown. */
+  checkingReach?: boolean;
   addressChangeImpact?: { photos: number; stageNames: string[] } | null;
   onBaseUrlChange?: (url: string) => void;
 }
@@ -63,11 +68,14 @@ export function ProviderCard({
   onSetEnabled,
   onRequestRemove,
   testingConnection = false,
+  checkingReach = false,
   cullingStageNames,
   addressChangeImpact = null,
   onBaseUrlChange,
 }: ProviderCardProps) {
   const probeAnswered = provider.address_probe?.answered;
+  const serverModels = useOfferedModels(expanded && provider.protocol !== 'system_one' ? provider.id : null);
+  const offered = serverModels.filter(id => !models.some(m => m.id === id));
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -114,11 +122,14 @@ export function ProviderCard({
           <div className="flex flex-col gap-0.5 min-w-0 flex-1">
             <div className="flex items-center gap-3 min-w-0 flex-wrap">
               <h3 className="font-semibold text-text truncate">{provider.name}</h3>
-              <Badge variant={provider.available ? 'success' : 'default'}>
-                {provider.available ? PROVIDER_STATUS_AVAILABLE : PROVIDER_STATUS_UNAVAILABLE}
-              </Badge>
-              {probeAnswered === true && <Badge variant="success">Reachable</Badge>}
-              {probeAnswered === false && (
+              {provider.enabled ? (
+                <Badge variant={provider.available ? 'success' : 'default'}>
+                  {provider.available ? PROVIDER_STATUS_AVAILABLE : PROVIDER_STATUS_NEEDS_KEY}
+                </Badge>
+              ) : null}
+              {checkingReach ? <Badge variant="default">{PROVIDER_STATUS_CHECKING}</Badge> : null}
+              {!checkingReach && probeAnswered === true && <Badge variant="success">Reachable</Badge>}
+              {!checkingReach && probeAnswered === false && (
                 <span title={provider.address_probe?.error ?? undefined}>
                   <Badge variant="error">Unreachable</Badge>
                 </span>
@@ -190,7 +201,9 @@ export function ProviderCard({
           <ProviderAddressProbe probe={provider.address_probe} />
           <h4 className="text-sm font-medium text-text mb-2 mt-4">{PROVIDER_MODELS_HEADING}</h4>
           {models.length === 0 ? (
-            <p className="text-sm text-text-tertiary">{PROVIDER_NO_MODELS}</p>
+            <p className="text-sm text-text-tertiary">
+              {offered.length > 0 ? PROVIDER_NO_MODELS_OFFERED(offered.length) : PROVIDER_NO_MODELS}
+            </p>
           ) : (
             <ModelList
               models={models}
@@ -199,7 +212,7 @@ export function ProviderCard({
               onRetryImages={onRetryModelImages}
             />
           )}
-          <AddModelForm onAdd={onAddModel} />
+          <AddModelForm onAdd={onAddModel} offered={offered} />
         </div>
       )}
     </div>

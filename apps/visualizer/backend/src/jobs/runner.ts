@@ -10,6 +10,7 @@ import {
   addJobLog,
   getActiveJobs,
   getJob,
+  getWaitingJobs,
   jobLogHasMessage,
   updateJobField,
   updateJobStatus,
@@ -17,6 +18,18 @@ import {
   type JobRow,
 } from '../db/jobs/jobs.js';
 import { CHECKPOINT_VERSION } from './checkpoint.js';
+import type { AiFailure } from '../providers/ai-failure.js';
+import {
+  AI_PAUSE_META_KEY,
+  AI_PROBLEM_META_KEY,
+  AI_WAIT_META_KEY,
+  aiProblemFor,
+  cullingModelWait,
+  interruptionFor,
+  readAiWait,
+  readingWait,
+} from './interruption.js';
+import { PHOTO_RUN_TYPES } from './photo-runs.js';
 
 export type EmitProgress = (jobId: string, progress: number, currentStep: string) => void;
 
@@ -49,6 +62,12 @@ export class JobRunner {
    * same job (the catalog cache check).
    */
   private readonly progressFloor = new Map<string, number>();
+
+  /**
+   * What a job going on from its checkpoint had shown before it stopped. Its stages
+   * count only what is left, so without this the bar would drop back on a resume.
+   */
+  private readonly progressShownBefore = new Map<string, number>();
 
   constructor(db: Db, emitProgress: EmitProgress = () => {}) {
     this.db = db;
@@ -89,7 +108,10 @@ export class JobRunner {
     this.activeJobs.set(jobId, { cancelled: false });
     this.lastProgressLog.delete(jobId);
     this.progressFloor.delete(jobId);
-    updateJobStatus(this.db, jobId, 'running', { progress: 0, currentStep: 'Starting...' });
+    const shownBefore = hasCurrentCheckpoint(row.metadata) ? Math.trunc(row.progress ?? 0) : 0;
+    if (shownBefore > 0) this.progressShownBefore.set(jobId, shownBefore);
+    else this.progressShownBefore.delete(jobId);
+    updateJobStatus(this.db, jobId, 'running', { progress: shownBefore, currentStep: 'Starting...' });
     addJobLog(this.db, jobId, 'info', `Job ${jobType} started`);
     return true;
   }
@@ -106,7 +128,10 @@ export class JobRunner {
     if (row && (row.status === 'completed' || row.status === 'cancelled')) return;
 
     const floor = this.progressFloor.get(jobId) ?? 0;
-    const progress = Math.trunc(floor + ((100 - floor) * rawProgress) / 100);
+    const progress = Math.max(
+      this.progressShownBefore.get(jobId) ?? 0,
+      Math.trunc(floor + ((100 - floor) * rawProgress) / 100),
+    );
     updateJobStatus(this.db, jobId, 'running', { progress, currentStep });
     const logKey = `${progress}\u0000${currentStep}`;
     if (this.lastProgressLog.get(jobId) !== logKey) {
@@ -174,6 +199,7 @@ export class JobRunner {
     this.db.prepare('UPDATE jobs SET error_severity = NULL WHERE id = ?').run(jobId);
     this.lastProgressLog.delete(jobId);
     this.progressFloor.delete(jobId);
+    this.progressShownBefore.delete(jobId);
     this.clearCancelRegistration(jobId);
   }
 
@@ -195,7 +221,111 @@ export class JobRunner {
       .run(error, resolved, jobId);
     this.lastProgressLog.delete(jobId);
     this.progressFloor.delete(jobId);
+    this.progressShownBefore.delete(jobId);
     this.clearCancelRegistration(jobId);
+  }
+
+  /** Fail the job, recording which AI layer failed so the run can name it. */
+  failJobOnAiFailure(jobId: string, failure: AiFailure, error: string, severity: ErrorSeverity = 'error'): void {
+    const row = getJob(this.db, jobId, { logsLimit: 0 });
+    if (row && row.status !== 'cancelled') this.mergeMetadata(jobId, { [AI_PROBLEM_META_KEY]: aiProblemFor(failure) });
+    this.failJob(jobId, error, severity);
+  }
+
+  /**
+   * Pause the run, or make it wait for a limit, after an AI helper failed. What the run
+   * did and its checkpoint stay; a cancel that landed meanwhile wins.
+   */
+  interruptJob(jobId: string, failure: AiFailure): void {
+    const row = getJob(this.db, jobId, { logsLimit: 0 });
+    if (!row || row.status === 'cancelled') {
+      this.clearCancelRegistration(jobId);
+      return;
+    }
+    const outcome = interruptionFor(failure);
+    if (outcome.kind === 'paused') {
+      updateJobStatus(this.db, jobId, 'paused');
+      this.mergeMetadata(jobId, { [AI_PAUSE_META_KEY]: outcome.pause, [AI_WAIT_META_KEY]: null });
+      addJobLog(this.db, jobId, 'warning', `Paused: ${outcome.pause.message} (${failure.detail})`);
+    } else {
+      updateJobStatus(this.db, jobId, 'waiting');
+      this.mergeMetadata(jobId, { [AI_WAIT_META_KEY]: outcome.wait, [AI_PAUSE_META_KEY]: null });
+      addJobLog(
+        this.db,
+        jobId,
+        'warning',
+        `Waiting for ${outcome.wait.provider_name ?? 'the AI service'}'s limit to reset, until ${outcome.wait.until} (${failure.detail})`,
+      );
+    }
+    this.clearCancelRegistration(jobId);
+  }
+
+  /** Whether a run that works on photos is queued: archive preparation gives way to it. */
+  photoRunQueued(): boolean {
+    const types = [...PHOTO_RUN_TYPES];
+    const row = this.db
+      .prepare(`SELECT 1 FROM jobs WHERE status = 'pending' AND type IN (${types.map(() => '?').join(',')}) LIMIT 1`)
+      .get(...types);
+    return row !== undefined;
+  }
+
+  /** Whether archive preparation is queued, waiting for the job running now. */
+  archivePreparationQueued(): boolean {
+    return (
+      this.db.prepare("SELECT 1 FROM jobs WHERE status = 'pending' AND type = 'catalog_cache_build' LIMIT 1").get() !==
+      undefined
+    );
+  }
+
+  /**
+   * Stop here and queue the job again behind the run waiting for it. What it did stays: its
+   * checkpoint, and work saved as it went.
+   */
+  yieldToRun(jobId: string): void {
+    const row = getJob(this.db, jobId, { logsLimit: 0 });
+    if (!row || row.status !== 'running') return;
+    updateJobStatus(this.db, jobId, 'pending');
+    addJobLog(this.db, jobId, 'info', 'Paused to prepare the photos of a run first; continuing after it');
+    this.clearCancelRegistration(jobId);
+  }
+
+  /** Make the run wait for its culling model to finish preparing; a cancel that landed meanwhile wins. */
+  waitForCullingModel(jobId: string, model: string): void {
+    const row = getJob(this.db, jobId, { logsLimit: 0 });
+    if (!row || row.status === 'cancelled') {
+      this.clearCancelRegistration(jobId);
+      return;
+    }
+    updateJobStatus(this.db, jobId, 'waiting');
+    this.mergeMetadata(jobId, { [AI_WAIT_META_KEY]: cullingModelWait(model), [AI_PAUSE_META_KEY]: null });
+    addJobLog(this.db, jobId, 'info', `Waiting for ${model} to finish preparing on this Mac`);
+    this.clearCancelRegistration(jobId);
+  }
+
+  /** Make the run wait, before it records its photos, for Fixer to read every file of the archive. */
+  waitForReading(jobId: string): void {
+    const row = getJob(this.db, jobId, { logsLimit: 0 });
+    if (!row || row.status === 'cancelled') {
+      this.clearCancelRegistration(jobId);
+      return;
+    }
+    updateJobStatus(this.db, jobId, 'waiting');
+    this.mergeMetadata(jobId, { [AI_WAIT_META_KEY]: readingWait(), [AI_PAUSE_META_KEY]: null });
+    addJobLog(this.db, jobId, 'info', 'Waiting for Fixer to finish reading your files');
+    this.clearCancelRegistration(jobId);
+  }
+
+  /** Queue again the runs waiting for the archive's files to be read; their ids. */
+  releaseRunsWaitingForReading(): string[] {
+    const released: string[] = [];
+    for (const job of getWaitingJobs(this.db)) {
+      if (readAiWait(job.metadata)?.reason !== 'reading') continue;
+      this.mergeMetadata(job.id, { [AI_WAIT_META_KEY]: null });
+      updateJobStatus(this.db, job.id, 'pending');
+      addJobLog(this.db, job.id, 'info', 'Fixer has read your files; continuing');
+      released.push(job.id);
+    }
+    return released;
   }
 
   /**
@@ -220,6 +350,7 @@ export class JobRunner {
     this.activeJobs.delete(jobId);
     this.lastProgressLog.delete(jobId);
     this.progressFloor.delete(jobId);
+    this.progressShownBefore.delete(jobId);
   }
 
   /** Set the cooperative cancel flag. Deliberately writes nothing to the DB. */
@@ -243,6 +374,19 @@ export class JobRunner {
       ...meta,
       checkpoint: { checkpoint_version: CHECKPOINT_VERSION, ...checkpointBody },
     });
+  }
+
+  /** Set top-level `jobs.metadata` keys; a `null` value removes the key. */
+  mergeMetadata(jobId: string, patch: Record<string, unknown>): void {
+    const row = getJob(this.db, jobId, { logsLimit: 0 });
+    if (!row) return;
+    const meta: Record<string, unknown> =
+      row.metadata && typeof row.metadata === 'object' ? { ...row.metadata } : {};
+    for (const [key, value] of Object.entries(patch)) {
+      if (value === null) delete meta[key];
+      else meta[key] = value;
+    }
+    updateJobField(this.db, jobId, 'metadata', meta);
   }
 
   /** Drop the resume checkpoint, e.g. after a clean completion. */
@@ -273,4 +417,14 @@ export class JobRunner {
       addJobLog(this.db, jobId, 'info', STOP_MESSAGE);
     }
   }
+}
+
+function hasCurrentCheckpoint(metadata: unknown): boolean {
+  if (!metadata || typeof metadata !== 'object') return false;
+  const checkpoint = (metadata as Record<string, unknown>)['checkpoint'];
+  return (
+    checkpoint !== null &&
+    typeof checkpoint === 'object' &&
+    (checkpoint as Record<string, unknown>)['checkpoint_version'] === CHECKPOINT_VERSION
+  );
 }

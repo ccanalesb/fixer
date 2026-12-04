@@ -1,16 +1,12 @@
 import type { ReactNode } from 'react'
-import { Link } from 'react-router-dom'
 import type { AppModel, CullingModelsResponse, CullingStageKind, CullingStageProblem, CullingSystemOneProvider } from '../../services/api'
 import {
-  CULLING_MODELS_VIEW_QUEUE,
   CULLING_PROFILE_STAGE,
   MODEL_CHANGE_ANSWERED,
   MODEL_CHANGE_LATER,
   MODEL_CHANGE_PROCESS,
-  MODEL_CHANGE_QUEUED,
   MODEL_CHANGE_TITLE,
   MODEL_CHANGE_UNANSWERED,
-  PROCESSING_JOB_QUEUE_ROUTE,
   SCORE_FORECAST_STAGE,
   STAGE_IN_SENTENCE,
   TASK_CULLING_STAGE_SUB,
@@ -38,8 +34,6 @@ export interface CullingStageTaskRowProps {
   providerModels: string[] | null
   busy: boolean
   suggest: Stage | null
-  queued: Stage | null
-  queueing: boolean
   questionCount?: number
   onEndpoint: (endpoint: string) => void
   onModel: (model: string | null) => void
@@ -48,7 +42,8 @@ export interface CullingStageTaskRowProps {
   onTurnOn: () => void
   turnOnBusy: boolean
   savedNote: ReactNode
-  onProcessPhotos: () => void
+  /** Opens Review and start, to check photos again with the new model. */
+  onCheckAgain: () => void
   onDismissSuggest: () => void
 }
 
@@ -61,8 +56,6 @@ export function CullingStageTaskRow({
   providerModels,
   busy,
   suggest,
-  queued,
-  queueing,
   questionCount,
   onEndpoint,
   onModel,
@@ -71,7 +64,7 @@ export function CullingStageTaskRow({
   onTurnOn,
   turnOnBusy,
   savedNote,
-  onProcessPhotos,
+  onCheckAgain,
   onDismissSuggest,
 }: CullingStageTaskRowProps) {
   const view: StageView = {
@@ -88,16 +81,6 @@ export function CullingStageTaskRow({
   const showRedRow = problem !== null
 
   const modelChangeNote = (): ReactNode => {
-    if (queued === stage) {
-      return (
-        <p className="text-sm text-success">
-          {MODEL_CHANGE_QUEUED}{' '}
-          <Link to={PROCESSING_JOB_QUEUE_ROUTE} className="text-accent underline">
-            {CULLING_MODELS_VIEW_QUEUE}
-          </Link>
-        </p>
-      )
-    }
     const model = shownModel(view)
     if (suggest !== stage || !stageOn || !model || stageModels[stage].usable.problem) return null
     const answered = stageModels[stage].answered
@@ -110,7 +93,7 @@ export function CullingStageTaskRow({
             : MODEL_CHANGE_UNANSWERED(STAGE_IN_SENTENCE[stage], stageModels.total_photos)}
         </div>
         <div className="mt-2 flex flex-wrap gap-2">
-          <Button type="button" size="sm" variant="primary" disabled={queueing} onClick={onProcessPhotos}>
+          <Button type="button" size="sm" variant="primary" onClick={onCheckAgain}>
             {MODEL_CHANGE_PROCESS}
           </Button>
           <Button type="button" size="sm" variant="ghost" onClick={onDismissSuggest}>

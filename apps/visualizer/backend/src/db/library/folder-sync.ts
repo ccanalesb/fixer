@@ -190,6 +190,18 @@ export function markFolderPhotosGone(db: Db, keys: readonly string[], sinceIso: 
   return n;
 }
 
+export function clearFolderPhotosMissing(db: Db, keys: readonly string[]): number {
+  if (!keys.length) return 0;
+  const stmt = db.prepare(
+    'UPDATE images SET catalog_missing_since = NULL WHERE key = ? AND catalog_missing_since IS NOT NULL',
+  );
+  let n = 0;
+  for (const key of keys) {
+    n += stmt.run(key).changes;
+  }
+  return n;
+}
+
 export function applyFolderMove(
   db: Db,
   key: string,

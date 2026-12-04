@@ -19,6 +19,9 @@ import { seedCullingDefaults, getCullProfile, setProfileRule } from '../src/db/l
 import { recordCullUserAction } from '../src/db/library/cull-user-actions.js';
 import { enqueueRedecideCullVerdicts, BATCH_REDECIDE_JOB_TYPE } from '../src/jobs/handlers/redecide.js';
 import type { PipelineSettingConfig } from '../src/cull/types.js';
+import { decidingCriterion } from '../src/cull/deciding-criterion.js';
+import { getCullVerdict } from '../src/db/library/cull-verdicts.js';
+import { getForecastQuestions, saveForecastQuestions } from '../src/db/library/score-forecast-questions.js';
 
 type Script = { levels: [number, number, number, number]; p8: number };
 const PASS: Script = { levels: [5, 5, 6, 6], p8: 0.5 };
@@ -209,6 +212,45 @@ describe('batch_redecide_cull_verdicts_from_stored_answers', () => {
     expect(fx.query("SELECT pending_reason FROM cull_verdicts WHERE image_key = 'pend'")[0]?.pending_reason).toBe(
       pendingReason,
     );
+  });
+
+  it('keeps a photo set aside by you set aside, and a later Keep keeps it', async () => {
+    await addPhoto('a', PASS);
+    await runCull();
+    const lib = openLibraryDb(fx.dbPath);
+    recordCullUserAction(lib, 'a', 'set_aside_by_hand');
+    createPipelineSettingVersion(lib, getCurrentPipelineSetting(lib).config);
+    lib.close();
+    const job = await runRedecide();
+    expect((job.result as { set_aside_by_hand: number }).set_aside_by_hand).toBe(1);
+    expect(fx.query("SELECT verdict, filtered_by FROM cull_verdicts WHERE image_key = 'a'")[0]).toEqual({
+      verdict: 'filtered',
+      filtered_by: null,
+    });
+
+    const lib2 = openLibraryDb(fx.dbPath);
+    recordCullUserAction(lib2, 'a', 'sent_by_hand');
+    lib2.close();
+    await runRedecide();
+    expect(fx.query("SELECT verdict FROM cull_verdicts WHERE image_key = 'a'")[0]?.verdict).toBe('passed');
+  });
+
+  it('names the Forecast version that set a photo aside, with its questions', async () => {
+    await addPhoto('f', FORECAST_CUT);
+    await runCull();
+    const lib = openLibraryDb(fx.dbPath);
+    const criterion = decidingCriterion(lib, getCullVerdict(lib, 'f')!);
+    const version = getForecastQuestions(lib).version;
+    lib.close();
+    expect(criterion).toMatchObject({ kind: 'score_forecast', version, is_current: true });
+    expect(criterion!.questions.length).toBeGreaterThan(0);
+
+    const lib2 = openLibraryDb(fx.dbPath);
+    const { questions } = getForecastQuestions(lib2);
+    saveForecastQuestions(lib2, questions.map((q, i) => (i === 0 ? { ...q, instructions: `${q.instructions} Edited.` } : q)));
+    const after = decidingCriterion(lib2, getCullVerdict(lib2, 'f')!);
+    lib2.close();
+    expect(after).toMatchObject({ version, is_current: false });
   });
 
   it('runs queued behind an earlier job in one tick', async () => {

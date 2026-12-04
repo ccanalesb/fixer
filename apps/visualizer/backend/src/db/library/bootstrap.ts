@@ -16,15 +16,23 @@ import { nowIsoUtc } from '../../utils/datetime.js';
 import { upgradeDefaultProfileSlug } from './cull-default-profile-v18.js';
 import { upgradeFolderCatalogSyncColumns } from './folder-catalog-v19.js';
 import { upgradeFolderCatalogSidecarSigColumn } from './folder-catalog-v20.js';
+import { CULL_USER_ACTIONS_TABLE_SQL, upgradeCullUserActionsSetAside } from './cull-user-actions-v22.js';
 import { upgradeSimilaritySeededTable } from './similarity-seeded-v21.js';
 import { syncCurrentStagesAfterLibraryWrite } from './cull-sync-stages.js';
 import { seedCullingDefaults } from './cull-profiles.js';
 import { markdownMarksOptional } from './scores.js';
-import { SCORE_FORECAST_QUESTIONS_SQL } from './score-forecast-questions.js';
+import { SCORE_FORECAST_QUESTIONS_SQL, seedShippedForecastQuestions } from './score-forecast-questions.js';
+import { seedOnboarding } from './onboarding-meta.js';
+import { RUN_PHOTOS_SQL } from './run-photos.js';
+import { LR_WRITEBACK_WRITES_SQL } from './lr-writeback-writes.js';
+import { CRITERION_VERSIONS_SQL } from './criterion-versions-sql.js';
+import { perspectivePromptsDir, perspectiveSeedDescription } from './perspective-seeds.js';
 import { libraryWrite } from './write.js';
 
+export { perspectivePromptsDir, perspectiveSeedDescription } from './perspective-seeds.js';
+
 /** `PRAGMA user_version` for a database created by this module. */
-export const LIBRARY_SCHEMA_VERSION = 21;
+export const LIBRARY_SCHEMA_VERSION = 22;
 
 /** The oldest version `upgradeLibrarySchema` can bring forward. */
 const OLDEST_UPGRADABLE_VERSION = 17;
@@ -35,6 +43,8 @@ export const KEYWORDS_BACKFILL_META_KEY = 'keywords_backfilled_v1';
 /** Set when the first `catalog_cache_build` finishes; the Insights setup screen reads it. */
 export const FIRST_CATALOG_IMPORT_META_KEY = 'first_catalog_import_completed';
 export const CATALOG_CACHE_BUILT_META_KEY = 'catalog_cache_built_at';
+/** Set when a catalog sync first reads the whole catalog or folder to its end. */
+export const CATALOG_READ_META_KEY = 'catalog_read_completed';
 
 /**
  * Descriptions and scores made from a vision-cache image that has since been
@@ -160,22 +170,7 @@ CREATE TABLE IF NOT EXISTS cull_verdicts (
 
 CREATE INDEX IF NOT EXISTS idx_cull_verdicts_verdict ON cull_verdicts(verdict, filtered_by);
 
-CREATE TABLE IF NOT EXISTS cull_user_actions (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    image_key TEXT NOT NULL,
-    action TEXT NOT NULL
-        CHECK (action IN ('sent_by_hand','agrees_with_filter','should_have_been_filtered')),
-    acted_at TEXT NOT NULL,
-    -- The summary the action answered; 'none' when the photo had no verdict yet.
-    answered_verdict TEXT NOT NULL,
-    answered_filtered_by TEXT,
-    answered_pipeline_setting_version INTEGER,
-    answered_stage_version_ids TEXT NOT NULL DEFAULT '[]'
-);
-
-CREATE INDEX IF NOT EXISTS idx_cull_user_actions_image
-    ON cull_user_actions(image_key, acted_at);
-
+${CULL_USER_ACTIONS_TABLE_SQL}
 CREATE TABLE IF NOT EXISTS cull_pipeline_settings (
     version INTEGER PRIMARY KEY AUTOINCREMENT,
     config_json TEXT NOT NULL,
@@ -442,7 +437,13 @@ ${CULL_SQL}
 
 ${LR_WRITEBACK_SQL}
 
+${LR_WRITEBACK_WRITES_SQL}
+
 ${SCORE_FORECAST_QUESTIONS_SQL}
+
+${RUN_PHOTOS_SQL}
+
+${CRITERION_VERSIONS_SQL}
 `;
 
 /**
@@ -526,6 +527,25 @@ export function markFirstCatalogImportCompleted(db: Db): void {
   setLibraryMeta(db, FIRST_CATALOG_IMPORT_META_KEY, nowIsoUtc());
 }
 
+/** Whether every photo of the catalog has been found at least once; until then its count still grows. */
+export function catalogReadCompleted(db: Db): boolean {
+  return getLibraryMeta(db, CATALOG_READ_META_KEY) !== null;
+}
+
+/**
+ * Whether Fixer has read every file of the archive at least once. A library whose first preparation
+ * finished before the read was recorded counts as read.
+ */
+export function archiveFilesRead(db: Db): boolean {
+  return catalogReadCompleted(db) || firstCatalogImportCompleted(db);
+}
+
+/** Record that a sync read the catalog to its end; idempotent. Does NOT commit — call inside `libraryWrite`. */
+export function markCatalogReadCompleted(db: Db): void {
+  if (catalogReadCompleted(db)) return;
+  setLibraryMeta(db, CATALOG_READ_META_KEY, nowIsoUtc());
+}
+
 /** Whether the stack and similarity stages have run over the whole catalog at least once. */
 export function catalogCacheBuilt(db: Db): boolean {
   return getLibraryMeta(db, CATALOG_CACHE_BUILT_META_KEY) !== null;
@@ -536,9 +556,15 @@ export function markCatalogCacheBuilt(db: Db): void {
   setLibraryMeta(db, CATALOG_CACHE_BUILT_META_KEY, nowIsoUtc());
 }
 
+/** The first schema version that records the first finished import itself. */
+const FIRST_IMPORT_META_SINCE_VERSION = 18;
+
 /**
  * Libraries that already had photos before the meta key existed are treated as
  * past first run so Insights does not ask for the catalog again.
+ *
+ * Only for those: a newer library with photos and no mark is one whose first
+ * import was interrupted after reading the catalog, and its setup must stay open.
  */
 export function backfillFirstCatalogImportMeta(db: Db): void {
   if (firstCatalogImportCompleted(db)) return;
@@ -555,7 +581,6 @@ export function backfillFirstCatalogImportMeta(db: Db): void {
 export function upgradeLibrarySchema(db: Db): void {
   if (!libraryNeedsUpgrade(db)) {
     assertNotLegacy(db, 'library.db');
-    backfillFirstCatalogImportMeta(db);
     return;
   }
   db.transaction(() => {
@@ -566,8 +591,9 @@ export function upgradeLibrarySchema(db: Db): void {
     if (version < 19) upgradeFolderCatalogSyncColumns(db);
     if (version < 20) upgradeFolderCatalogSidecarSigColumn(db);
     if (version < 21) upgradeSimilaritySeededTable(db);
+    if (version < 22) upgradeCullUserActionsSetAside(db);
     db.pragma(`user_version = ${LIBRARY_SCHEMA_VERSION}`);
-    backfillFirstCatalogImportMeta(db);
+    if (version < FIRST_IMPORT_META_SINCE_VERSION) backfillFirstCatalogImportMeta(db);
   }).immediate();
 }
 
@@ -597,8 +623,12 @@ export function initLibraryDb(path: string): Db {
     // Before the CREATEs: they would stamp the current version on old tables.
     upgradeLibrarySchema(db);
     createLibrarySchema(db);
-    seedPerspectivesFromPromptsDir(db);
+    const newLibrary = seedPerspectivesFromPromptsDir(db) > 0;
     seedCullingDefaults(db);
+    if (newLibrary) {
+      seedShippedForecastQuestions(db);
+      libraryWrite(db, () => seedOnboarding(db));
+    }
     libraryWrite(db, () => syncCurrentStagesAfterLibraryWrite(db));
   } catch (e) {
     db.close();
@@ -607,39 +637,12 @@ export function initLibraryDb(path: string): Db {
   return db;
 }
 
-/** Where the factory perspective rubrics live, as markdown. */
-export function perspectivePromptsDir(): string {
-  return join(resourcesRoot(), 'prompts', 'perspectives');
-}
-
 /**
  * Title-case each run of letters (not word-boundary regex), so
  * `environmental-context-legibility` becomes `Environmental-Context-Legibility`.
  */
 function pythonTitle(s: string): string {
   return s.replace(/\p{L}+/gu, (w) => w[0]!.toUpperCase() + w.slice(1).toLowerCase());
-}
-
-/**
- * Seed value for `perspectives.description`: first non-blank body line, skipping
- * a leading `# Heading`.
- *
- * On rubrics with `<!-- optional: true -->` immediately under the heading, that
- * marker becomes the description — what the factory seed has always produced.
- */
-export function perspectiveSeedDescription(markdown: string): string {
-  const lines = markdown.split(/\r\n|\r|\n/);
-  let i = 0;
-  while (i < lines.length && !lines[i]!.trim()) i += 1;
-  if (i >= lines.length) return '';
-
-  const first = lines[i]!.trim();
-  if (!first.startsWith('# ')) return first;
-
-  i += 1;
-  while (i < lines.length && !lines[i]!.trim()) i += 1;
-  if (i >= lines.length) return first.replace(/^#+/, '').trim();
-  return lines[i]!.trim();
 }
 
 /**

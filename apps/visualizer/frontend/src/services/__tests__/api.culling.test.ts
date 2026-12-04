@@ -21,42 +21,32 @@ describe('CullAPI mutations', () => {
     cullingChangedMock.mockClear()
   })
 
-  it('recordAction calls cullingChanged after the server answers', async () => {
-    fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ ok: true }) })
-    await CullAPI.recordAction('photo.jpg', 'agrees_with_filter')
-    expect(cullingChangedMock).toHaveBeenCalledTimes(1)
-  })
-
-  it('recordAction does not call cullingChanged when the request fails', async () => {
-    fetchMock.mockResolvedValueOnce({ ok: false, status: 500, statusText: 'Error' })
-    await expect(CullAPI.recordAction('photo.jpg', 'agrees_with_filter')).rejects.toThrow()
-    expect(cullingChangedMock).not.toHaveBeenCalled()
-  })
-
-  it('withdrawShouldHaveBeenFiltered calls cullingChanged after the server answers', async () => {
-    fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ ok: true, removed: 1 }) })
-    await CullAPI.withdrawShouldHaveBeenFiltered('photo.jpg')
-    expect(cullingChangedMock).toHaveBeenCalledTimes(1)
-  })
-
-  it('withdrawShouldHaveBeenFiltered does not call cullingChanged when the request fails', async () => {
-    fetchMock.mockResolvedValueOnce({ ok: false, status: 500, statusText: 'Error' })
-    await expect(CullAPI.withdrawShouldHaveBeenFiltered('photo.jpg')).rejects.toThrow()
-    expect(cullingChangedMock).not.toHaveBeenCalled()
-  })
-
-  it('sendPhotos calls cullingChanged after the server answers', async () => {
+  it('keepPhotos calls cullingChanged after the server answers', async () => {
     fetchMock.mockResolvedValueOnce({
       ok: true,
-      json: async () => ({ sent_by_hand: ['a.jpg'], job_id: null, skipped_complete: 0 }),
+      json: async () => ({ kept: ['a.jpg'], job_id: null, waiting_for_ai_helper: 0 }),
     })
-    await CullAPI.sendPhotos(['a.jpg'])
+    await CullAPI.keepPhotos(['a.jpg'])
+    expect(fetchMock.mock.calls[0]![0]).toContain('/cull/photos/keep')
     expect(cullingChangedMock).toHaveBeenCalledTimes(1)
   })
 
-  it('sendPhotos does not call cullingChanged when the request fails', async () => {
+  it('keepPhotos does not call cullingChanged when the request fails', async () => {
     fetchMock.mockResolvedValueOnce({ ok: false, status: 500, statusText: 'Error' })
-    await expect(CullAPI.sendPhotos(['a.jpg'])).rejects.toThrow()
+    await expect(CullAPI.keepPhotos(['a.jpg'])).rejects.toThrow()
+    expect(cullingChangedMock).not.toHaveBeenCalled()
+  })
+
+  it('setAsidePhotos calls cullingChanged after the server answers', async () => {
+    fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ set_aside: ['a.jpg'] }) })
+    await CullAPI.setAsidePhotos(['a.jpg'])
+    expect(fetchMock.mock.calls[0]![0]).toContain('/cull/photos/set-aside')
+    expect(cullingChangedMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('setAsidePhotos does not call cullingChanged when the request fails', async () => {
+    fetchMock.mockResolvedValueOnce({ ok: false, status: 500, statusText: 'Error' })
+    await expect(CullAPI.setAsidePhotos(['a.jpg'])).rejects.toThrow()
     expect(cullingChangedMock).not.toHaveBeenCalled()
   })
 })

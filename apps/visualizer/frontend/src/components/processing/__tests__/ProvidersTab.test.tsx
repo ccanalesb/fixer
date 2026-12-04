@@ -1,7 +1,10 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
+import { providersChanged } from '../../../data';
+import type { Provider } from '../../../services/api';
 import {
+  PROVIDER_STATUS_CHECKING,
   PROVIDERS_GROUP_OPENAI,
   PROVIDERS_GROUP_SYSTEM_ONE,
   TASK_ASSIGNMENTS_HEADING,
@@ -18,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   cullingGet: vi.fn(),
   addressChangeImpact: vi.fn(),
   getActive: vi.fn(),
+  probe: vi.fn(),
 }));
 
 vi.mock('../../../services/api', async (importOriginal) => {
@@ -32,7 +36,7 @@ vi.mock('../../../services/api', async (importOriginal) => {
       addressChangeImpact: mocks.addressChangeImpact,
       create: vi.fn(),
       update: vi.fn(),
-      probe: vi.fn(),
+      probe: mocks.probe,
       listModels: vi.fn().mockResolvedValue([]),
       updateFallbackOrder: vi.fn(),
       updateDefaults: vi.fn(),
@@ -118,6 +122,7 @@ describe('ProvidersTab', () => {
       stages: [{ kind: 'culling_profile', name: 'Culling profile' }],
     });
     mocks.getActive.mockResolvedValue([]);
+    mocks.probe.mockReset().mockResolvedValue(undefined);
   });
 
   it('shows OpenAI-compatible and System One providers in separate groups', async () => {
@@ -133,5 +138,40 @@ describe('ProvidersTab', () => {
     expect(screen.getByRole('button', { name: /Ollama Available/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Studio Available/ })).toBeInTheDocument();
     expect(screen.getByText(/Used by Culling profile/)).toBeInTheDocument();
+  });
+
+  it('asks each provider in use again on opening, rather than saying it was reachable when added', async () => {
+    let answer: () => void = () => {};
+    mocks.probe.mockImplementation(
+      (id: string) =>
+        new Promise<void>((resolve) => {
+          if (id !== 'studio') return resolve();
+          answer = () => {
+            const before = mocks.list.getMockImplementation()!;
+            const down = { answered: false, url: null, probed_at: '2026-12-03T00:00:00.000Z', error: 'nothing answered' };
+            mocks.list.mockImplementation(async () =>
+              ((await before()) as Provider[]).map((p) => (p.id === 'studio' ? { ...p, address_probe: down } : p)),
+            );
+            providersChanged();
+            resolve();
+          };
+        }),
+    );
+    render(
+      <MemoryRouter>
+        <ProvidersTab />
+      </MemoryRouter>,
+    );
+    const studio = await screen.findByRole('button', { name: /Studio Available/ }, { timeout: 3000 });
+    await waitFor(() => expect(mocks.probe).toHaveBeenCalledWith('studio'), { timeout: 3000 });
+    expect(within(studio).getByText(PROVIDER_STATUS_CHECKING)).toBeInTheDocument();
+    expect(within(studio).queryByText('Reachable')).toBeNull();
+
+    answer();
+    await waitFor(
+      () => expect(within(screen.getByRole('button', { name: /Studio Available/ })).getByText('Unreachable')).toBeInTheDocument(),
+      { timeout: 3000 },
+    );
+    expect(screen.queryByText(PROVIDER_STATUS_CHECKING)).toBeNull();
   });
 });

@@ -3,7 +3,7 @@ import { readCurrentStages } from '../cull/stages.js';
 import { getCurrentPipelineSetting } from '../db/library/cull-pipeline.js';
 import { getCullProfile } from '../db/library/cull-profiles.js';
 import { getCullVerdict } from '../db/library/cull-verdicts.js';
-import { isSentByHand } from '../db/library/sent-by-hand.js';
+import { userDecision } from '../db/library/sent-by-hand.js';
 import { loadCurrentStageAnswers } from '../db/library/cull-stages.js';
 import { isFrameSubstanceVoid } from '../db/library/frame-substance.js';
 import type { LrWritebackSettings } from '../db/library/lr-writeback-settings.js';
@@ -13,12 +13,13 @@ export type RejectWhy =
   | 'setting_off'
   | 'no_verdict'
   | 'sent_by_hand'
+  | 'set_aside_by_hand'
   | 'profile_off'
   | 'filtered'
   | 'void_frame'
   | 'passed';
 
-export type StarsWhy = 'no_profile' | 'profile_off' | 'void_frame' | 'none' | 'strong';
+export type StarsWhy = 'no_profile' | 'profile_off' | 'set_aside_by_hand' | 'void_frame' | 'none' | 'strong';
 
 export interface WritebackDecision {
   reject: { want: boolean; why: RejectWhy };
@@ -45,7 +46,10 @@ function decideReject(
   if (!settings.write_reject) return { want: false, why: 'setting_off' };
   const verdict = getCullVerdict(db, imageKey);
   if (!verdict) return { want: false, why: 'no_verdict' };
-  if (isSentByHand(db, imageKey)) return { want: false, why: 'sent_by_hand' };
+  const own = userDecision(db, imageKey);
+  if (own === 'kept') return { want: false, why: 'sent_by_hand' };
+  // Set aside by you earns a reject like a filtered photo; it reaches Lightroom, as every write does, only from a confirmed preview.
+  if (own === 'set_aside') return { want: true, why: 'set_aside_by_hand' };
   if (!getCurrentPipelineSetting(db).config.culling_profiles_enabled) return { want: false, why: 'profile_off' };
   if (verdict.culling_profile_verdict === 'filtered') return { want: true, why: 'filtered' };
   if (isFrameSubstanceVoid(db, imageKey)) return { want: true, why: 'void_frame' };
@@ -63,6 +67,9 @@ function decideStars(
   if (!profile) return { rating: null, earnedRating: null, strong: 0, profileName: null, why: 'no_profile' };
   if (!getCurrentPipelineSetting(db).config.culling_profiles_enabled) {
     return { rating: null, earnedRating: null, strong: 0, profileName: profile.name, why: 'profile_off' };
+  }
+  if (userDecision(db, imageKey) === 'set_aside') {
+    return { rating: null, earnedRating: null, strong: 0, profileName: profile.name, why: 'set_aside_by_hand' };
   }
   if (isFrameSubstanceVoid(db, imageKey)) {
     return { rating: null, earnedRating: null, strong: 0, profileName: profile.name, why: 'void_frame' };

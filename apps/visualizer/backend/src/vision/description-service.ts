@@ -105,7 +105,7 @@ export function storeStructured(
       composition: structured.composition ?? {},
       technical: structured.technical ?? {},
       subjects: structured.subjects ?? [],
-      model_used: modelUsed || getDescriptionModel(),
+      model_used: modelUsed || getDescriptionModel() || undefined,
       dominant_colors: dc,
       mood_tags: mt,
       has_repetition: hr,
@@ -131,7 +131,7 @@ export function describeRefusal(db: Db, catalogKey: string): string | null {
   if (substance?.verdict === 'void' && !hasFrameSubstanceOverride(db, catalogKey)) {
     return 'Frame substance verdict: void';
   }
-  if (isPhotoFilteredAndNotSentByHand(db, catalogKey)) return 'Culling verdict: filtered (send it by hand to describe it)';
+  if (isPhotoFilteredAndNotSentByHand(db, catalogKey)) return 'Set aside (Keep it to describe it)';
   return null;
 }
 

@@ -49,6 +49,7 @@ const nothingWritten: LrWritebackPhotoDetailResponse = {
   written_at: null,
   written_file_label: null,
   user_changed_message: null,
+  written_by: { stars: null, reject: null },
 }
 
 function renderTab() {
@@ -166,6 +167,7 @@ describe('XmpTab', () => {
       written_at: '2026-03-15T14:30:00.000Z',
       written_file_label: 'embed.jpg',
       user_changed_message: null,
+      written_by: { stars: null, reject: null },
     }))
     const undoSpy = vi.spyOn(LrWritebackAPI, 'undo').mockImplementation(async () => {
       live = 0
@@ -213,6 +215,7 @@ describe('XmpTab', () => {
       written_at: null,
       written_file_label: 'beach.jpg',
       user_changed_message: null,
+      written_by: { stars: null, reject: null },
     })
     vi.spyOn(LrWritebackAPI, 'undo').mockResolvedValue({
       ok: false,
@@ -251,6 +254,7 @@ describe('XmpTab', () => {
       written_at: null,
       written_file_label: null,
       user_changed_message: 'Undone by you: what the app wrote is no longer in beach.jpg.',
+      written_by: { stars: null, reject: null },
     })
 
     render(

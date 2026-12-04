@@ -23,7 +23,11 @@ export interface ReadCurrentStagesResult {
 
 /** Current pipeline stages from stored versions only; never creates or marks current. */
 export function readCurrentStages(db: Db): ReadCurrentStagesResult {
-  const pipeline = getCurrentPipelineSetting(db);
+  return readStages(db, getCurrentPipelineSetting(db));
+}
+
+/** The stages `pipeline` names, from stored versions only; never creates or marks current. */
+export function readStages(db: Db, pipeline: PipelineSetting): ReadCurrentStagesResult {
   const modelIds = readStoredStageModelIds(db);
   const on = stagesOn(pipeline.config);
   const stages: ResolvedStage[] = [];

@@ -415,6 +415,252 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    state?: "active" | "past";
+                    limit?: string;
+                    offset?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RunsListResponse"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    run_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Run"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/wait-for-limit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retry when the limit resets */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    run_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The run waits and goes on by itself */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Run"];
+                    };
+                };
+                /** @description Not paused on a limit */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/switch-model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Switch model for this run, and continue it */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    run_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["RunSwitchModelBody"];
+                };
+            };
+            responses: {
+                /** @description The run continues with the model */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Run"];
+                    };
+                };
+                /** @description The run cannot switch model */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                /** @description Photos may not be sent to that provider yet */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/images/catalog/months": {
         parameters: {
             query?: never;
@@ -470,6 +716,13 @@ export interface paths {
             parameters: {
                 query?: {
                     catalog_presence?: "present" | "missing";
+                    decision?: "kept" | "set_aside" | "not_checked";
+                    why?: "you" | "culling_profile" | "score_forecast";
+                    kept_by_you?: "true" | "false";
+                    run?: string;
+                    run_decision?: "kept" | "set_aside" | "to_do";
+                    worth_showing?: "true";
+                    strongest_for?: string;
                 };
                 header?: never;
                 path?: never;
@@ -488,6 +741,15 @@ export interface paths {
                 };
                 /** @description Bad Request */
                 400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                /** @description Run not found */
+                404: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -525,6 +787,13 @@ export interface paths {
             parameters: {
                 query?: {
                     catalog_presence?: "present" | "missing";
+                    decision?: "kept" | "set_aside" | "not_checked";
+                    why?: "you" | "culling_profile" | "score_forecast";
+                    kept_by_you?: "true" | "false";
+                    run?: string;
+                    run_decision?: "kept" | "set_aside" | "to_do";
+                    worth_showing?: "true";
+                    strongest_for?: string;
                 };
                 header?: never;
                 path?: never;
@@ -543,6 +812,15 @@ export interface paths {
                 };
                 /** @description Bad Request */
                 400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                /** @description Run not found */
+                404: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2892,7 +3170,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/cull/photos/send": {
+    "/api/cull/photos/keep": {
         parameters: {
             query?: never;
             header?: never;
@@ -2916,16 +3194,70 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Send by hand */
+                /** @description Kept by you, in any AI state */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
                         "application/json": {
-                            sent_by_hand: string[];
+                            kept: string[];
+                            /** @description The describe and score run for photos missing them; it waits when no AI helper reads photos */
                             job_id: string | null;
-                            skipped_complete: number;
+                            /** @description Photos whose description or score waits until an AI helper can read photos */
+                            waiting_for_ai_helper: number;
+                        };
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cull/photos/set-aside": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        image_keys: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Set aside by you; nothing is written to Lightroom */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            set_aside: string[];
                         };
                     };
                 };
@@ -2964,7 +3296,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description One filtered or passed photo */
+                /** @description One photo's decision, in any culling state */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -3023,7 +3355,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         /** @enum {string} */
-                        action: "sent_by_hand" | "agrees_with_filter" | "should_have_been_filtered";
+                        action: "sent_by_hand" | "set_aside_by_hand" | "agrees_with_filter" | "should_have_been_filtered";
                     };
                 };
             };
@@ -3039,7 +3371,7 @@ export interface paths {
                             ok: true;
                             verdict: string;
                             /** @enum {string} */
-                            user_action: "sent_by_hand" | "agrees_with_filter" | "should_have_been_filtered";
+                            user_action: "sent_by_hand" | "set_aside_by_hand" | "agrees_with_filter" | "should_have_been_filtered";
                         };
                     };
                 };
@@ -3803,6 +4135,220 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/criteria": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Every criterion at its current version, and the photos already checked */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CriteriaOverview"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/criteria/history/{kind}/{subject}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    kind: "culling_profile" | "forecast" | "perspective";
+                    subject: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Every version, newest first */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CriterionHistory"];
+                    };
+                };
+                /** @description No such criterion */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/criteria/effect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CriteriaEffectRequest"];
+                };
+            };
+            responses: {
+                /** @description What the draft would do to photos already checked; nothing is saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CriteriaEffect"];
+                    };
+                };
+                /** @description The draft cannot be saved */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CriteriaValidationError"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/criteria/save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["SaveCriteriaRequest"];
+                };
+            };
+            responses: {
+                /** @description Saved; it applies from the next run */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SaveCriteriaResponse"];
+                    };
+                };
+                /** @description The draft cannot be saved */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CriteriaValidationError"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/cull/lightroom-writeback/settings": {
         parameters: {
             query?: never;
@@ -3883,6 +4429,63 @@ export interface paths {
         };
         trace?: never;
     };
+    "/api/cull/lightroom-writeback/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["LrWritebackScope"];
+                };
+            };
+            responses: {
+                /** @description What a write would change; nothing is written */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LrWritebackPreview"];
+                    };
+                };
+                /** @description Run not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/cull/lightroom-writeback/write": {
         parameters: {
             query?: never;
@@ -3899,15 +4502,202 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["LrWritebackScope"];
+                };
+            };
             responses: {
-                /** @description Write-back job enqueued */
+                /** @description The confirmed write, queued */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
                         "application/json": components["schemas"]["LrWritebackWriteResponse"];
+                    };
+                };
+                /** @description Nothing to write */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                /** @description Run not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                /** @description A write is already queued or running */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cull/lightroom-writeback/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    run_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description What the run wrote to Lightroom or the files */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LrWritebackRunWrites"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cull/lightroom-writeback/runs/{run_id}/undo-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    run_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description What undoing everything the run wrote would put back; nothing is written */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LrWritebackRunUndo"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cull/lightroom-writeback/runs/{run_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    run_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description What undo put back */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LrWritebackRunUndo"];
+                    };
+                };
+                /** @description The catalog cannot be written now */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                /** @description A write is queued or running */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
                     };
                 };
                 /** @description Unprocessable Content */
@@ -5083,6 +5873,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/providers/{provider_id}/consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Agree to send photos to an online provider, or withdraw it */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    provider_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ProviderConsentBody"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Provider"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/providers/{provider_id}/address-change-impact": {
         parameters: {
             query?: never;
@@ -5414,6 +6264,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/providers/{provider_id}/models/offered": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    provider_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The models the provider's server lists, asked now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProviderOfferedModelsResponse"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/providers/{provider_id}/models/{model_id}": {
         parameters: {
             query?: never;
@@ -5556,6 +6461,915 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai-helpers/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiHelpersStatus"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai-helpers/describe/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send one of your photos to the describe model, or to a model being chosen */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["AiHelperTestBody"];
+                };
+            };
+            responses: {
+                /** @description The answer, or the layer that failed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiHelperTestResult"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/review-and-start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The draft, else the last choices, else the defaults */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkRequestResponse"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/review-and-start/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["WorkRequest"];
+                };
+            };
+            responses: {
+                /** @description Draft kept */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkRequestResponse"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Draft discarded; the request the next visit opens with */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkRequestResponse"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/review-and-start/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["WorkRequest"];
+                };
+            };
+            responses: {
+                /** @description What the request would do, without running it */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkPlan"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/review-and-start/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["StartWorkRequest"];
+                };
+            };
+            responses: {
+                /** @description Started */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StartWorkResponse"];
+                    };
+                };
+                /** @description A chosen capability cannot run */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkNotReadyError"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/review-and-start/folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Folders that hold photos, with how many */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PhotoFoldersResponse"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/review-and-start/new-shoot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Photos found on sync since the last run */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NewShootResponse"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Draft kept: the last run's choices with the new shoot as the scope */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkRequestResponse"];
+                    };
+                };
+                /** @description No photos were found since the last run */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NoNewShootError"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/review-and-start/archive-rest/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The last run's choices on the whole archive, and what they would do */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ArchiveRestResponse"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/review-and-start/archive-rest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Draft kept: the last run's choices on the whole archive */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkRequestResponse"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/review-and-start/draft/criteria": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CriteriaDraftRequest"];
+                };
+            };
+            responses: {
+                /** @description Draft kept: photos already checked, to decide again or run again under the current criteria */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkRequestResponse"];
+                    };
+                };
+                /** @description No photos have been checked */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NoCheckedPhotosError"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/onboarding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The step, the choices, and what laya-base is */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OnboardingResponse"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["OnboardingUpdate"];
+                };
+            };
+            responses: {
+                /** @description Kept */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OnboardingResponse"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/onboarding/laya-base": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Download and prepare laya-base in the background, and use it to set aside frames and for the Forecast */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Preparing, or ready */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OnboardingResponse"];
+                    };
+                };
+                /** @description Fixer cannot offer laya-base */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LayaBaseNotOffered"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/onboarding/scopes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Photos a first run can start with, and how many each holds */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StartingScopesResponse"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/onboarding/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["OnboardingReopen"];
+                };
+            };
+            responses: {
+                /** @description Setup reopened with the current choices */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OnboardingResponse"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/onboarding/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Leave setup without starting a run; the choices made stay */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Setup closed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OnboardingResponse"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/onboarding/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start the run setup chose, the way Review and start starts one */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Started */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StartWorkResponse"];
+                    };
+                };
+                /** @description A chosen capability cannot run */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkNotReadyError"];
                     };
                 };
                 /** @description Unprocessable Content */
@@ -6044,7 +7858,7 @@ export interface components {
             id: string;
             type: string;
             /** @enum {string} */
-            status: "pending" | "running" | "completed" | "failed" | "cancelled";
+            status: "pending" | "running" | "paused" | "waiting" | "completed" | "failed" | "cancelled";
             progress: number;
             current_step?: string | null;
             clip_model_download_loaded_bytes?: number | null;
@@ -6152,6 +7966,118 @@ export interface components {
             stale_threshold_seconds: number;
             last_error?: string | null;
         };
+        RunsListResponse: {
+            total: number;
+            data: components["schemas"]["Run"][];
+            pagination: components["schemas"]["PaginationMeta"];
+        };
+        Run: {
+            id: string;
+            type: string;
+            name: string | null;
+            status: components["schemas"]["RunStatus"];
+            progress: number;
+            current_step: string | null;
+            error: string | null;
+            created_at: string;
+            started_at: string | null;
+            completed_at: string | null;
+            resumed_after_restart_at: string | null;
+            source_unavailable_path: string | null;
+            provider_id: string | null;
+            provider_model: string | null;
+            photo_run: boolean;
+            /** @description Whether the run keeps or sets aside its photos: its culling stages are on, or it re-decides */
+            decides: boolean;
+            summary: components["schemas"]["RunSummary"];
+            criteria: components["schemas"]["CriteriaMadeUnder"];
+            /** @description On a run's own page: the culling profiles the run uses; null when it runs none */
+            culling_profiles: {
+                names: string[];
+                /** @enum {string} */
+                combine: "any" | "all";
+                /** @description Chosen in Review and start for this run only */
+                chosen_for_run: boolean;
+            } | null;
+            follow_ups: components["schemas"]["RunFollowUp"][];
+            pause: components["schemas"]["RunPause"];
+            wait: components["schemas"]["RunWait"];
+            problem: components["schemas"]["RunPause"];
+            /** @description On a run's own page while the archive is first prepared: how many of its photos, and of the archive, are prepared */
+            preparation: {
+                prepared: number;
+                photos: number;
+                archive_prepared: number;
+                archive_photos: number;
+                /** @description Fixer is still reading the archive's files: photos and archive_photos are the ones found so far */
+                reading: boolean;
+            } | null;
+        };
+        /** @enum {string} */
+        RunStatus: "queued" | "running" | "paused" | "waiting" | "stopped" | "failed" | "finished";
+        RunSummary: {
+            /** @description The photos the run is about: its scope */
+            photos: number;
+            /** @description Of them, the ones it checked; the rest were already done. Null on a run that did not record it */
+            checked: number | null;
+            kept: number;
+            set_aside: number;
+            to_do: number | null;
+            /** @description Of to_do, the photos the run kept that still miss what it makes. Null with to_do */
+            kept_to_do: number | null;
+        } | null;
+        /** @description On a run's own page, for a run that decides photos: the criteria they were decided under */
+        CriteriaMadeUnder: {
+            made_under: components["schemas"]["CriterionRef"][];
+            current: components["schemas"]["CriterionRef"][];
+            outdated: boolean;
+            decided_at: string | null;
+            /** @description The culling profiles were chosen for one run; current holds the same criteria at their current versions */
+            chosen_for_run: boolean;
+            /** @description Photos a re-decide under current decides from answers already stored, with no AI */
+            redecidable: number;
+        } | null;
+        CriterionRef: {
+            kind: components["schemas"]["CriterionKind"];
+            subject: string;
+            name: string;
+            version: number;
+        };
+        /** @enum {string} */
+        CriterionKind: "culling_profile" | "forecast" | "perspective";
+        RunFollowUp: {
+            id: string;
+            type: string;
+            status: components["schemas"]["RunStatus"];
+        };
+        RunPause: {
+            layer: components["schemas"]["AiFailureLayer"];
+            message: string;
+            provider_id: string | null;
+            provider_name: string | null;
+            model: string | null;
+            detail: string;
+            resets_at: string | null;
+            paused_at: string;
+            /** @enum {string|null} */
+            stage?: "culling_profile" | "score_forecast" | null;
+        } | null;
+        /** @enum {string} */
+        AiFailureLayer: "address" | "not_answering" | "key" | "billing" | "model" | "limit" | "consent" | "answer";
+        RunWait: {
+            /** @enum {string} */
+            reason: "limit" | "ai_helper" | "culling_model" | "reading";
+            until: string | null;
+            provider_id: string | null;
+            provider_name: string | null;
+            model?: string | null;
+            found?: number | null;
+            since: string;
+        } | null;
+        RunSwitchModelBody: {
+            provider_id: string;
+            model: string;
+        };
         CatalogMonthsResponse: {
             months: string[];
         };
@@ -6185,6 +8111,7 @@ export interface components {
             description_best_perspective?: string | null;
             catalog_perspective_score?: number | null;
             catalog_score_perspective?: string | null;
+            catalog_score_perspective_name?: string | null;
             stack_id?: number | null;
             stack_member_count?: number | null;
             is_stack_representative?: boolean | null;
@@ -6207,6 +8134,11 @@ export interface components {
             thumbnail_url?: string | null;
             score?: number | null;
             cull_manually_sent?: boolean | null;
+            /** @enum {string|null} */
+            decision?: "kept" | "set_aside" | "not_checked" | null;
+            /** @enum {string|null} */
+            decided_by?: "you" | "culling_profile" | "score_forecast" | "fixer" | null;
+            decided_by_profile?: string | null;
             catalog_missing_since?: string | null;
         };
         CatalogPick: -1 | 0 | 1 | null;
@@ -6318,6 +8250,7 @@ export interface components {
             description_best_perspective?: string | null;
             catalog_perspective_score?: number | null;
             catalog_score_perspective?: string | null;
+            catalog_score_perspective_name?: string | null;
             available_score_perspectives?: string[] | null;
             identity_aggregate_score?: number | null;
             identity_peak_percentile?: number | null;
@@ -6784,7 +8717,7 @@ export interface components {
             }[];
             user_actions: {
                 /** @enum {string} */
-                action: "sent_by_hand" | "agrees_with_filter" | "should_have_been_filtered";
+                action: "sent_by_hand" | "set_aside_by_hand" | "agrees_with_filter" | "should_have_been_filtered";
                 acted_at: string;
             }[];
             /** @enum {string} */
@@ -6792,8 +8725,29 @@ export interface components {
             needs_send_work: boolean;
             sent_by_hand: boolean;
             /** @enum {string} */
-            verdict: "filtered" | "passed" | "pending";
+            verdict: "filtered" | "passed" | "pending" | "none";
+            /** @enum {string} */
+            decision: "kept" | "set_aside" | "not_checked";
+            /** @enum {string|null} */
+            decided_by: "you" | "culling_profile" | "score_forecast" | "fixer" | null;
+            decided_by_profile: string | null;
+            criterion: components["schemas"]["DecidingCriterion"];
         };
+        /** @description The culling profile or Forecast version that set it aside */
+        DecidingCriterion: {
+            /** @enum {string} */
+            kind: "culling_profile" | "score_forecast";
+            /** @description The culling profile's slug, or `forecast`: where Criteria edits it */
+            subject: string;
+            /** @description The culling profile's name; null for the Forecast */
+            name: string | null;
+            version: number | null;
+            is_current: boolean;
+            questions: {
+                name: string;
+                text: string;
+            }[];
+        } | null;
         CullProfileListResponse: {
             profiles: components["schemas"]["CullProfileSummary"][];
         };
@@ -6892,6 +8846,222 @@ export interface components {
                 stars_strong_from?: "7" | "10" | "every" | "any";
             };
         };
+        CriteriaOverview: {
+            profiles: components["schemas"]["CriteriaProfile"][];
+            setup: components["schemas"]["CullingSetup"];
+            forecast: components["schemas"]["CriteriaForecast"];
+            perspectives: components["schemas"]["CriteriaPerspective"][];
+            checked: components["schemas"]["CheckedScope"] & {
+                made_under: components["schemas"]["CriteriaMadeUnder"];
+            };
+        };
+        CriteriaProfile: {
+            slug: string;
+            active: boolean;
+            measured: boolean;
+            version: number;
+            saved_at: string;
+            /** @description The current version is Fixer's own */
+            by_fixer: boolean;
+            /** @description Fixer ships a version it can be restored to */
+            has_fixer_version: boolean;
+            content: components["schemas"]["ProfileContent"];
+        };
+        ProfileContent: {
+            name: string;
+            definition: {
+                dimensions: {
+                    slug: string;
+                    name: string;
+                    question: string;
+                }[];
+                level_sets: {
+                    id: string;
+                    levels: {
+                        [key: string]: string[];
+                    };
+                }[];
+            };
+            rule: {
+                level_sets: {
+                    [key: string]: {
+                        fails_at_most: number;
+                        strong_at_least: number;
+                    };
+                };
+                /** @enum {string} */
+                combine: "every" | "any";
+                filter_rule: {
+                    /** @enum {string} */
+                    type: "all_fail";
+                    dimensions: string[];
+                } | {
+                    /** @enum {string} */
+                    type: "n_fail_unless_strong";
+                    n: number;
+                } | {
+                    /** @enum {string} */
+                    type: "mean_fail";
+                };
+                /** @enum {string} */
+                stars_strong_from?: "7" | "10" | "every" | "any";
+            };
+        };
+        CullingSetup: {
+            /** @description In the order they run */
+            active_profiles: string[];
+            culling_profiles_enabled: boolean;
+            culling_profiles_filter_enabled: boolean;
+            profiles_combine?: components["schemas"]["ProfilesCombine"];
+        };
+        /**
+         * @description With several active profiles: set a photo aside when any says so, or only when all do
+         * @default any
+         * @enum {string}
+         */
+        ProfilesCombine: "any" | "all";
+        CriteriaForecast: {
+            version: number;
+            saved_at: string;
+            /** @description The current version is Fixer's own */
+            by_fixer: boolean;
+            /** @description Fixer ships a version it can be restored to */
+            has_fixer_version: boolean;
+            content: components["schemas"]["ForecastContent"];
+        };
+        ForecastContent: {
+            questions: components["schemas"]["ScoreForecastQuestion"][];
+            enabled: boolean;
+            /** @description Keep a photo whose highest chance of reaching high_from_level is at least this */
+            threshold: number;
+            high_from_level: number;
+        };
+        ScoreForecastQuestion: {
+            /** @description Fixed when the question is made; its answers are stored under it */
+            id: string;
+            name: string;
+            perspective_slug: string | null;
+            instructions: string;
+            /** @description Lowest first; 10 of them */
+            levels: string[];
+            /** @description Asked "applies?" first; left out when it does not apply */
+            optional: boolean;
+            /** @description The "applies?" question; null unless optional */
+            applies: string | null;
+            /** @description Follows its perspective's rubric, so a rubric edit offers to update it; false once written by hand. Absent: it follows when it names a perspective */
+            linked?: boolean;
+        };
+        CriteriaPerspective: {
+            slug: string;
+            active: boolean;
+            version: number;
+            saved_at: string;
+            /** @description The current version is Fixer's own */
+            by_fixer: boolean;
+            /** @description Fixer ships a version it can be restored to */
+            has_fixer_version: boolean;
+            content: components["schemas"]["PerspectiveContent"];
+        };
+        PerspectiveContent: {
+            display_name: string;
+            description: string;
+            prompt_markdown: string;
+        };
+        CheckedScope: {
+            /** @description The culling run these photos come from; null for every photo checked */
+            job_id: string | null;
+            name: string | null;
+            photos: number;
+        };
+        CriterionHistory: {
+            /** @description Newest first */
+            versions: components["schemas"]["CriterionVersion"][];
+            /** @description Fixer's own version, to restore; null when Fixer ships none */
+            fixer: components["schemas"]["ProfileContent"] | components["schemas"]["ForecastContent"] | components["schemas"]["PerspectiveContent"] | null;
+        };
+        CriterionVersion: {
+            version: number;
+            change: string;
+            by_fixer: boolean;
+            created_at: string;
+            current: boolean;
+            content: components["schemas"]["ProfileContent"] | components["schemas"]["ForecastContent"] | components["schemas"]["PerspectiveContent"];
+        };
+        CriteriaEffect: components["schemas"]["CriteriaDraftWork"] & {
+            scope: components["schemas"]["CheckedScope"];
+            /** @description A rubric draft: the Forecast questions that follow the perspective, before and after */
+            forecast_questions: components["schemas"]["ForecastQuestionFollow"][];
+            with_forecast_update: components["schemas"]["CriteriaDraftWork"];
+        };
+        ForecastQuestionFollow: {
+            id: string;
+            name: string;
+            /** @description False when written by hand: Fixer leaves it as it is */
+            linked: boolean;
+            before: components["schemas"]["ScoreForecastQuestion"];
+            after: components["schemas"]["ScoreForecastQuestion"] & (Record<string, never> | null);
+        };
+        /** @description A rubric draft with questions that follow it: the effect when they are updated too */
+        CriteriaDraftWork: {
+            /** @description Known at once from stored answers; null while some photos need new answers */
+            instant: {
+                to_kept: number;
+                to_set_aside: number;
+            } | null;
+            answers_needed: number;
+            scores_needed: number;
+            estimate: {
+                seconds: number;
+                /** @enum {string} */
+                basis: "measured" | "typical";
+            };
+        } | null;
+        CriteriaValidationError: {
+            error: string;
+            validation_errors: {
+                field: string;
+                message: string;
+            }[];
+        };
+        CriteriaEffectRequest: {
+            draft: components["schemas"]["CriteriaDraft"];
+        };
+        CriteriaDraft: {
+            /** @enum {string} */
+            kind: "culling_profile";
+            subject: string;
+            content: components["schemas"]["ProfileContent"];
+        } | {
+            /** @enum {string} */
+            kind: "forecast";
+            content: components["schemas"]["ForecastContent"];
+        } | {
+            /** @enum {string} */
+            kind: "perspective";
+            subject: string;
+            content: components["schemas"]["PerspectiveContent"];
+        } | {
+            /** @enum {string} */
+            kind: "setup";
+            /** @description In the order they run */
+            active_profiles: string[];
+            culling_profiles_enabled: boolean;
+            culling_profiles_filter_enabled: boolean;
+            profiles_combine?: components["schemas"]["ProfilesCombine"];
+        };
+        SaveCriteriaResponse: {
+            /** @description The new version; null for which profiles run */
+            version: number | null;
+            /** @description The Forecast version the save made by updating its questions; null when it did not */
+            forecast_version: number | null;
+        };
+        SaveCriteriaRequest: {
+            draft: components["schemas"]["CriteriaDraft"];
+            /** @description What changed, when the photographer went back to a version or restored Fixer’s */
+            note?: string;
+            /** @description A rubric save also updates the Forecast questions that follow it */
+            update_forecast?: boolean;
+        };
         LrWritebackSettingsResponse: {
             write_stars: boolean;
             write_reject: boolean;
@@ -6919,8 +9089,71 @@ export interface components {
                 };
             };
         };
+        LrWritebackPreview: {
+            /** @enum {string} */
+            catalog_kind: "lightroom" | "folder";
+            kinds: ("stars" | "reject")[];
+            photos: number;
+            changed: number;
+            stars: number;
+            stars_removed: number;
+            reject: number;
+            /** @description Of the rejects, photos the photographer set aside */
+            reject_set_aside_by_you: number;
+            reject_removed: number;
+            not_found: number;
+            protected_count: number;
+            protected: {
+                image_key: string;
+                filename: string | null;
+                /** @enum {string} */
+                kind: "stars" | "reject";
+            }[];
+            sample: {
+                image_key: string;
+                filename: string | null;
+                stars: number | null;
+                reject: boolean;
+                stars_removed: boolean;
+                reject_removed: boolean;
+            }[];
+            live_read_error: string | null;
+        };
+        LrWritebackScope: {
+            /** @description The run whose photos are written; each write is recorded under it */
+            run_id?: string;
+            /** @description These photos only */
+            image_keys?: string[];
+            /** @description These kinds only, among the authorized ones */
+            kinds?: ("stars" | "reject")[];
+        };
         LrWritebackWriteResponse: {
             job_id: string;
+        };
+        LrWritebackRunWrites: {
+            run_id: string;
+            /** @description Photos the run ever wrote to */
+            wrote_photos: number;
+            /** @description Photos whose marks are still the run's write */
+            current_photos: number;
+            last_written_at: string | null;
+            /** @description A write for this run is queued or running */
+            writing: boolean;
+        };
+        LrWritebackRunUndo: {
+            photos: number;
+            restored: number;
+            stars: number;
+            reject: number;
+            changed_since: number;
+            failed: number;
+            sample: {
+                image_key: string;
+                filename: string | null;
+                stars: boolean;
+                reject: boolean;
+            }[];
+            live_read_error: string | null;
         };
         LrWritebackPhotoDetailResponse: {
             image_key: string;
@@ -6942,6 +9175,19 @@ export interface components {
             written_at: string | null;
             written_file_label: string | null;
             user_changed_message: string | null;
+            /** @description The run behind each mark Fixer wrote and that is still its write */
+            written_by: {
+                stars: {
+                    id: string;
+                    name: string | null;
+                    type: string | null;
+                } | null;
+                reject: {
+                    id: string;
+                    name: string | null;
+                    type: string | null;
+                } | null;
+            };
         };
         AppModelsListResponse: {
             models: components["schemas"]["AppModel"][];
@@ -7026,19 +9272,6 @@ export interface components {
                 active: boolean;
             }[];
         };
-        ScoreForecastQuestion: {
-            /** @description Fixed when the question is made; its answers are stored under it */
-            id: string;
-            name: string;
-            perspective_slug: string | null;
-            instructions: string;
-            /** @description Lowest first; 10 of them */
-            levels: string[];
-            /** @description Asked "applies?" first; left out when it does not apply */
-            optional: boolean;
-            /** @description The "applies?" question; null unless optional */
-            applies: string | null;
-        };
         SaveScoreForecastQuestionsResponse: components["schemas"]["ScoreForecastQuestionsResponse"] & {
             created: boolean;
             impact: {
@@ -7062,6 +9295,8 @@ export interface components {
             base_url: components["schemas"]["ValueRef"];
             auth: components["schemas"]["ProviderAuthSummary"];
             address_probe?: components["schemas"]["ProviderAddressProbe"];
+            where: components["schemas"]["ProviderWhere"];
+            photo_consent_at: string | null;
         };
         /** @enum {string} */
         ProviderProtocol: "openai" | "system_one";
@@ -7086,6 +9321,8 @@ export interface components {
             probed_at: string;
             error?: string | null;
         } | null;
+        /** @enum {string} */
+        ProviderWhere: "this_mac" | "your_network" | "online";
         ProviderCreateBody: {
             name: string;
             base_url: string;
@@ -7146,6 +9383,9 @@ export interface components {
             deleted: boolean;
             defaults_notice?: string | null;
         };
+        ProviderConsentBody: {
+            given: boolean;
+        };
         ProviderAddressChangeImpact: {
             stages: {
                 kind: string;
@@ -7168,6 +9408,282 @@ export interface components {
             source: "config" | "user";
             vision?: boolean | null;
             image_refused_reason?: string | null;
+        };
+        ProviderOfferedModelsResponse: {
+            answers: boolean;
+            models: string[];
+            error: string | null;
+        };
+        AiHelpersStatus: {
+            describe: {
+                provider_id: string | null;
+                provider_name: string | null;
+                model: string | null;
+                where: components["schemas"]["ProviderWhere"] & (string | null);
+                enabled: boolean;
+                needs_consent: boolean;
+                reads_photos: boolean;
+                last_test: components["schemas"]["AiHelperLastTest"];
+            };
+            online_providers: {
+                id: string;
+                name: string;
+                photo_consent_at: string | null;
+                describes: boolean;
+            }[];
+        };
+        AiHelperLastTest: {
+            ok: boolean;
+            layer: components["schemas"]["AiHelperTestLayer"];
+            message: string | null;
+            answer: string | null;
+            image_key: string | null;
+            tested_at: string;
+        } | null;
+        /** @enum {string|null} */
+        AiHelperTestLayer: "address" | "not_answering" | "key" | "billing" | "model" | "limit" | "consent" | "photo" | "answer" | null;
+        AiHelperTestResult: {
+            ok: boolean;
+            provider_id: string | null;
+            provider_name: string | null;
+            model: string | null;
+            answer: string | null;
+            image_key: string | null;
+            layer: components["schemas"]["AiHelperTestLayer"];
+            message: string | null;
+            tested_at: string;
+            saved: boolean;
+        };
+        AiHelperTestBody: {
+            provider_id?: string | null;
+            model?: string | null;
+            save?: boolean;
+        };
+        WorkRequestResponse: {
+            request: components["schemas"]["WorkRequest"];
+            /** @enum {string} */
+            source: "draft" | "same_as_last" | "last" | "default";
+        };
+        WorkRequest: {
+            scope: components["schemas"]["WorkScope"];
+            min_rating: number | null;
+            describe: boolean;
+            score: boolean;
+            perspective_slugs: string[] | null;
+            model: {
+                provider_id: string;
+                model: string | null;
+            } | null;
+            redo: {
+                cull: boolean;
+                describe: boolean;
+                score: boolean;
+            };
+            max_workers: number;
+            backfill_visual_tags: boolean;
+            redecide_only?: boolean;
+            culling_profiles?: string[] | null;
+            /** @enum {string|null} */
+            profiles_combine?: "any" | "all" | null;
+        };
+        WorkScope: {
+            /** @enum {string} */
+            kind: "all" | "folder" | "dates" | "selection";
+            folder: string | null;
+            date_filter: string | null;
+            image_keys: string[] | null;
+            label: string | null;
+            /** @description A selection chosen as the photos taken in the last N days: the run takes them again when it records its photos */
+            last_days?: number | null;
+        };
+        WorkPlan: {
+            photos: number;
+            cull: {
+                reused: number;
+                new: number;
+                on: boolean;
+                profiles: {
+                    slug: string;
+                    name: string;
+                    version: number;
+                }[];
+                choosable: {
+                    slug: string;
+                    name: string;
+                    version: number;
+                    active: boolean;
+                }[];
+                /** @enum {string} */
+                combine: "any" | "all";
+                for_this_run: boolean;
+                forecast: boolean;
+                forecast_version: number | null;
+                model: string | null;
+                readiness: components["schemas"]["PlanReadiness"];
+                redecide_only: boolean;
+                redecided: number;
+                answers_needed: number;
+                left: number;
+            };
+            describe: {
+                reused: number;
+                new: number;
+                chosen: boolean;
+                model: components["schemas"]["PlanModel"];
+                readiness: components["schemas"]["PlanReadiness"];
+            };
+            score: {
+                reused: number;
+                new: number;
+                chosen: boolean;
+                model: components["schemas"]["PlanModel"];
+                perspectives: {
+                    slug: string;
+                    name: string;
+                }[];
+                readiness: components["schemas"]["PlanReadiness"];
+            };
+            ready: boolean;
+            estimate: {
+                seconds: number;
+                /** @enum {string} */
+                basis: "measured" | "typical";
+            };
+        };
+        PlanReadiness: {
+            ready: boolean;
+            message: string | null;
+            /** @enum {string|null} */
+            repair: "turn_provider_on" | "ai_helpers" | "criteria" | null;
+            provider_id: string | null;
+        };
+        PlanModel: {
+            provider_id: string | null;
+            provider_name: string | null;
+            model: string | null;
+            for_this_run: boolean;
+        };
+        StartWorkResponse: {
+            job: components["schemas"]["Job"];
+        };
+        WorkNotReadyError: {
+            error: string;
+            /** @enum {string} */
+            code: "not_ready";
+            plan: components["schemas"]["WorkPlan"];
+        };
+        StartWorkRequest: {
+            request: components["schemas"]["WorkRequest"];
+            /**
+             * @default all
+             * @enum {string}
+             */
+            stage: "all" | "cull" | "describe" | "score";
+        };
+        PhotoFoldersResponse: {
+            folders: {
+                path: string;
+                label: string;
+                photos: number;
+            }[];
+        };
+        NewShootResponse: {
+            shoot: components["schemas"]["NewShoot"];
+        };
+        NewShoot: {
+            count: number;
+            when: string | null;
+            first_date: string | null;
+            last_date: string | null;
+            folder: string | null;
+            folder_name: string | null;
+            found_at: string;
+            label: string;
+        } | null;
+        NoNewShootError: {
+            error: string;
+            /** @enum {string} */
+            code: "no_new_shoot";
+        };
+        ArchiveRestResponse: {
+            request: components["schemas"]["WorkRequest"];
+            plan: components["schemas"]["WorkPlan"];
+        };
+        NoCheckedPhotosError: {
+            error: string;
+            /** @enum {string} */
+            code: "no_checked_photos";
+        };
+        CriteriaDraftRequest: {
+            run_id: string | null;
+            redecide_only: boolean;
+            perspective_slug?: string | null;
+        };
+        OnboardingResponse: {
+            state: components["schemas"]["OnboardingState"];
+            active: boolean;
+            laya_base: components["schemas"]["LayaBaseOffer"];
+            changes: components["schemas"]["OnboardingChanges"];
+        };
+        OnboardingState: {
+            step: components["schemas"]["OnboardingStep"];
+            capabilities: components["schemas"]["OnboardingCapabilities"];
+            scope_choice: string | null;
+            first_run_id: string | null;
+            reopened: boolean;
+        } | null;
+        /** @enum {string} */
+        OnboardingStep: "capabilities" | "ai" | "criteria" | "scope" | "review" | "done";
+        OnboardingCapabilities: {
+            cull: boolean;
+            describe: boolean;
+            score: boolean;
+            rediscover: boolean;
+        };
+        LayaBaseOffer: {
+            offered: boolean;
+            /** @enum {string} */
+            status: "not_added" | "preparing" | "ready";
+            job_id: string | null;
+            last_error: string | null;
+            name: string;
+            repository: string;
+            source_url: string;
+            licence: string;
+            licence_url: string;
+            licence_terms: string;
+            download_mb: number;
+            tools: string;
+        };
+        OnboardingChanges: {
+            capabilities: boolean;
+            ai: boolean;
+            criteria: boolean;
+            scope: boolean;
+        } | null;
+        OnboardingUpdate: {
+            step?: components["schemas"]["OnboardingStep"];
+            capabilities?: components["schemas"]["OnboardingCapabilities"];
+            scope_choice?: string | null;
+        };
+        LayaBaseNotOffered: {
+            error: string;
+            /** @enum {string} */
+            code: "not_offered";
+        };
+        StartingScopesResponse: {
+            scopes: components["schemas"]["StartingScope"][];
+        };
+        StartingScope: {
+            id: string;
+            label: string;
+            detail: string;
+            photos: number;
+            scope: components["schemas"]["WorkScope"];
+        };
+        OnboardingReopen: {
+            /** @enum {string} */
+            at: "capabilities" | "ai";
         };
         IdentityBestPhotosResponse: {
             items: components["schemas"]["IdentityBestPhotoItem"][];

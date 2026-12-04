@@ -32,16 +32,20 @@ import {
   readDescribeScoreCullSubObject,
 } from '../checkpoint.js';
 import type { JobRunner } from '../runner.js';
+import { RunInterruptedError } from '../interruption.js';
+import { aiFailureOf, unusableAnswersFailure, type AiFailure } from '../../providers/ai-failure.js';
 import {
   asMetadata,
   cullStep,
   failureSeverityFromError,
+  settleJobError,
   mapPassProgress,
   OWN_JOB,
   readIntOrNull,
   resolveDateWindow,
   resolveLibraryDbOrFail,
   readImageKeysFromMetadata,
+  resolveFolderScope,
   selectCatalogKeys,
   selectCatalogKeysMissingVisualTags,
   selectionFromImageKeys,
@@ -51,6 +55,7 @@ import {
 } from './common.js';
 import { cullStageJobResultFields, runCullStageBeforeDescribeAndScore, type CullHeldBackCounts } from './cull-stage.js';
 import { filterPairsWithDescribeWork, selectKeysWithDescribeWork } from './work-keys.js';
+import { keysOf, noteRunPhotos } from './run-scope.js';
 import type { BatchCullResult } from './cull-pass.js';
 import { performance } from 'node:perf_hooks';
 import { PathSkipDiagnostics, emptySkipReasonCounts } from './path-diagnostics.js';
@@ -62,6 +67,8 @@ export interface DescribeAttempt {
   status: DescribeStatus;
   success: boolean;
   error: string | null;
+  /** Set when the AI helper failed rather than this photo: the run pauses or waits. */
+  aiFailure?: AiFailure | null;
 }
 
 /** A specific reason `describeMatchedImage` declined, for the job log. */
@@ -126,7 +133,12 @@ export async function describeSingleImage(
       error: diagnoseDescribeSkip(db, key, opts.force),
     };
   } catch (e) {
-    return { status: 'failed', success: false, error: e instanceof Error ? e.message : String(e) };
+    return {
+      status: 'failed',
+      success: false,
+      error: e instanceof Error ? e.message : String(e),
+      aiFailure: aiFailureOf(e),
+    };
   }
 }
 
@@ -204,7 +216,7 @@ export async function handleSingleDescribe(
 export const BATCH_DESCRIBE_CHECKPOINT_MISMATCH =
   'checkpoint mismatch: batch_describe fingerprint changed, starting fresh';
 
-/** Give up once this many describes fail back to back; the provider is down. */
+/** Pause once this many describes fail back to back: the AI's answers are not usable. */
 const CONSECUTIVE_FAILURE_LIMIT = 10;
 
 const BACKFILL_FORCE_CONFLICT_MSG =
@@ -252,6 +264,7 @@ export async function handleBatchDescribe(
       );
       const tJob = performance.now();
       const workKeys = selectKeysWithDescribeWork(db, metadata, selection);
+      noteRunPhotos(runner, jobId, db, keysOf(selection), workKeys);
       const stage = await runCullStageBeforeDescribeAndScore(
         runner,
         jobId,
@@ -275,11 +288,7 @@ export async function handleBatchDescribe(
       });
     });
   } catch (e) {
-    runner.failJob(
-      jobId,
-      e instanceof Error ? e.message : String(e),
-      failureSeverityFromError(e),
-    );
+    settleJobError(runner, jobId, e);
   }
 }
 
@@ -303,11 +312,14 @@ export function selectDescribeCandidates(
   // way `force` does: rows written by an *older* model are described already, so
   // an undescribed-only selection would never surface them.
   const redoUnlessModel = String(metadata['redo_unless_model'] ?? '').trim() || null;
-  const selectAll = force || redoUnlessModel !== null;
+  // `whole_scope` asks for every photo in scope: the passes drop the work already done, so a
+  // described photo still gets its missing scores.
+  const selectAll = force || redoUnlessModel !== null || Boolean(metadata['whole_scope']);
   const backfillVisualTags = Boolean(metadata['backfill_visual_tags']);
 
   const { months, year } = resolveDateWindow(metadata);
   const minRating = readIntOrNull(metadata['min_rating']);
+  const folder = resolveFolderScope(metadata);
 
   if (
     backfillVisualTags &&
@@ -318,8 +330,8 @@ export function selectDescribeCandidates(
 
   // Backfill uses missing visual tags; otherwise undescribed-only unless force/redo.
   const selection = backfillVisualTags
-    ? selectCatalogKeysMissingVisualTags(db, { months, year, minRating })
-    : selectCatalogKeys(db, { months, year, minRating, undescribedOnly: !selectAll });
+    ? selectCatalogKeysMissingVisualTags(db, { months, year, minRating, folder })
+    : selectCatalogKeys(db, { months, year, minRating, folder, undescribedOnly: !selectAll });
 
   if (backfillVisualTags && selection.length === 0) {
     runner.log(
@@ -443,8 +455,10 @@ export async function runDescribePass(
   let skipped = 0;
   let failed = 0;
   let consecutiveFailures = 0;
+  let lastFailure = '';
   let completed = 0;
   let stop = false;
+  let interruption: AiFailure | null = null;
 
   // Tracks how many images used an already-compressed preview instead of the original.
   const telemetry: DescribeTelemetry = { silentCompressionSkips: 0 };
@@ -511,6 +525,14 @@ export async function runDescribePass(
           runner.log(jobId, jobLogLevel(level), message),
       });
 
+      if (attempt.aiFailure) {
+        // Not this photo's failure: it stays to do, and the run pauses or waits.
+        if (!interruption) log('warning', `${key}: ${attempt.error}`);
+        interruption ??= attempt.aiFailure;
+        stop = true;
+        return;
+      }
+
       completed += 1;
       progress(
         progressFor(alreadyDone + completed),
@@ -535,6 +557,7 @@ export async function runDescribePass(
       } else {
         failed += 1;
         consecutiveFailures += 1;
+        lastFailure = attempt.error ?? '';
         log('warning', `${key}: ${attempt.error}`);
       }
 
@@ -554,18 +577,16 @@ export async function runDescribePass(
   }
   // `recordDone` may already have failed the job; do not overwrite that outcome.
   if (runner.hasFailed(jobId)) return null;
+  if (interruption) throw new RunInterruptedError(interruption);
 
   if (telemetry.silentCompressionSkips > 0) {
     log('info', `${telemetry.silentCompressionSkips} images already compressed, skipped.`);
   }
 
-  if (described === 0 && consecutiveFailures >= CONSECUTIVE_FAILURE_LIMIT) {
-    runner.failJob(
-      jobId,
-      `Aborted after ${consecutiveFailures} consecutive failures with 0 successful ` +
-        'descriptions — check file paths and provider connectivity',
+  if (consecutiveFailures >= CONSECUTIVE_FAILURE_LIMIT) {
+    throw new RunInterruptedError(
+      await unusableAnswersFailure({ detail: lastFailure, providerId, model: providerModel }),
     );
-    return null;
   }
 
   const summary: BatchDescribeResult = {

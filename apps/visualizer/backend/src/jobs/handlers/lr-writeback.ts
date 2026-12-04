@@ -1,12 +1,9 @@
 /**
  * `lr_writeback` — reconcile and write eligible photos to the live catalog.
  */
-import { compactJobPayload } from '../../api/schemas/jobs.js';
-import { config } from '../../config.js';
 import type { Db } from '../../db/connection.js';
-import { createJob, getActiveJobs, getJob, getPendingJobs, initJobsDb, type JobRow } from '../../db/jobs/jobs.js';
-import { getLrWritebackSettings } from '../../db/library/lr-writeback-settings.js';
-import { emitJobEvent } from '../../websocket/events.js';
+import { createJob, getActiveJobs, type JobRow } from '../../db/jobs/jobs.js';
+import type { WritebackKind } from '../../lightroom/writeback-types.js';
 import { describeCatalogWriteStatus } from '../../utils/catalog-write-status.js';
 import { CATALOG_KIND_META_KEY } from '../../catalog-library.js';
 import { getLibraryMeta } from '../../db/library/bootstrap.js';
@@ -16,6 +13,7 @@ import { signalCancel } from '../processor.js';
 import type { JobRunner } from '../runner.js';
 import { transitionCancel } from '../transitions.js';
 import { asMetadata, failureSeverityFromError, resolveLibraryDbOrFail, withLibraryDb } from './common.js';
+import { PART_OF_RUN_META_KEY } from './run-scope.js';
 
 export const LR_WRITEBACK_JOB_TYPE = 'lr_writeback';
 
@@ -26,55 +24,38 @@ function jobImageKeys(metadata: unknown): readonly string[] | null {
   return keys.filter((k): k is string => typeof k === 'string');
 }
 
-export function isFullLrWritebackJob(job: Pick<JobRow, 'metadata'>): boolean {
-  return jobImageKeys(job.metadata) === null;
-}
-
 export function findActiveLrWritebackJob(jobsDb: Db): JobRow | undefined {
   return getActiveJobs(jobsDb).find((j) => j.type === LR_WRITEBACK_JOB_TYPE);
 }
 
-function pendingLrWritebackJobs(jobsDb: Db): JobRow[] {
-  return getPendingJobs(jobsDb).filter((j) => j.type === LR_WRITEBACK_JOB_TYPE);
+/** Metadata key: which kinds the write covers; every authorized kind when absent. */
+const KINDS_META_KEY = 'kinds';
+
+export interface WritebackJobScope {
+  /** The run whose results are written; each write is recorded under it. */
+  runId?: string | null;
+  /** The photos to write; every decided photo when absent. */
+  imageKeys?: readonly string[] | null;
+  kinds?: readonly WritebackKind[] | null;
 }
 
-/** POST /write — return an active job or enqueue a full run. */
-export function enqueueLrWritebackWrite(jobsDb: Db): string {
-  const existing = findActiveLrWritebackJob(jobsDb);
-  if (existing) return existing.id;
-  return createJob(jobsDb, LR_WRITEBACK_JOB_TYPE, {});
+function jobKinds(metadata: unknown): WritebackKind[] | undefined {
+  const raw = asMetadata(metadata)[KINDS_META_KEY];
+  if (!Array.isArray(raw)) return undefined;
+  const kinds = raw.filter((k): k is WritebackKind => k === 'stars' || k === 'reject');
+  return kinds.length > 0 ? kinds : undefined;
 }
 
 /**
- * Auto-enqueue after cull / re-decide / send-by-hand when switches are on.
- * Pending full run blocks everything; pending keyed run still allows a new full run.
+ * Queue the write the photographer confirmed from a preview. Writing never starts
+ * on its own: this is the only way a write-back job is created.
  */
-export function maybeEnqueueLrWriteback(
-  jobsDb: Db,
-  opts?: { imageKeys?: readonly string[] },
-): string | null {
-  const pending = pendingLrWritebackJobs(jobsDb);
-  const keyed = Boolean(opts?.imageKeys?.length);
-  if (!keyed) {
-    if (pending.some(isFullLrWritebackJob)) return null;
-    return createJob(jobsDb, LR_WRITEBACK_JOB_TYPE, {});
-  }
-  if (pending.length > 0) return null;
-  return createJob(jobsDb, LR_WRITEBACK_JOB_TYPE, { image_keys: [...opts!.imageKeys!] });
-}
-
-/** After cull / re-decide / send-by-hand: queue a write-back run when a switch is on, and announce it. */
-export function enqueueLrWritebackIfEnabled(libraryDb: Db, opts?: { imageKeys?: readonly string[] }): void {
-  const settings = getLrWritebackSettings(libraryDb);
-  if (!settings.write_stars && !settings.write_reject) return;
-  const jobsDb = initJobsDb(config.VISUALIZER_DB);
-  try {
-    const jobId = maybeEnqueueLrWriteback(jobsDb, opts);
-    const job = jobId ? getJob(jobsDb, jobId) : null;
-    if (job) emitJobEvent('job_created', compactJobPayload(job as unknown as Record<string, unknown>) as never);
-  } finally {
-    jobsDb.close();
-  }
+export function enqueueLrWritebackWrite(jobsDb: Db, scope: WritebackJobScope = {}): string {
+  const meta: Record<string, unknown> = {};
+  if (scope.imageKeys?.length) meta.image_keys = [...scope.imageKeys];
+  if (scope.kinds?.length) meta[KINDS_META_KEY] = [...scope.kinds];
+  if (scope.runId) meta[PART_OF_RUN_META_KEY] = scope.runId;
+  return createJob(jobsDb, LR_WRITEBACK_JOB_TYPE, meta);
 }
 
 /** Cancel every pending/running write-back job. */
@@ -91,6 +72,9 @@ export async function handleLrWriteback(
   rawMetadata: unknown,
 ): Promise<void> {
   const imageKeys = jobImageKeys(rawMetadata) ?? undefined;
+  const kinds = jobKinds(rawMetadata);
+  const partOf = asMetadata(rawMetadata)[PART_OF_RUN_META_KEY];
+  const runId = typeof partOf === 'string' && partOf ? partOf : jobId;
   try {
     const dbPath = resolveLibraryDbOrFail(runner, jobId);
     if (dbPath === null) return;
@@ -99,6 +83,8 @@ export async function handleLrWriteback(
       const result = await reconcileLrWriteback(db, {
         trigger: 'job',
         imageKeys,
+        kinds,
+        runId,
         isCancelled: () => runner.isCancelled(jobId),
         onProgress: (pct, message) => runner.updateProgress(jobId, pct, message),
       });

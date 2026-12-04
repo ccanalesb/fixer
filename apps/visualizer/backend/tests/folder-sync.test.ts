@@ -1,7 +1,16 @@
 /**
  * Folder catalog import and re-sync into library.db.
  */
-import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync, copyFileSync } from 'node:fs';
+import {
+  chmodSync,
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  renameSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,7 +25,11 @@ import {
   captureDateFromTags,
   createFolderExifSession,
 } from '../src/folder/exif-read.js';
-import { FOLDER_CATALOG_SYNCED_META_KEY, syncFolderCatalog } from '../src/folder/sync.js';
+import {
+  FOLDER_CATALOG_SYNCED_META_KEY,
+  FolderCatalogUnavailableError,
+  syncFolderCatalog,
+} from '../src/folder/sync.js';
 import { hasChangedSinceRanking } from '../src/db/library/ranking-stale.js';
 import type { ResolvedFolderPhoto } from '../src/folder/walk.js';
 import { getOrCreateCachedImage } from '../src/vision/vision-cache.js';
@@ -470,6 +483,117 @@ describe('syncFolderCatalog', { timeout: 30_000 }, () => {
           c: number;
         },
       ).toEqual({ c: 2 });
+    } finally {
+      db.close();
+    }
+  });
+
+  it('stops naming the folder when it disappears mid-read, keeping the photos already read', async () => {
+    for (let i = 0; i < 65; i += 1) {
+      writeFileSync(join(root, `batch-${String(i).padStart(2, '0')}.jpg`), 'fake-jpeg');
+    }
+    const db = initLibraryDb(dbPath);
+    try {
+      let moved = false;
+      const sync = syncFolderCatalog(root, db, {
+        progress: () => {
+          if (moved) return;
+          moved = true;
+          renameSync(root, join(dir, 'photos-off'));
+        },
+      });
+      const error = await sync.catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(FolderCatalogUnavailableError);
+      expect((error as FolderCatalogUnavailableError).path).toBe(root);
+      expect((error as FolderCatalogUnavailableError).reason).toBe('missing');
+      expect(getImageCount(db)).toBe(64);
+      expect(getLibraryMeta(db, FOLDER_CATALOG_SYNCED_META_KEY)).toBeNull();
+    } finally {
+      db.close();
+    }
+  }, 60_000);
+
+  it('does not mark photos missing when the folder disappears after it was listed', async () => {
+    writeFileSync(join(root, 'one.jpg'), 'fake-jpeg');
+    const db = initLibraryDb(dbPath);
+    try {
+      await syncFolderCatalog(root, db, {});
+      let polls = 0;
+      const error = await syncFolderCatalog(root, db, {
+        isCancelled: () => {
+          polls += 1;
+          if (polls === 2) renameSync(root, join(dir, 'photos-off'));
+          return false;
+        },
+      }).catch((e: unknown) => e);
+      expect(polls).toBeGreaterThanOrEqual(2);
+      expect(error).toBeInstanceOf(FolderCatalogUnavailableError);
+      expect(
+        db.prepare('SELECT COUNT(*) AS c FROM images WHERE catalog_missing_since IS NOT NULL').get(),
+      ).toEqual({ c: 0 });
+    } finally {
+      db.close();
+    }
+  });
+
+  it.skipIf(process.getuid?.() === 0)(
+    'a folder that cannot be read stops with a reason and leaves its photos present',
+    async () => {
+      writeFileSync(join(root, 'one.jpg'), 'fake-jpeg');
+      const db = initLibraryDb(dbPath);
+      try {
+        await syncFolderCatalog(root, db, {});
+        chmodSync(root, 0o000);
+        const error = await syncFolderCatalog(root, db, {}).catch((e: unknown) => e);
+        chmodSync(root, 0o755);
+        expect(error).toBeInstanceOf(FolderCatalogUnavailableError);
+        expect((error as FolderCatalogUnavailableError).reason).toBe('unreadable');
+        expect((error as Error).message).toContain(root);
+        expect(
+          db.prepare('SELECT COUNT(*) AS c FROM images WHERE catalog_missing_since IS NOT NULL').get(),
+        ).toEqual({ c: 0 });
+      } finally {
+        chmodSync(root, 0o755);
+        db.close();
+      }
+    },
+  );
+
+  it.skipIf(process.getuid?.() === 0)(
+    'photos in a subfolder that cannot be read are not marked missing',
+    async () => {
+      mkdirSync(join(root, 'locked'));
+      writeFileSync(join(root, 'locked', 'inside.jpg'), 'fake-jpeg');
+      writeFileSync(join(root, 'open.jpg'), 'fake-jpeg');
+      const db = initLibraryDb(dbPath);
+      try {
+        await syncFolderCatalog(root, db, {});
+        chmodSync(join(root, 'locked'), 0o000);
+        const { result } = await syncFolderCatalog(root, db, {});
+        expect(result.newly_gone).toBe(0);
+        expect(
+          db.prepare('SELECT COUNT(*) AS c FROM images WHERE catalog_missing_since IS NOT NULL').get(),
+        ).toEqual({ c: 0 });
+      } finally {
+        chmodSync(join(root, 'locked'), 0o755);
+        db.close();
+      }
+    },
+  );
+
+  it('clears the missing mark on a photo that is back unchanged', async () => {
+    writeFileSync(join(root, 'one.jpg'), 'fake-jpeg');
+    const db = initLibraryDb(dbPath);
+    try {
+      await syncFolderCatalog(root, db, {});
+      db.prepare("UPDATE images SET catalog_missing_since = '2026-01-01T00:00:00Z'").run();
+      const { result } = await syncFolderCatalog(root, db, {});
+      expect(result.changed).toBe(0);
+      expect(result.stale).toBe(0);
+      expect(
+        db.prepare('SELECT COUNT(*) AS c FROM images WHERE catalog_missing_since IS NOT NULL').get(),
+      ).toEqual({ c: 0 });
+      expect(hasChangedSinceRanking(db)).toBe(true);
     } finally {
       db.close();
     }

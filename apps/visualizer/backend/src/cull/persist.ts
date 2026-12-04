@@ -9,6 +9,7 @@ import type { Db } from '../db/connection.js';
 import type { PipelineSetting } from '../db/library/cull-pipeline.js';
 import { updateStageDecision, upsertStageAnswer } from '../db/library/cull-stages.js';
 import { upsertCullVerdict } from '../db/library/cull-verdicts.js';
+import { isSetAsideByHand } from '../db/library/sent-by-hand.js';
 import { libraryWrite } from '../db/library/write.js';
 import { decidePhoto } from './decide.js';
 import type { PhotoDecision, ResolvedStage, StageAnswers } from './types.js';
@@ -51,6 +52,8 @@ export interface StorePhotoArgs {
   stored: Record<string, StageAnswers>;
   fresh?: FreshAnswers;
   sentByHand: boolean;
+  /** Read from the photo's actions when not given. */
+  setAsideByHand?: boolean;
   runId: number | null;
   pendingReason?: string;
 }
@@ -60,6 +63,7 @@ export function decideAndStorePhoto(db: Db, ctx: CullContext, args: StorePhotoAr
   const answers = { ...args.stored, ...fresh };
   const decision = decidePhoto(ctx.pipeline.config, ctx.stages, answers, {
     sentByHand: args.sentByHand,
+    setAsideByHand: args.setAsideByHand ?? isSetAsideByHand(db, args.imageKey),
     scoreForecastAvailable: ctx.scoreForecastAvailable,
   });
   libraryWrite(db, () => {

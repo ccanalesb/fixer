@@ -5,8 +5,8 @@
  * on what a failure means. `single_score` stops at the first one, because a
  * partially-scored image is worse than an unscored one: the identity aggregate
  * would then average a subset of the rubric without saying so. `batch_score`
- * counts it and moves on, and only gives up after ten in a row — over a catalog,
- * one unreadable file is not evidence that the provider is down.
+ * counts it and moves on, and only pauses after ten in a row — over a catalog,
+ * one unreadable file is not evidence that the provider's answers are unusable.
  */
 import type { JobLogLevel } from '../../db/jobs/jobs.js';
 import { getPerspectiveBySlug, listPerspectives } from '../../db/library/scores.js';
@@ -24,16 +24,21 @@ import {
   readDescribeScoreCullSubObject,
 } from '../checkpoint.js';
 import type { JobRunner } from '../runner.js';
+import { RunInterruptedError } from '../interruption.js';
+import { aiFailureOf, unusableAnswersFailure, type AiFailure } from '../../providers/ai-failure.js';
 import { performance } from 'node:perf_hooks';
 import {
   asMetadata,
   cullStep,
   failureSeverityFromError,
+  settleJobError,
   jobLogLevel,
   mapPassProgress,
   OWN_JOB,
   readIntOrNull,
   resolveDateWindow,
+  readImageKeysFromMetadata,
+  resolveFolderScope,
   resolveLibraryDbOrFail,
   selectCatalogKeys,
   withLibraryDb,
@@ -42,6 +47,7 @@ import {
 import { cullStageJobResultFields, runCullStageBeforeDescribeAndScore, type CullHeldBackCounts } from './cull-stage.js';
 import type { BatchCullResult } from './cull-pass.js';
 import { filterTriplesWithScoreWork, selectKeysWithScoreWork } from './work-keys.js';
+import { keysOf, noteRunPhotos } from './run-scope.js';
 import { PathSkipDiagnostics, emptySkipReasonCounts } from './path-diagnostics.js';
 
 /** Score one image for one perspective, turning a thrown error into an outcome. */
@@ -66,7 +72,7 @@ export async function scoreSingleImage(
       cancelCheck: opts.cancelCheck ?? null,
     });
   } catch (e) {
-    return new VisionOpOutcome('failed', e instanceof Error ? e.message : String(e));
+    return new VisionOpOutcome('failed', e instanceof Error ? e.message : String(e), aiFailureOf(e));
   }
 }
 
@@ -166,7 +172,7 @@ export async function handleSingleScore(
 export const BATCH_SCORE_CHECKPOINT_MISMATCH =
   'checkpoint mismatch: batch_score fingerprint changed, starting fresh';
 
-/** Give up once this many scores fail back to back; the provider is down. */
+/** Pause once this many scores fail back to back: the AI's answers are not usable. */
 const CONSECUTIVE_FAILURE_LIMIT = 10;
 
 export interface BatchScoreResult {
@@ -208,16 +214,23 @@ export async function handleBatchScore(
       // undescribed ones. A score is per rubric version, so whether an image is
       // already done depends on perspectives this query knows nothing about; the
       // pre-filter in `runScorePass` decides it once the triples exist.
-      const selection = selectCatalogKeys(db, {
+      let selection = selectCatalogKeys(db, {
         months,
         year,
         minRating,
+        folder: resolveFolderScope(metadata),
         undescribedOnly: false,
         excludeVoidSubstance: true,
       });
+      const scopedKeys = readImageKeysFromMetadata(metadata['image_keys']);
+      if (scopedKeys) {
+        const scope = new Set(scopedKeys);
+        selection = selection.filter(([k]) => scope.has(k));
+      }
 
       const tJob = performance.now();
       const workKeys = selectKeysWithScoreWork(db, metadata, selection);
+      noteRunPhotos(runner, jobId, db, keysOf(selection), workKeys);
       const stage = await runCullStageBeforeDescribeAndScore(
         runner,
         jobId,
@@ -240,7 +253,7 @@ export async function handleBatchScore(
       });
     });
   } catch (e) {
-    runner.failJob(jobId, e instanceof Error ? e.message : String(e), failureSeverityFromError(e));
+    settleJobError(runner, jobId, e);
   }
 }
 
@@ -358,8 +371,10 @@ export async function runScorePass(
   let skipped = 0;
   let failed = 0;
   let consecutiveFailures = 0;
+  let lastFailure = '';
   let completed = 0;
   let stop = false;
+  let interruption: AiFailure | null = null;
 
   /**
    * Record a finished unit. Returns false when the checkpoint has outgrown what
@@ -421,6 +436,14 @@ export async function runScorePass(
         cancelCheck,
       });
 
+      if (outcome.aiFailure) {
+        // Not this photo's failure: it stays to do, and the run pauses or waits.
+        if (!interruption) log('warning', `${key}|${slug}: ${outcome.reason}`);
+        interruption ??= outcome.aiFailure;
+        stop = true;
+        return;
+      }
+
       completed += 1;
       progress(
         progressFor(alreadyDone + completed),
@@ -446,6 +469,7 @@ export async function runScorePass(
       } else {
         failed += 1;
         consecutiveFailures += 1;
+        lastFailure = outcome.reason ?? '';
         log('warning', `${key}|${slug}: ${outcome.reason}`);
       }
 
@@ -465,14 +489,11 @@ export async function runScorePass(
   }
   // `recordDone` may already have failed the job; do not overwrite that outcome.
   if (runner.hasFailed(jobId)) return null;
-
-  if (scored === 0 && consecutiveFailures >= CONSECUTIVE_FAILURE_LIMIT) {
-    runner.failJob(
-      jobId,
-      `Aborted after ${consecutiveFailures} consecutive failures with 0 successful ` +
-        'scores — check file paths and provider connectivity',
+  if (interruption) throw new RunInterruptedError(interruption);
+  if (consecutiveFailures >= CONSECUTIVE_FAILURE_LIMIT) {
+    throw new RunInterruptedError(
+      await unusableAnswersFailure({ detail: lastFailure, providerId, model: providerModel }),
     );
-    return null;
   }
 
   const summary: BatchScoreResult = {

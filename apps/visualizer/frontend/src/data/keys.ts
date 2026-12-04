@@ -29,21 +29,40 @@ export const keys = {
     pipeline: () => ['culling-profiles.pipeline'] as const,
   },
   scoreForecastQuestions: () => ['score-forecast-questions'] as const,
+  criteria: {
+    overview: () => ['criteria', 'overview'] as const,
+    history: (kind: string, subject: string) => ['criteria', 'history', kind, subject] as const,
+  },
   cullingModels: () => ['culling-models'] as const,
+  cullingModelsUsable: () => ['culling-models', 'usable'] as const,
   frameSubstance: (imageKey: string) => ['frameSubstance', imageKey] as const,
   dashboard: () => ['dashboard'] as const,
+  onboarding: {
+    view: () => ['onboarding'] as const,
+    scopes: () => ['onboarding', 'scopes'] as const,
+  },
+  newShoot: () => ['review-and-start.new-shoot'] as const,
   identity: {
     mirror: () => ['identity', 'mirror'] as const,
     postNextAll: () => ['identity', 'post-next'] as const,
     postNext: (sortParam: string | null) => ['identity', 'post-next', sortParam] as const,
+    /** Home's few Worth showing photos. */
+    postNextHome: () => ['identity', 'post-next', 'home'] as const,
   },
   lrWriteback: {
     photo: (imageKey: string) => ['lr-writeback.photo', imageKey] as const,
     /** The XMP tab's read, which keeps a failed request instead of dropping it. */
     readout: (imageKey: string) => ['lr-writeback.photo', imageKey, 'readout'] as const,
+    settings: () => ['lr-writeback.settings'] as const,
+    run: (runId: string) => ['lr-writeback.run', runId] as const,
   },
   folderXmp: {
     photo: (imageKey: string) => ['folder-xmp.photo', imageKey] as const,
+  },
+  runs: {
+    all: () => ['runs'] as const,
+    list: (state: 'active' | 'past', offset: number) => ['runs', 'list', state, offset] as const,
+    detail: (id: string) => ['runs', 'detail', id] as const,
   },
   jobs: {
     listAll: () => ['jobs.list'] as const,
@@ -58,6 +77,9 @@ export const keys = {
     listAll: () => ['providers.list'] as const,
     hookBundle: () => ['providers.list', 'hook'] as const,
     tabBundle: () => ['providers.list', 'tab'] as const,
+    /** AI helpers: the describe model, its last test and consent. */
+    aiHelpers: () => ['providers.list', 'ai-helpers'] as const,
+    descriptionModels: () => ['providers.models', 'description'] as const,
     defaults: () => ['providers.defaults'] as const,
     modelsAll: () => ['providers.models'] as const,
     models: (providerId: string | null) => ['providers.models', providerId] as const,
@@ -98,9 +120,13 @@ const PROVIDERS_CHANGED_PREFIXES: readonly (readonly unknown[])[] = [
   keys.providers.listAll(),
   keys.providers.modelsAll(),
   keys.providers.defaults(),
+  keys.cullingModels(),
 ]
 
-/** Invalidate every provider query: the tab and hook bundles, each provider's models, and the defaults. */
+/**
+ * Invalidate every provider query: the tab and hook bundles, each provider's models, the defaults, and the
+ * culling stages' endpoints, which are System One providers.
+ */
 export function providersChanged(): void {
   for (const prefix of PROVIDERS_CHANGED_PREFIXES) {
     invalidateAll(prefix)
@@ -108,6 +134,15 @@ export function providersChanged(): void {
 }
 
 const PERSPECTIVES_PREFIX = prefixOf(keys.perspectives.list(), 1)
+
+/** Invalidate every query a criteria save changes: the Criteria page, the lists it shares, run results. */
+export function criteriaChanged(): void {
+  invalidateAll(prefixOf(keys.criteria.overview(), 1))
+  invalidateAll(PERSPECTIVES_PREFIX)
+  invalidateAll(prefixOf(keys.cullingProfiles.list(), 1))
+  invalidateAll(keys.scoreForecastQuestions())
+  invalidateAll(prefixOf(keys.runs.all(), 1))
+}
 
 /** Invalidate every perspectives list, active-only list, and detail query. */
 export function perspectivesChanged(): void {
@@ -118,6 +153,11 @@ export function perspectivesChanged(): void {
 export function catalogCacheChanged(): void {
   invalidateAll(keys.catalog.cache.stats())
   invalidateAll(prefixOf(keys.catalog.cache.pipelineStatus(), 1))
+}
+
+/** Invalidate the new shoot Home offers: a sync may have found photos, and a run makes them no longer new. */
+export function newShootChanged(): void {
+  invalidateAll(keys.newShoot())
 }
 
 /** Invalidate first-run signals and related dashboard / catalog summaries after import jobs move. */
@@ -155,10 +195,6 @@ export function retryJobsList(): void {
 export function retryCatalogImagesTab(): void {
   invalidateAll(prefixOf(keys.images.catalogMonths(), 1))
   perspectivesChanged()
-}
-
-export function retryCullCatalogTab(): void {
-  invalidateAll(prefixOf(keys.images.catalogMonths(), 1))
 }
 
 export function retryIdentityMirror(): void {
@@ -216,6 +252,11 @@ const CULLING_PROFILES_CHANGED_PREFIXES: readonly (readonly unknown[])[] = [
   keys.cullingModels(),
 ]
 
+/** Invalidate setup's step, choices and offer, and the scopes it starts with. */
+export function onboardingChanged(): void {
+  invalidateAll(keys.onboarding.view())
+}
+
 /** Invalidate cached culling stage models (endpoint, model, and usable problems). */
 export function cullingModelsChanged(): void {
   invalidateAll(keys.cullingModels())
@@ -230,6 +271,8 @@ export function cullingProfilesChanged(): void {
 
 const LIGHTROOM_WRITTEN_PREFIXES: readonly (readonly unknown[])[] = [
   prefixOf(keys.lrWriteback.photo(''), 1),
+  keys.lrWriteback.settings(),
+  prefixOf(keys.lrWriteback.run(''), 1),
   prefixOf(keys.folderXmp.photo(''), 1),
   prefixOf(keys.images.catalogMonths(), 1),
   prefixOf(keys.images.detail('catalog', '', ''), 1),

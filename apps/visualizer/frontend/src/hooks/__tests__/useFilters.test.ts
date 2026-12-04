@@ -72,8 +72,8 @@ const minimalSchema: FilterSchema = [
 describe('useFilters', () => {
   beforeEach(() => {
     usePageUiStore.setState({
-      imagesTab: 'catalog',
-      processingTab: 'analyze',
+      photosPage: 1,
+      processingTab: 'perspectives',
       filterStates: {},
     })
   })

@@ -22,7 +22,7 @@ import {
   APP_MODELS_LOADING,
   CULLING_MODELS_CANCEL,
   CULLING_PROFILE_STAGE,
-  PROCESSING_JOB_QUEUE_ROUTE,
+  ACTIVITY_ROUTE,
   SCORE_FORECAST_STAGE,
   THIS_APP_BUILT_IN,
   THIS_APP_CARD_LEAD,
@@ -139,7 +139,7 @@ export function ThisAppCard({ cullingProfileUsesThisApp, scoreForecastUsesThisAp
                 ) : (
                   <>
                     <Badge variant="accent">{APP_MODEL_CONVERTING}</Badge>
-                    <Link to={PROCESSING_JOB_QUEUE_ROUTE} className="text-sm text-accent underline">
+                    <Link to={ACTIVITY_ROUTE} className="text-sm text-accent underline">
                       {APP_MODEL_VIEW_JOB}
                     </Link>
                   </>

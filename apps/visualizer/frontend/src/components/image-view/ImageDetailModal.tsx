@@ -2,16 +2,14 @@ import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { ImageView } from '../../services/api'
 import { CullAPI, ImagesAPI } from '../../services/api'
+import { DecisionBadge } from '../photos/DecisionBadge'
 import { useBodyScrollLock, useFocusTrap } from '../../hooks'
 import {
-  CULL_FILTERED,
   CULL_MODAL_NEXT,
   CULL_MODAL_PREV,
-  CULL_PASSED,
-  CULL_SENT_BY_HAND,
   FRAME_SUBSTANCE_CHIP,
   IMAGE_DETAILS_TAB_AI,
-  IMAGE_DETAILS_TAB_CULLING,
+  IMAGE_DETAILS_TAB_DECISION,
   IMAGE_DETAILS_TAB_FILE,
   IMAGE_DETAILS_TAB_LIGHTROOM,
   IMAGE_DETAILS_TAB_XMP,
@@ -49,7 +47,7 @@ interface ImageDetailModalProps {
   scorePerspectiveSlug?: string
   /** Optional content rendered above the detail body (e.g. Mirror standout). */
   contextSlot?: ReactNode
-  /** When set, the Culling tab loads `/api/cull/photos/{key}` and shows the verdict. From `modalPropsFor`. */
+  /** When set, the Decision tab loads `/api/cull/photos/{key}` and shows the decision. From `modalPropsFor`. */
   showCullSection: boolean
   /** Tab to open on; falls back to the first tab the photo has. From `modalPropsFor`. */
   initialTab: ImageDetailTab
@@ -123,9 +121,7 @@ function DetailLayout({ photo, panel }: { photo: ReactNode; panel: ReactNode }) 
 
 function CullVerdictBadge({ imageKey }: { imageKey: string }) {
   const detail = useQuery(keys.cull.detail(imageKey), () => CullAPI.photoDetail(imageKey))
-  if (detail.sent_by_hand) return <Badge variant="accent">{CULL_SENT_BY_HAND}</Badge>
-  if (detail.verdict === 'passed') return <Badge variant="success">{CULL_PASSED}</Badge>
-  return <Badge variant="warning">{CULL_FILTERED}</Badge>
+  return <DecisionBadge decision={detail} />
 }
 
 function ImageDetailModalFallback({ imageKey }: { imageKey: string }) {
@@ -173,7 +169,7 @@ function ImageDetailModalBody({
 
   const tabs: (TabNavItem & { id: ImageDetailTab })[] = [
     ...(showCullSection || !frameSaysNothing(frame)
-      ? [{ id: 'culling' as const, label: IMAGE_DETAILS_TAB_CULLING }]
+      ? [{ id: 'culling' as const, label: IMAGE_DETAILS_TAB_DECISION }]
       : []),
     { id: 'ai', label: IMAGE_DETAILS_TAB_AI },
     ...(metaTab ? [{ id: 'lightroom' as const, label: metaTab.label }] : []),

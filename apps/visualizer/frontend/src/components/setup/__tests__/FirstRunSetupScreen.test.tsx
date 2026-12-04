@@ -12,11 +12,17 @@ import {
   FIRST_RUN_IMPORT_PHOTOS,
   FIRST_RUN_MANUAL_PATH_DISCLOSURE,
   FIRST_RUN_MANUAL_PATH_LABEL,
+  FIRST_RUN_IMPORT_RESUMED,
+  FIRST_RUN_IMPORT_RESUMED_DISMISS,
   FIRST_RUN_RETRY_IMPORT,
+  FIRST_RUN_SOURCE_CHOOSE_ANOTHER,
+  FIRST_RUN_SOURCE_RETRY,
+  FIRST_RUN_STAGE_NOW_POSSIBLE,
   FIRST_RUN_USE_PATH,
   SETTINGS_CATALOG_REMOTE_HINT,
 } from '../../../constants/strings'
 import type { useFirstRunSetup } from '../../../hooks/useFirstRunSetup'
+import type { Job } from '../../../types/job'
 
 const mockUseClipModelStatus = vi.fn()
 
@@ -67,6 +73,8 @@ function baseSetup(overrides: Partial<SetupState> = {}): SetupState {
     importError: null,
     importProgressPercent: 0,
     importClipDownloadFailed: false,
+    sourceMissingPath: null,
+    importResumed: false,
     expectClipDownloadInRun: false,
     catalogPhotoCount: 0,
     showInsightsSetup: true,
@@ -75,6 +83,23 @@ function baseSetup(overrides: Partial<SetupState> = {}): SetupState {
     showImagesReadingCatalog: false,
     showImagesImportBanner: false,
     startImport: vi.fn(),
+    retryImport: vi.fn(),
+    ...overrides,
+  }
+}
+
+function buildJob(overrides: Partial<Job> = {}): Job {
+  return {
+    id: 'job-build',
+    type: 'catalog_cache_build',
+    status: 'running',
+    progress: 35,
+    logs: [],
+    logs_total: 0,
+    warning_count: 0,
+    error_count: 0,
+    created_at: '2026-01-01T00:00:00Z',
+    metadata: {},
     ...overrides,
   }
 }
@@ -321,5 +346,53 @@ describe('FirstRunSetupScreen', () => {
     expect(screen.getByText(/Switching cancels 1 job on photos:/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Switch catalog' }))
     expect(setup.catalog.confirmChange).toHaveBeenCalled()
+  })
+
+  it('says what is already possible while preparation runs', () => {
+    const { container } = render(
+      <MemoryRouter>
+        <FirstRunSetupScreen setup={baseSetup({ importRunning: true, importJob: buildJob({ progress: 35 }) })} />
+      </MemoryRouter>,
+    )
+    expect(container.textContent).toContain(FIRST_RUN_STAGE_NOW_POSSIBLE.embed)
+  })
+
+  it('says preparation continued after Fixer was quit, until dismissed', () => {
+    render(
+      <MemoryRouter>
+        <FirstRunSetupScreen
+          setup={baseSetup({ importRunning: true, importResumed: true, importJob: buildJob() })}
+        />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText(FIRST_RUN_IMPORT_RESUMED)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: FIRST_RUN_IMPORT_RESUMED_DISMISS }))
+    expect(screen.queryByText(FIRST_RUN_IMPORT_RESUMED)).toBeNull()
+  })
+
+  it('stops on a missing drive naming the path, with Retry and Choose another location', () => {
+    const retryImport = vi.fn()
+    render(
+      <MemoryRouter>
+        <FirstRunSetupScreen
+          setup={baseSetup({
+            sourceMissingPath: '/Volumes/Photos',
+            importJob: buildJob({ status: 'failed', progress: 5 }),
+            catalogPhotoCount: 1,
+            retryImport,
+          })}
+        />
+      </MemoryRouter>,
+    )
+    const panel = screen.getByTestId('first-run-source-missing')
+    expect(panel.textContent).toContain("Fixer can't find /Volumes/Photos.")
+    expect(panel.textContent).toContain('Is the drive or NAS connected?')
+    expect(panel.textContent).toContain('Your 1 photo was read and is in Photos.')
+
+    fireEvent.click(screen.getByRole('button', { name: FIRST_RUN_SOURCE_RETRY }))
+    expect(retryImport).toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: FIRST_RUN_SOURCE_CHOOSE_ANOTHER }))
+    expect(screen.getByRole('button', { name: FIRST_RUN_CHOOSE_FOLDER })).toBeInTheDocument()
   })
 })

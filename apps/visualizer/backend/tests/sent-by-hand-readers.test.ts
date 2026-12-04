@@ -90,3 +90,18 @@ describe('sent_by_hand from actions when verdict column is 0', () => {
     expect(body.sent_by_hand).toBe(true);
   });
 });
+
+describe('set aside by you', () => {
+  it('is protected from re-decides and earns a reject for the next confirmed write', () => {
+    const db = openLib();
+    recordCullUserAction(db, KEY, 'set_aside_by_hand');
+    expect(isSentByHand(db, KEY)).toBe(false);
+    expect(isPhotoFilteredAndNotSentByHand(db, KEY)).toBe(true);
+    patchLrWritebackSettings(db, { write_reject: true, write_stars: false });
+    expect(decideWriteback(db, getLrWritebackSettings(db), KEY, null).reject).toEqual({
+      want: true,
+      why: 'set_aside_by_hand',
+    });
+    db.close();
+  });
+});

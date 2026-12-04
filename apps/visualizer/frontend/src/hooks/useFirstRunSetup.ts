@@ -34,6 +34,24 @@ function isActiveImportJob(job: Job | null | undefined): boolean {
   return job?.status === 'running' || job?.status === 'pending'
 }
 
+/** Job metadata key the backend sets when it re-queued a job after Fixer was quit. */
+const RESUMED_AFTER_RESTART_META_KEY = 'resumed_after_restart_at'
+/** Job metadata key naming the folder or catalog a stopped preparation could not find. */
+const SOURCE_UNAVAILABLE_META_KEY = 'source_unavailable_path'
+
+/** The folder or catalog the import stopped on because it was not there, or null. */
+export function importSourceMissingPath(job: Job | null | undefined): string | null {
+  if (job?.status !== 'failed') return null
+  const path = job.metadata?.[SOURCE_UNAVAILABLE_META_KEY]
+  return typeof path === 'string' && path ? path : null
+}
+
+/** Whether the import still going was picked up again after Fixer was quit. */
+export function importResumedAfterRestart(job: Job | null | undefined): boolean {
+  if (!isActiveImportJob(job)) return false
+  return typeof job?.metadata?.[RESUMED_AFTER_RESTART_META_KEY] === 'string'
+}
+
 export function useFirstRunSetup() {
   const catalog = useCatalogPicker()
   const [importJob, setImportJob] = useState<Job | null>(null)
@@ -101,6 +119,13 @@ export function useFirstRunSetup() {
     isClipDownloadJobFailure(importJob) &&
     !firstCatalogImportCompleted
 
+  // Only while that is still the chosen location: choosing another one clears the stop.
+  const chosenPath = catalog.status?.resolvedPath || catalog.status?.path || null
+  const missingPath = importRunning ? null : importSourceMissingPath(importJob)
+  const sourceMissingPath =
+    missingPath && (!chosenPath || chosenPath === missingPath) ? missingPath : null
+  const importResumed = importResumedAfterRestart(importJob)
+
   const catalogConfigured = Boolean(catalog.status?.path?.trim())
   const catalogSavedAndValid =
     catalogConfigured && Boolean(catalog.status?.exists) && !catalog.changesCatalog
@@ -109,14 +134,14 @@ export function useFirstRunSetup() {
 
   const showIdentityEmpty = catalogPhotoCount === 0
 
-  const showImagesEmpty = catalogPhotoCount === 0 && !importRunning && !importClipDownloadFailed
+  const showImagesEmpty =
+    catalogPhotoCount === 0 && !importRunning && !importClipDownloadFailed && !sourceMissingPath
   const showImagesReadingCatalog =
     importRunning && catalogPhotoCount === 0 && !catalogCacheBuildSyncComplete(importJob)
   const showImagesImportBanner =
     importRunning && catalogPhotoCount > 0 && !firstCatalogImportCompleted
 
-  const runImportJob = useCallback(async () => {
-    if (!catalogSavedAndValid || importRunning) return
+  const createImportJob = useCallback(async () => {
     setImportStarting(true)
     setImportError(null)
     try {
@@ -127,7 +152,22 @@ export function useFirstRunSetup() {
     } finally {
       setImportStarting(false)
     }
-  }, [catalogSavedAndValid, importRunning])
+  }, [])
+
+  const runImportJob = useCallback(async () => {
+    if (!catalogSavedAndValid || importRunning) return
+    await createImportJob()
+  }, [catalogSavedAndValid, importRunning, createImportJob])
+
+  /**
+   * Try again after the folder or catalog was not found. Not gated on it existing:
+   * the drive may have just been connected, and preparation says so if it still is not.
+   */
+  const retryImport = useCallback(async () => {
+    if (!catalogConfigured || importRunning) return
+    await catalog.refresh()
+    await createImportJob()
+  }, [catalog, catalogConfigured, importRunning, createImportJob])
 
   const startImport = useCallback(
     async (options?: { expectClipDownload?: boolean }) => {
@@ -158,6 +198,8 @@ export function useFirstRunSetup() {
     importError,
     importProgressPercent,
     importClipDownloadFailed,
+    sourceMissingPath,
+    importResumed,
     expectClipDownloadInRun,
     catalogPhotoCount,
     showInsightsSetup,
@@ -166,5 +208,6 @@ export function useFirstRunSetup() {
     showImagesReadingCatalog,
     showImagesImportBanner,
     startImport,
+    retryImport,
   }
 }

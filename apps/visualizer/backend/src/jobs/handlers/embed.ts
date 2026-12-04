@@ -116,9 +116,12 @@ export async function runEmbedPass(
   );
 
   const window = { months, year, minRating };
-  const fullList = force
+  const windowList = force
     ? listCatalogKeysForClipEmbedForce(db, window)
     : listCatalogKeysNeedingClipEmbedding(db, window);
+  // A run's own photos, prepared before the rest of the archive.
+  const only = Array.isArray(metadata['image_keys']) ? new Set(metadata['image_keys'].map(String)) : null;
+  const fullList = only ? windowList.filter((k) => only.has(k)) : windowList;
 
   const totalAtStart = fullList.length;
   const fingerprint = await fingerprintBatchEmbedImage(metadata, fullList, {
@@ -212,6 +215,10 @@ export async function runEmbedPass(
   for (const key of pending) {
     if (runner.isCancelled(jobId)) {
       runner.finalizeCancelled(jobId);
+      return null;
+    }
+    if (ctx.shouldYield?.()) {
+      runner.yieldToRun(jobId);
       return null;
     }
 

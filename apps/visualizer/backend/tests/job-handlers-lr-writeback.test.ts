@@ -1,5 +1,5 @@
 /**
- * Job hooks enqueue Lightroom write-back.
+ * Culling and re-deciding never write to Lightroom on their own, even with write-back allowed.
  * Hermetic: temp config, fake models + mocked runtime, temp library.db — never repo models/.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -70,26 +70,27 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-describe('standalone cull job writeback hook', () => {
-  it('enqueues lr_writeback when switches are on', async () => {
+describe('a cull run', () => {
+  it('queues no write-back when it finishes', async () => {
     const jobsDb = initJobsDb(jobsDbPath);
     const jobId = createJob(jobsDb, 'batch_cull_photos_before_scoring', { image_keys: [] });
     await tick(jobsDb, new JobRunner(jobsDb));
     const job = getJob(jobsDb, jobId)!;
     expect(job.status).toBe('completed');
     const lrPending = getPendingJobs(jobsDb).filter((j) => j.type === LR_WRITEBACK_JOB_TYPE);
-    expect(lrPending).toHaveLength(1);
+    expect(lrPending).toHaveLength(0);
     jobsDb.close();
   });
 });
 
-describe('redecide hook', () => {
-  it('enqueues lr_writeback after redecide completes', async () => {
+describe('a re-decide run', () => {
+  it('queues no write-back when it finishes', async () => {
     vi.spyOn(await import('../src/cull/redecide.js'), 'redecideAllPhotos').mockResolvedValue({
       total: 0,
       changed: 0,
       filtered_by_culling_profile: 0,
       filtered_by_score_forecast: 0,
+      set_aside_by_hand: 0,
       pending: 0,
       passed: 0,
       sent_by_hand_passed: 0,
@@ -102,7 +103,7 @@ describe('redecide hook', () => {
     await tick(jobsDb, new JobRunner(jobsDb));
     expect(getJob(jobsDb, jobId)!.status).toBe('completed');
     const lrPending = getPendingJobs(jobsDb).filter((j) => j.type === LR_WRITEBACK_JOB_TYPE);
-    expect(lrPending).toHaveLength(1);
+    expect(lrPending).toHaveLength(0);
     jobsDb.close();
   });
 });

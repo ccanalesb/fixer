@@ -1,6 +1,23 @@
 import { z } from '@hono/zod-openapi';
 
-export const CullUserActionSchema = z.enum(['sent_by_hand', 'agrees_with_filter', 'should_have_been_filtered']);
+export const CullUserActionSchema = z.enum([
+  'sent_by_hand',
+  'set_aside_by_hand',
+  'agrees_with_filter',
+  'should_have_been_filtered',
+]);
+
+export const DecidingCriterionSchema = z
+  .object({
+    kind: z.enum(['culling_profile', 'score_forecast']),
+    subject: z.string().openapi({ description: "The culling profile's slug, or `forecast`: where Criteria edits it" }),
+    name: z.string().nullable().openapi({ description: "The culling profile's name; null for the Forecast" }),
+    version: z.number().int().nullable(),
+    is_current: z.boolean(),
+    questions: z.array(z.object({ name: z.string(), text: z.string() }).strict()),
+  })
+  .strict()
+  .openapi('DecidingCriterion');
 
 export const DimensionHighlight = z
   .object({
@@ -87,7 +104,13 @@ export const CullReviewDetail = z
     completion: z.enum(['none', 'some', 'all']),
     needs_send_work: z.boolean(),
     sent_by_hand: z.boolean(),
-    verdict: z.enum(['filtered', 'passed', 'pending']),
+    verdict: z.enum(['filtered', 'passed', 'pending', 'none']),
+    decision: z.enum(['kept', 'set_aside', 'not_checked']),
+    decided_by: z.enum(['you', 'culling_profile', 'score_forecast', 'fixer']).nullable(),
+    decided_by_profile: z.string().nullable(),
+    criterion: DecidingCriterionSchema.nullable().openapi({
+      description: 'The culling profile or Forecast version that set it aside',
+    }),
   })
   .strict()
   .openapi('CullReviewDetail');

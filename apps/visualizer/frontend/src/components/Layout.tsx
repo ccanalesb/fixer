@@ -1,22 +1,30 @@
 import { Outlet, NavLink } from 'react-router-dom';
 import { BackendConnectivityBanner } from './BackendConnectivityBanner';
 import { ThemeToggle } from './ui/ThemeToggle';
+import { ActivityIndicator } from './activity/ActivityIndicator';
+import { RunFinishNotice } from './activity/RunFinishNotice';
 import { useBackendSocket } from '../hooks/useBackendSocket';
 import {
+  AI_HELPERS_ROUTE,
   APP_TITLE,
-  NAV_INSIGHTS,
-  NAV_IDENTITY,
-  NAV_IMAGES,
-  NAV_PROCESSING,
+  CRITERIA_ROUTE,
+  NAV_AI_HELPERS,
+  NAV_CRITERIA,
+  NAV_HOME,
+  NAV_PHOTOS,
+  NAV_REDISCOVER,
+  REDISCOVER_ROUTE,
+  NAV_SETTINGS,
+  SETTINGS_ROUTE,
 } from '../constants/strings';
 
 export function Layout() {
   useBackendSocket();
   const navItems = [
-    { to: '/', label: NAV_INSIGHTS, exact: true },
-    { to: '/images', label: NAV_IMAGES },
-    { to: '/identity', label: NAV_IDENTITY },
-    { to: '/processing', label: NAV_PROCESSING },
+    { to: '/', label: NAV_HOME, exact: true },
+    { to: '/photos', label: NAV_PHOTOS },
+    { to: CRITERIA_ROUTE, label: NAV_CRITERIA },
+    { to: REDISCOVER_ROUTE, label: NAV_REDISCOVER },
   ];
 
   return (
@@ -50,7 +58,29 @@ export function Layout() {
               </nav>
             </div>
 
-            <ThemeToggle />
+            <div className="flex items-center gap-3">
+              <ActivityIndicator />
+              <NavLink
+                to={AI_HELPERS_ROUTE}
+                className={({ isActive }) =>
+                  `px-3 py-1.5 rounded-base text-sm font-medium transition-all duration-150
+                  ${isActive ? 'bg-accent-light text-accent font-semibold' : 'text-text-secondary hover:bg-surface hover:text-text'}`
+                }
+              >
+                {NAV_AI_HELPERS}
+              </NavLink>
+              <NavLink
+                to={SETTINGS_ROUTE}
+                className={({ isActive }) =>
+                  `px-3 py-1.5 rounded-base text-sm font-medium transition-all duration-150 ${
+                    isActive ? 'bg-surface text-text font-semibold' : 'text-text-secondary hover:bg-surface hover:text-text'
+                  }`
+                }
+              >
+                {NAV_SETTINGS}
+              </NavLink>
+              <ThemeToggle />
+            </div>
           </div>
         </div>
 
@@ -81,6 +111,7 @@ export function Layout() {
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <Outlet />
       </main>
+      <RunFinishNotice />
     </div>
   );
 }

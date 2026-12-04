@@ -25,7 +25,7 @@ import {
   CULLING_PROFILE_FILTER,
   CULLING_PROFILE_FILTER_UNAVAILABLE,
   CULLING_PROFILE_STAGE,
-  PROCESSING_JOB_QUEUE_ROUTE,
+  ACTIVITY_ROUTE,
   SCORE_FORECAST_CREATE_FROM_PERSPECTIVES,
   SCORE_FORECAST_EDIT_QUESTIONS,
   SCORE_FORECAST_HOW_TITLE,
@@ -40,7 +40,7 @@ import {
   SCORE_FORECAST_THRESHOLD_INVALID,
   CULLING_CHANGE_IN_PROVIDERS,
   CULLING_FIX_IN_PROVIDERS_LINK,
-  PROCESSING_PROVIDERS_STAGE_ROUTE,
+  AI_HELPERS_STAGE_ROUTE,
   STAGE_NO_QUESTIONS,
 } from '../../../constants/strings'
 import type { Job } from '../../../types/job'
@@ -197,7 +197,7 @@ const stageSwitch = (name: string) => screen.findByRole('checkbox', { name })
 
 async function expectQueued() {
   expect(await screen.findByText(CULLING_MODELS_SAVED, { exact: false })).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: CULLING_MODELS_VIEW_QUEUE })).toHaveAttribute('href', PROCESSING_JOB_QUEUE_ROUTE)
+  expect(screen.getByRole('link', { name: CULLING_MODELS_VIEW_QUEUE })).toHaveAttribute('href', ACTIVITY_ROUTE)
 }
 
 describe('CullingModelsSection — settings model summary', () => {
@@ -214,7 +214,7 @@ describe('CullingModelsSection — settings model summary', () => {
     expect(profileRow()).toBeTruthy()
     expect(
       within(profileRow()).getByRole('link', { name: CULLING_CHANGE_IN_PROVIDERS }),
-    ).toHaveAttribute('href', PROCESSING_PROVIDERS_STAGE_ROUTE('culling_profile'))
+    ).toHaveAttribute('href', AI_HELPERS_STAGE_ROUTE('culling_profile'))
   })
 
   it('shows the short not-ready line when the stage is on but the model cannot run', async () => {
@@ -234,7 +234,7 @@ describe('CullingModelsSection — settings model summary', () => {
     expect(await within(profileRow()).findByText(/Its model isn't ready/)).toBeInTheDocument()
     expect(within(profileRow()).getByRole('link', { name: CULLING_FIX_IN_PROVIDERS_LINK })).toHaveAttribute(
       'href',
-      PROCESSING_PROVIDERS_STAGE_ROUTE('culling_profile'),
+      AI_HELPERS_STAGE_ROUTE('culling_profile'),
     )
   })
 })
@@ -336,7 +336,7 @@ describe('CullingModelsSection', () => {
     renderSection()
     fireEvent.change(await screen.findByRole('combobox', { name: SCORE_FORECAST_LEVEL }), { target: { value: '7' } })
     expect(await screen.findByText(CULLING_MODELS_SAVED_JOB_WAITING, { exact: false })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: CULLING_MODELS_VIEW_QUEUE })).toHaveAttribute('href', PROCESSING_JOB_QUEUE_ROUTE)
+    expect(screen.getByRole('link', { name: CULLING_MODELS_VIEW_QUEUE })).toHaveAttribute('href', ACTIVITY_ROUTE)
   })
 
   it('a failed save says so and shows the setting as stored', async () => {

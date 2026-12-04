@@ -155,8 +155,8 @@ export interface LibraryConfig {
   dbPath: string | null;
   mountPoint: string | null;
   workers: number;
-  /** Falls back to the dataclass default, not null — see `getVisionModel`. */
-  visionModel: string;
+  /** `vision_model`, or null when config.yaml names none. */
+  visionModel: string | null;
   visionCacheDir: string;
   visionCacheEnabled: boolean;
   ollamaHost: string;
@@ -165,6 +165,11 @@ export interface LibraryConfig {
   appModelsDir: string;
   /** The System One endpoint and model each culling stage calls (`culling_models`). */
   cullingModels: CullingModelsConfig;
+  /**
+   * Whether setup offers laya-base as the culling model (`offer_laya_base`). Off unless set: its
+   * licence is non-commercial and offering it needs legal approval.
+   */
+  offerLayaBase: boolean;
 }
 
 /** One stage's endpoint: `this_app` or a System One provider id, and the model (`''` for none). */
@@ -212,8 +217,6 @@ export function updateConfigYamlCullingModel(
 
 const CONFIG_DEFAULTS = {
   workers: 4,
-  // Default when neither env nor config.yaml names a model.
-  visionModel: 'gemma3:27b',
   stackBurstDeltaMs: 2000,
   visionCacheEnabled: true,
   ollamaHost: 'http://localhost:11434',
@@ -242,10 +245,7 @@ export function loadLibraryConfig(configPath = defaultConfigYamlPath()): Library
     // A mount point is an absolute filesystem location; never repo-relative.
     mountPoint: typeof raw.mount_point === 'string' ? expandUser(raw.mount_point) : null,
     workers: typeof raw.workers === 'number' ? raw.workers : CONFIG_DEFAULTS.workers,
-    visionModel:
-      typeof raw.vision_model === 'string' && raw.vision_model
-        ? raw.vision_model
-        : CONFIG_DEFAULTS.visionModel,
+    visionModel: typeof raw.vision_model === 'string' && raw.vision_model ? raw.vision_model : null,
     visionCacheDir:
       typeof raw.vision_cache_dir === 'string'
         ? expandUser(raw.vision_cache_dir)
@@ -264,6 +264,7 @@ export function loadLibraryConfig(configPath = defaultConfigYamlPath()): Library
       pathField('app_models_dir') ??
       resolveDataPath(CONFIG_DEFAULTS.appModelsDir, CONFIG_DEFAULTS.appModelsDir),
     cullingModels: cullingModelsField(raw.culling_models),
+    offerLayaBase: raw.offer_laya_base === true,
   };
 }
 
@@ -315,11 +316,11 @@ export function expandUserPath(p: string): string {
  * both for the describe path specifically, which is how the
  * `/api/descriptions/{key}/generate` route honours a per-request `model`.
  */
-export function getVisionModel(): string {
+export function getVisionModel(): string | null {
   return process.env.VISION_MODEL ?? loadLibraryConfig(config.LT_CONFIG_YAML).visionModel;
 }
 
-export function getDescriptionModel(): string {
+export function getDescriptionModel(): string | null {
   return process.env.DESCRIPTION_VISION_MODEL ?? getVisionModel();
 }
 
@@ -379,7 +380,7 @@ export function describeLibraryDb(): LibraryDbStatus {
       ? null
         : location.source === 'env'
         ? `LIBRARY_DB is set to '${location.path}' but that file does not exist.`
-        : 'No library for the configured catalog yet. Set catalog_path in config.yaml.',
+        : 'Fixer has no library for these photos yet. Choose where your photos are in Settings.',
   };
 }
 

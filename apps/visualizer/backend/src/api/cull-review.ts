@@ -1,5 +1,5 @@
 /**
- * Cull review API — filtered photos list, detail, user actions, send by hand.
+ * Cull review API — filtered photos list, a photo's decision, Keep and Set aside, user actions.
  */
 import { createRoute, z } from '@hono/zod-openapi';
 import { config } from '../config.js';
@@ -15,7 +15,7 @@ import { readCurrentStages } from '../cull/stages.js';
 import { getCurrentPipelineSetting } from '../db/library/cull-pipeline.js';
 import { getCullVerdict } from '../db/library/cull-verdicts.js';
 import { getCullReviewSummary, listCullReviewPhotos } from '../db/library/cull-review.js';
-import { loadCurrentStageAnswers } from '../db/library/cull-stages.js';
+import { loadCurrentStageAnswers, loadStageAnswersAt } from '../db/library/cull-stages.js';
 import { getForecastQuestions } from '../db/library/score-forecast-questions.js';
 import { listPerspectives } from '../db/library/scores.js';
 import {
@@ -23,8 +23,22 @@ import {
   recordCullUserAction,
   withdrawShouldHaveBeenFiltered,
 } from '../db/library/cull-user-actions.js';
-import { isSentByHand } from '../db/library/sent-by-hand.js';
-import { initJobsDb, createJob, getJob } from '../db/jobs/jobs.js';
+import { isSentByHand, userDecision } from '../db/library/sent-by-hand.js';
+import { loadPhotoDecision } from '../db/library/photo-decisions.js';
+import { decidingCriterion } from '../cull/deciding-criterion.js';
+import { ProviderRegistry } from '../providers/registry.js';
+import {
+  addJobLog,
+  createJob,
+  getJob,
+  getWaitingJobs,
+  initJobsDb,
+  updateJobField,
+  updateJobStatus,
+} from '../db/jobs/jobs.js';
+import type { Db } from '../db/connection.js';
+import { AI_WAIT_META_KEY, readAiWait, type AiWait } from '../jobs/interruption.js';
+import { RUN_NAME_META_KEY } from '../jobs/handlers/run-scope.js';
 import { batchKeysWithSendWork } from '../jobs/handlers/work-keys.js';
 import { emitJobEvent } from '../websocket/events.js';
 import { clampPagination, errorNotFound } from '../utils/responses.js';
@@ -46,7 +60,7 @@ cullReviewRoutes.use('/cull/*', libraryDb({ writeForMethods: ['POST', 'DELETE'] 
 redirectToTrailingSlash(cullReviewRoutes, '/cull');
 
 /** Not catalog image keys — must not match `/cull/photos/{image_key}`. */
-const RESERVED_CULL_PHOTO_KEYS = new Set(['send']);
+const RESERVED_CULL_PHOTO_KEYS = new Set(['keep', 'set-aside']);
 
 function thumbnailUrl(imageKey: string): string {
   return `/api/images/catalog/${encodeURIComponent(imageKey)}/thumbnail`;
@@ -134,66 +148,134 @@ cullReviewRoutes.openapi(listRoute, (c) => {
   return c.json({ data, total, limit, offset }, 200);
 });
 
-const sendRoute = createRoute({
+const imageKeysBody = { content: jsonBody(z.object({ image_keys: z.array(z.string()).min(1) }).strict()) };
+
+/** Job metadata: the run describes and scores photos the photographer kept. */
+const KEPT_BY_YOU_META_KEY = 'kept_by_you';
+const KEPT_PHOTOS_RUN_NAME = 'Photos you kept';
+
+/** Whether a description or score asked for now has a model to answer it. */
+async function aiHelperReady(): Promise<boolean> {
+  try {
+    return await new ProviderRegistry().hasPhotoReadingProvider();
+  } catch {
+    return false;
+  }
+}
+
+/** The run that describes and scores photos kept by hand. */
+function queueKeptPhotosRun(jobsDb: Db, imageKeys: string[]): string {
+  return createJob(jobsDb, 'batch_analyze', {
+    image_type: 'catalog',
+    image_keys: imageKeys,
+    force_describe: false,
+    force_score: false,
+    [RUN_NAME_META_KEY]: KEPT_PHOTOS_RUN_NAME,
+  });
+}
+
+/**
+ * With no AI helper that reads photos, kept photos join one run that waits for one and
+ * then goes on by itself.
+ */
+function queueKeptPhotosWaitingForAiHelper(jobsDb: Db, imageKeys: string[]): string {
+  const existing = getWaitingJobs(jobsDb).find(
+    (j) => j.type === 'batch_analyze' && readAiWait(j.metadata)?.reason === 'ai_helper' && j.metadata[KEPT_BY_YOU_META_KEY] === true,
+  );
+  if (existing) {
+    const before = Array.isArray(existing.metadata['image_keys']) ? (existing.metadata['image_keys'] as string[]) : [];
+    updateJobField(jobsDb, existing.id, 'metadata', {
+      ...existing.metadata,
+      image_keys: [...new Set([...before, ...imageKeys])],
+    });
+    return existing.id;
+  }
+  const jobId = queueKeptPhotosRun(jobsDb, imageKeys);
+  const wait: AiWait = {
+    reason: 'ai_helper',
+    until: null,
+    provider_id: null,
+    provider_name: null,
+    since: new Date().toISOString(),
+  };
+  const job = getJob(jobsDb, jobId, { logsLimit: 0 })!;
+  updateJobField(jobsDb, jobId, 'metadata', { ...job.metadata, [KEPT_BY_YOU_META_KEY]: true, [AI_WAIT_META_KEY]: wait });
+  updateJobStatus(jobsDb, jobId, 'waiting');
+  addJobLog(jobsDb, jobId, 'info', 'Waiting for an AI helper that can read photos');
+  return jobId;
+}
+
+const keepRoute = createRoute({
   method: 'post',
-  path: '/cull/photos/send',
+  path: '/cull/photos/keep',
   tags: ['cull'],
-  request: {
-    body: { content: jsonBody(z.object({ image_keys: z.array(z.string()).min(1) }).strict()) },
-  },
+  request: { body: imageKeysBody },
   responses: withValidationError({
     200: {
-      description: 'Send by hand',
+      description: 'Kept by you, in any AI state',
       content: jsonBody(
         z.object({
-          sent_by_hand: z.array(z.string()),
-          job_id: z.string().nullable(),
-          skipped_complete: z.number().int(),
+          kept: z.array(z.string()),
+          job_id: z
+            .string()
+            .nullable()
+            .openapi({ description: 'The describe and score run for photos missing them; it waits when no AI helper reads photos' }),
+          waiting_for_ai_helper: z
+            .number()
+            .int()
+            .openapi({ description: 'Photos whose description or score waits until an AI helper can read photos' }),
         }),
       ),
     },
   }),
 });
 
-cullReviewRoutes.openapi(sendRoute, async (c) => {
+cullReviewRoutes.openapi(keepRoute, async (c) => {
   const db = c.get('libraryDb');
-  const { image_keys: keys } = c.req.valid('json');
-  const sendWorkKeys = batchKeysWithSendWork(db, keys);
-  const sent: string[] = [];
+  const keys = [...new Set(c.req.valid('json').image_keys)];
+  // A Fixer reject already in Lightroom stays until the photographer removes it from a preview.
   for (const key of keys) {
-    if (!sendWorkKeys.has(key)) continue;
+    if (userDecision(db, key) === 'kept') continue;
     recordCullUserAction(db, key, 'sent_by_hand');
-    sent.push(key);
   }
-  if (sent.length > 0) {
-    try {
-      const { enqueueLrWritebackIfEnabled } = await import('../jobs/handlers/lr-writeback.js');
-      enqueueLrWritebackIfEnabled(db, { imageKeys: sent });
-    } catch (e) {
-      process.stderr.write(
-        `lightroom write-back after send-by-hand: ${e instanceof Error ? e.message : String(e)}\n`,
-      );
-    }
-  }
-  const skippedComplete = keys.length - sent.length;
-  const workKeys = [...sendWorkKeys];
+  const workKeys = [...batchKeysWithSendWork(db, keys)];
   let jobId: string | null = null;
+  let waiting = 0;
   if (workKeys.length > 0) {
+    const ready = await aiHelperReady();
     const jobsDb = initJobsDb(config.VISUALIZER_DB);
     try {
-      jobId = createJob(jobsDb, 'batch_analyze', {
-        image_type: 'catalog',
-        image_keys: workKeys,
-        force_describe: false,
-        force_score: false,
-      });
+      jobId = ready ? queueKeptPhotosRun(jobsDb, workKeys) : queueKeptPhotosWaitingForAiHelper(jobsDb, workKeys);
       const job = getJob(jobsDb, jobId);
-      if (job) emitJobEvent('job_created', compactJobPayload(job as unknown as Record<string, unknown>) as never);
+      if (job) emitJobEvent(ready ? 'job_created' : 'job_updated', compactJobPayload(job as unknown as Record<string, unknown>) as never);
     } finally {
       jobsDb.close();
     }
+    if (!ready) waiting = workKeys.length;
   }
-  return c.json({ sent_by_hand: sent, job_id: jobId, skipped_complete: skippedComplete }, 200);
+  return c.json({ kept: keys, job_id: jobId, waiting_for_ai_helper: waiting }, 200);
+});
+
+const setAsideRoute = createRoute({
+  method: 'post',
+  path: '/cull/photos/set-aside',
+  tags: ['cull'],
+  request: { body: imageKeysBody },
+  responses: withValidationError({
+    200: {
+      description: 'Set aside by you; nothing is written to Lightroom',
+      content: jsonBody(z.object({ set_aside: z.array(z.string()) })),
+    },
+  }),
+});
+
+cullReviewRoutes.openapi(setAsideRoute, (c) => {
+  const db = c.get('libraryDb');
+  const keys = [...new Set(c.req.valid('json').image_keys)];
+  for (const key of keys) {
+    if (userDecision(db, key) !== 'set_aside') recordCullUserAction(db, key, 'set_aside_by_hand');
+  }
+  return c.json({ set_aside: keys }, 200);
 });
 
 const detailRoute = createRoute({
@@ -202,7 +284,7 @@ const detailRoute = createRoute({
   tags: ['cull'],
   request: { params: z.object({ image_key: z.string() }) },
   responses: withValidationError({
-    200: { description: 'One filtered or passed photo', content: jsonBody(CullReviewDetail) },
+    200: { description: "One photo's decision, in any culling state", content: jsonBody(CullReviewDetail) },
     404: { description: 'Not found', content: jsonBody(ErrorBody) },
   }),
 });
@@ -211,14 +293,15 @@ cullReviewRoutes.openapi(detailRoute, (c) => {
   const db = c.get('libraryDb');
   const imageKey = c.req.param('image_key');
   if (RESERVED_CULL_PHOTO_KEYS.has(imageKey)) return errorNotFound(c, 'image');
-  const v = getCullVerdict(db, imageKey);
-  if (!v || (v.verdict !== 'filtered' && v.verdict !== 'passed')) {
-    return errorNotFound(c, 'image');
-  }
   const image = db.prepare('SELECT filename FROM images WHERE key = ?').get(imageKey) as { filename: string } | undefined;
+  const v = getCullVerdict(db, imageKey);
+  if (!image && !v) return errorNotFound(c, 'image');
   const { pipeline: pipe, stages } = readCurrentStages(db);
-  const answers = loadCurrentStageAnswers(db, stages, [imageKey]).get(imageKey) ?? {};
-  const profile = resolveFilteringProfile(db, v.filtered_by_stage_key, pipelineFallbackProfile(db));
+  // The answers the photo was decided with; a decision made before verdicts named their stage versions reads the current ones.
+  const answers = v
+    ? { ...loadCurrentStageAnswers(db, stages, [imageKey]).get(imageKey), ...loadStageAnswersAt(db, imageKey, v.stage_version_ids) }
+    : {};
+  const profile = v ? resolveFilteringProfile(db, v.filtered_by_stage_key, pipelineFallbackProfile(db)) : null;
   const profileBlock = profile
     ? buildProfileRowReadout(profile, profile.definition, profile.rule, answers)
     : { slug: '', name: '', level_sets: [] };
@@ -230,8 +313,8 @@ cullReviewRoutes.openapi(detailRoute, (c) => {
     {
       image_key: imageKey,
       filename: image?.filename ?? imageKey,
-      filtered_by: v.filtered_by,
-      score_forecast_p8: v.score_forecast_p8,
+      filtered_by: v?.filtered_by ?? null,
+      score_forecast_p8: v?.score_forecast_p8 ?? null,
       profile: profileBlock,
       score_forecast: scoreForecastByQuestion(
         sfAnswers,
@@ -243,7 +326,9 @@ cullReviewRoutes.openapi(detailRoute, (c) => {
       completion: describeScoreCompletion(db, imageKey),
       needs_send_work,
       sent_by_hand: sentByHand,
-      verdict: v.verdict,
+      verdict: v?.verdict ?? ('none' as const),
+      ...loadPhotoDecision(db, imageKey),
+      criterion: v ? decidingCriterion(db, v) : null,
     },
     200,
   );

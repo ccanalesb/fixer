@@ -51,6 +51,7 @@ export const CatalogImage = z
     description_best_perspective: z.string().nullish(),
     catalog_perspective_score: z.int().nullish(),
     catalog_score_perspective: z.string().nullish(),
+    catalog_score_perspective_name: z.string().nullish(),
     stack_id: z.int().nullish(),
     stack_member_count: z.int().nullish(),
     is_stack_representative: z.boolean().nullish(),
@@ -73,6 +74,10 @@ export const CatalogImage = z
     thumbnail_url: z.string().nullish(),
     score: z.number().nullish(),
     cull_manually_sent: z.boolean().nullish(),
+    decision: z.enum(['kept', 'set_aside', 'not_checked']).nullish(),
+    decided_by: z.enum(['you', 'culling_profile', 'score_forecast', 'fixer']).nullish(),
+    /** The culling profile that set it aside, by name. */
+    decided_by_profile: z.string().nullish(),
     /** ISO timestamp when the photo was last seen missing from its catalog or folder. */
     catalog_missing_since: z.string().nullish(),
   })
@@ -92,6 +97,15 @@ export const InstagramPostedResponse = z
 export const CatalogListQuery = z
   .object({
     catalog_presence: z.enum(['present', 'missing']).optional(),
+    decision: z.enum(['kept', 'set_aside', 'not_checked']).optional(),
+    why: z.enum(['you', 'culling_profile', 'score_forecast']).optional(),
+    kept_by_you: z.enum(['true', 'false']).optional(),
+    /** A run's id: only the photos it works on. */
+    run: z.string().optional(),
+    /** With `run`: only its kept, set-aside or still-to-do photos. */
+    run_decision: z.enum(['kept', 'set_aside', 'to_do']).optional(),
+    worth_showing: z.enum(['true']).optional(),
+    strongest_for: z.string().optional(),
   })
   .passthrough()
   .openapi('CatalogListQuery');
@@ -187,6 +201,7 @@ export const ImageView = z
     description_best_perspective: z.string().nullish(),
     catalog_perspective_score: z.int().nullish(),
     catalog_score_perspective: z.string().nullish(),
+    catalog_score_perspective_name: z.string().nullish(),
     available_score_perspectives: z.array(z.string()).nullish(),
     identity_aggregate_score: z.number().nullish(),
     identity_peak_percentile: z.number().nullish(),

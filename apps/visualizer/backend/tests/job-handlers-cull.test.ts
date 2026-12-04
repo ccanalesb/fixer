@@ -335,14 +335,14 @@ describe('batch_cull_photos_before_scoring', () => {
     expect((await runCull()).status).toBe('completed');
   });
 
-  it('a model still converting in this app fails the job saying so, not that the setup step is missing', async () => {
+  it('a model still converting in this app makes the job wait for it, before any photo', async () => {
     writeConfig({ culling_profile: '{endpoint: this_app, model: model-x}' });
     await addPhoto('a', PASS);
     const job = await runCull({}, (db) => {
       updateJobStatus(db, createJob(db, APP_MODEL_INSTALL_JOB_TYPE, { source: '/models/model-x', name: 'model-x' }), 'running');
     });
-    expect(job.status).toBe('failed');
-    expect(job.error).toBe('Culling profile: model-x is still converting. It can be used once its conversion job finishes');
+    expect(job.status).toBe('waiting');
+    expect(job.metadata).toMatchObject({ ai_wait: { reason: 'culling_model', model: 'model-x' } });
     expect(fakeModels.calls).toEqual([]);
   });
 
@@ -823,6 +823,7 @@ describe('batch_cull_photos_before_scoring on an external System One endpoint', 
     expect(job.status).toBe('failed');
     expect(job.error).toBe('Culling profile: External refused the API key (External answered HTTP 401: invalid api key)');
     expect(job.error_severity).toBe('warning');
+    expect(job.metadata?.['ai_problem']).toMatchObject({ layer: 'key', stage: 'culling_profile' });
   });
 
   it('a model the endpoint does not list fails the job at the start, naming the stage and the model', async () => {
@@ -840,6 +841,8 @@ describe('batch_cull_photos_before_scoring on an external System One endpoint', 
     const job = await runCull();
     expect(job.status).toBe('failed');
     expect(job.error).toContain('Culling profile: External does not answer');
+    expect(job.metadata?.['ai_problem']).toMatchObject({ layer: 'address', stage: 'culling_profile' });
+    expect((job.metadata?.['ai_problem'] as { message: string }).message).toMatch(/^Culling profile: /);
   });
 
   it('an HTTP error on one photo leaves it pending; the endpoint going away mid-job stops the job', async () => {

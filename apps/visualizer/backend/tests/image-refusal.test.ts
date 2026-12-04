@@ -24,6 +24,7 @@ describe('isImageRefusalResponse', () => {
     [400, 'multimodal not supported', path, true],
     [400, 'unknown field image_url', path, true],
     [400, 'wrong modality for request', path, true],
+    [400, '{"error":"\\"clef-flash:latest\\" does not support chat"}', path, true],
     [404, 'not found', path, true],
     [404, 'not found', '/v1/models', false],
     [400, 'invalid model name foo', path, false],

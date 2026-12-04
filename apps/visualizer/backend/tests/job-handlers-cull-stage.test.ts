@@ -340,6 +340,40 @@ describe('no re-cull when verdicts are current', () => {
   });
 });
 
+describe('culling turned on after photos were done with it off', () => {
+  it('a describe run culls the photos in its scope that culling never answered, though they are described', async () => {
+    await seedCullPhoto('old', PROFILE_CUT);
+    await seedCullPhoto('new', PASS);
+    const lib = openLibraryDb(fx.dbPath);
+    const on = getCurrentPipelineSetting(lib).config;
+    createPipelineSettingVersion(lib, {
+      ...on,
+      culling_profiles_enabled: false,
+      score_forecast: { ...on.score_forecast, enabled: false },
+    });
+    lib.close();
+    await runJob('batch_describe', { max_workers: 1, image_keys: ['old'] });
+    expect(fx.query("SELECT verdict, stage_version_ids FROM cull_verdicts WHERE image_key = 'old'")[0]).toMatchObject({
+      verdict: 'passed',
+      stage_version_ids: '[]',
+    });
+
+    const again = openLibraryDb(fx.dbPath);
+    createPipelineSettingVersion(again, on);
+    again.close();
+    fakeModels().calls.length = 0;
+    const job = await runJob('batch_describe', { max_workers: 1, whole_scope: true });
+    expect(job.status).toBe('completed');
+    expect(fx.query("SELECT verdict FROM cull_verdicts WHERE image_key = 'old'")[0]?.verdict).toBe('filtered');
+    expect(fx.query("SELECT verdict FROM cull_verdicts WHERE image_key = 'new'")[0]?.verdict).toBe('passed');
+    expect(fx.query('SELECT image_key FROM image_descriptions ORDER BY image_key').map((r) => r.image_key)).toEqual([
+      'new',
+      'old',
+    ]);
+    expect(fx.query('SELECT image_key FROM run_checked_photos WHERE job_id = ? ORDER BY image_key', job.id).map((r) => r.image_key)).toEqual(['new', 'old']);
+  });
+});
+
 describe('batch_analyze force_cull', () => {
   it('asks the models again on photos already culled and described, but not on those sent by hand', async () => {
     await seedCullPhoto('pass', PASS);

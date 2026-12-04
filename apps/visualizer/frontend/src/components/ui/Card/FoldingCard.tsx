@@ -13,28 +13,35 @@ const linkedTo = (id: string | undefined) => id !== undefined && window.location
 
 /**
  * Card that folds to its title and a one-line summary; starts folded and remembers the last state.
- * With an `id`, a link to `#id` opens it and scrolls to it.
+ * With an `id`, a link to `#id` opens it and scrolls to it. `linkedInside` opens it for a
+ * link to something inside it, which scrolls itself.
  */
 export function FoldingCard({
   id,
   title,
   summary,
   storageKey,
+  linkedInside = false,
   children,
 }: {
   id?: string;
   title: string;
   summary: ReactNode;
   storageKey: string;
+  linkedInside?: boolean;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(() => linkedTo(id) || readStored(storageKey));
+  const [open, setOpen] = useState(() => linkedTo(id) || linkedInside || readStored(storageKey));
   const bodyId = useId();
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (linkedTo(id)) ref.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
   }, [id]);
+
+  useEffect(() => {
+    if (linkedInside) setOpen(true);
+  }, [linkedInside]);
 
   const toggle = () => {
     setOpen((o) => {
