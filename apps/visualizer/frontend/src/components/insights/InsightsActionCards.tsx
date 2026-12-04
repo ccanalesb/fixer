@@ -3,6 +3,7 @@ import type { InsightsSummary } from '../../services/api'
 import { Badge } from '../ui/badges'
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/Card'
 import {
+  FRAME_UNJUDGED_REASON,
   INSIGHTS_ACTION_CULL_BURST,
   INSIGHTS_ACTION_CULL_BURST_DESC,
   INSIGHTS_ACTION_CONFIRM_STACKS,
@@ -31,7 +32,7 @@ export function InsightsActionCards({ summary }: InsightsActionCardsProps) {
   const unknownReasons = summary?.frame_substance_unknown ?? {}
   const unknownParts = Object.entries(unknownReasons)
     .filter(([, count]) => count > 0)
-    .map(([reason, count]) => `${reason}: ${count.toLocaleString()}`)
+    .map(([reason, count]) => `${FRAME_UNJUDGED_REASON(reason)}: ${count.toLocaleString()}`)
   const unknownSummary =
     unknownParts.length > 0 ? ` Unjudged — ${unknownParts.join(', ')}.` : ''
 

@@ -13,7 +13,7 @@ import { makeFakeCatalog, type CatalogFile } from './helpers/fake-catalog.js';
 import { LibraryFixture } from './helpers/library-fixture.js';
 import { openLibraryDb, type Db } from '../src/db/connection.js';
 import { createJob, getJob, initJobsDb } from '../src/db/jobs/jobs.js';
-import { getLibraryMeta } from '../src/db/library/bootstrap.js';
+import { catalogReadCompleted, getLibraryMeta } from '../src/db/library/bootstrap.js';
 import { libraryWrite } from '../src/db/library/write.js';
 import {
   clearChangedSinceRanking,
@@ -475,6 +475,15 @@ describe('catalog_sync handler', () => {
     expect(syncedImages()).toHaveLength(2);
   });
 
+  it('records that the catalog has been read to its end, so its photo count stops growing', async () => {
+    makeFakeCatalog(lrcatPath, [{ id: 1, baseName: 'a' }]);
+    expect(withLibrary((db) => catalogReadCompleted(db))).toBe(false);
+
+    await runJob();
+
+    expect(withLibrary((db) => catalogReadCompleted(db))).toBe(true);
+  });
+
   it('takes the catalog path from the job metadata over config.yaml', async () => {
     const other = join(dir, 'Other.lrcat');
     makeFakeCatalog(lrcatPath, [{ id: 1, baseName: 'from-config' }]);
@@ -491,7 +500,7 @@ describe('catalog_sync handler', () => {
     const job = await runJob();
 
     expect(job.status).toBe('failed');
-    expect(job.error).toBe('No catalog path configured. Set catalog_path in config.yaml.');
+    expect(job.error).toBe('No folder or Lightroom catalog is chosen yet. Choose where your photos are in Settings.');
     expect(job.error_severity).toBe('warning');
   });
 

@@ -26,8 +26,10 @@ LEFT JOIN (
     SELECT
         s1.image_key,
         s1.score AS best_score,
-        s1.perspective_slug AS best_perspective_slug
+        s1.perspective_slug AS best_perspective_slug,
+        p.display_name AS best_perspective_name
     FROM image_scores s1
+    LEFT JOIN perspectives p ON p.slug = s1.perspective_slug
     WHERE s1.image_type = 'catalog' AND s1.is_current = 1
       AND ${BEST_SCORE_TIEBREAK_PREDICATE}
 ) best_s ON best_s.image_key = i.key
@@ -35,21 +37,23 @@ LEFT JOIN (
 
 export const CATALOG_BEST_SCORE_SELECT_COLS =
   'best_s.best_score AS catalog_perspective_score, ' +
-  'best_s.best_perspective_slug AS catalog_score_perspective';
+  'best_s.best_perspective_slug AS catalog_score_perspective, ' +
+  'best_s.best_perspective_name AS catalog_score_perspective_name';
 
 /**
- * `[max current score, winning perspective slug]` for a catalog image, or
- * `[null, null]` when it has no current catalog score.
+ * `[max current score, winning perspective slug, its display name]` for a catalog image, or
+ * `[null, null, null]` when it has no current catalog score.
  */
 export function getBestCurrentCatalogScore(
   db: Db,
   imageKey: string,
-): [number | null, string | null] {
+): [number | null, string | null, string | null] {
   const row = db
     .prepare(
       `
-        SELECT s1.score, s1.perspective_slug
+        SELECT s1.score, s1.perspective_slug, p.display_name
         FROM image_scores s1
+        LEFT JOIN perspectives p ON p.slug = s1.perspective_slug
         WHERE s1.image_key = ?
           AND s1.image_type = 'catalog'
           AND s1.is_current = 1
@@ -57,7 +61,7 @@ export function getBestCurrentCatalogScore(
         LIMIT 1
         `,
     )
-    .get(imageKey) as { score: number; perspective_slug: string } | undefined;
-  if (!row) return [null, null];
-  return [Math.trunc(row.score), String(row.perspective_slug)];
+    .get(imageKey) as { score: number; perspective_slug: string; display_name: string | null } | undefined;
+  if (!row) return [null, null, null];
+  return [Math.trunc(row.score), String(row.perspective_slug), row.display_name];
 }

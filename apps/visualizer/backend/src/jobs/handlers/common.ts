@@ -6,10 +6,14 @@ import type { JobLogLevel } from '../../db/jobs/jobs.js';
 import { upgradeLibrarySchema } from '../../db/library/bootstrap.js';
 import { loadCullVerdictsForKeys } from '../../db/library/cull-verdicts.js';
 import { addDecision, emptyVerdictTally, type VerdictTally } from '../../cull/verdict-tally.js';
-import { CullingStageError } from '../../cull/stage-models.js';
+import { config, loadLibraryConfig } from '../../config.js';
+import { CullingStageError, StageCallError } from '../../cull/stage-models.js';
+import type { AiFailure, AiFailureLayer } from '../../providers/ai-failure.js';
 import { AuthenticationError, InvalidRequestError } from '../../providers/errors.js';
+import { THIS_APP_ENDPOINT } from '../../systemone/client.js';
 import type { AnalyzeStage } from '../checkpoint.js';
 import { requireLibraryDb } from '../library-db.js';
+import { CullingModelPreparingError, RunInterruptedError } from '../interruption.js';
 import type { ErrorSeverity, JobRunner } from '../runner.js';
 
 /**
@@ -51,6 +55,51 @@ export async function withLibraryDb<T>(path: string, fn: (db: Db) => Promise<T>)
  * filesystem refusing the process, and a write attempted against a catalog
  * Lightroom Classic still holds open.
  */
+const CULLING_LAYER: Partial<Record<string, AiFailureLayer>> = {
+  down: 'address',
+  refused: 'key',
+  not_listed: 'model',
+  http: 'answer',
+  malformed: 'answer',
+};
+
+/**
+ * A culling stage whose model failed, as the AI failure the stopped run names. A stage that is
+ * not set up (no model, no questions, parked or removed provider) is not one.
+ */
+export function cullingModelFailure(e: unknown): AiFailure | null {
+  if (!(e instanceof CullingStageError) && !(e instanceof StageCallError)) return null;
+  const layer = CULLING_LAYER[e.failure];
+  if (!layer) return null;
+  const stage = loadLibraryConfig(config.LT_CONFIG_YAML).cullingModels[e.stage];
+  return {
+    layer,
+    detail: e.message.slice(0, 500),
+    provider_id: stage.endpoint && stage.endpoint !== THIS_APP_ENDPOINT ? stage.endpoint : null,
+    model: stage.model || null,
+    retry_after_s: null,
+    stage: e.stage,
+  };
+}
+
+/** Settle a batch job that threw: pause or wait on an AI helper failure, else fail it. */
+export function settleJobError(runner: JobRunner, jobId: string, e: unknown): void {
+  if (e instanceof RunInterruptedError) {
+    runner.interruptJob(jobId, e.failure);
+    return;
+  }
+  if (e instanceof CullingModelPreparingError) {
+    runner.waitForCullingModel(jobId, e.model);
+    return;
+  }
+  const culling = cullingModelFailure(e);
+  if (culling) {
+    runner.failJobOnAiFailure(jobId, culling, (e as Error).message, failureSeverityFromError(e));
+    return;
+  }
+  runner.failJob(jobId, e instanceof Error ? e.message : String(e), failureSeverityFromError(e));
+}
+
 export function failureSeverityFromError(e: unknown): ErrorSeverity {
   if (e instanceof AuthenticationError || e instanceof InvalidRequestError || e instanceof CullingStageError) {
     return 'warning';
@@ -238,6 +287,8 @@ export interface PassContext {
   logPrefix: string;
   settle: 'job' | 'stage';
   checkpoint: PassCheckpoint;
+  /** True when the pass should stop and give way to a run waiting for it; the pass queues its job again. */
+  shouldYield?: () => boolean;
 }
 
 /** A pass that is the whole job: the full bar, no prefix, its own checkpoint. */
@@ -333,6 +384,23 @@ export interface CatalogSelectionOptions {
   undescribedOnly: boolean;
   /** Skip frames the detector called void, unless the user overrode it. */
   excludeVoidSubstance?: boolean;
+  /** Only photos stored under this folder, at any depth. */
+  folder?: string | null;
+}
+
+/** The folder a job is scoped to (`metadata.folder`), or null for the whole catalog. */
+export function resolveFolderScope(metadata: Record<string, unknown>): string | null {
+  const raw = metadata['folder'];
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim().replace(/[\\/]+$/, '');
+  return trimmed === '' ? null : trimmed;
+}
+
+/** SQL and params narrowing `i.filepath` to `folder` and everything below it. */
+function folderCondition(folder: string): { sql: string; params: unknown[] } {
+  const sep = folder.includes('\\') && !folder.includes('/') ? '\\' : '/';
+  const prefix = `${folder}${sep}`;
+  return { sql: 'substr(i.filepath, 1, ?) = ?', params: [prefix.length, prefix] };
 }
 
 /** Newest first, undated last — the order the UI lists the catalog in. */
@@ -368,11 +436,28 @@ export function selectCatalogKeys(
     conditions.push('i.rating >= ?');
     params.push(opts.minRating);
   }
+  if (opts.folder) {
+    const f = folderCondition(opts.folder);
+    conditions.push(f.sql);
+    params.push(...f.params);
+  }
 
   sql += ` AND ${conditions.join(' AND ')}${CATALOG_SELECTION_ORDER}`;
   const rows = db.prepare(sql).all(...(params as never[])) as { key: string }[];
   return rows.map((r) => [r.key, 'catalog']);
 }
+
+/** Photos (not videos) taken in the last `days` days, newest first. */
+export function keysTakenInLastDays(db: Db, days: number): string[] {
+  const rows = db
+    .prepare(`SELECT i.key AS key FROM images i WHERE i.date_taken >= date('now', ?) AND ${CATALOG_NOT_VIDEO_SQL}
+      ORDER BY i.date_taken DESC`)
+    .all(`-${days} days`) as { key: string }[];
+  return rows.map((r) => r.key);
+}
+
+/** Job metadata: the run's photos are the ones taken in the last N days, chosen when it records them. */
+export const TAKEN_IN_LAST_DAYS_META_KEY = 'taken_in_last_days';
 
 /** Narrow a job to explicit catalog keys (send-by-hand and similar). */
 export function selectionFromImageKeys(db: Db, keys: readonly string[]): [string, string][] {
@@ -415,6 +500,11 @@ export function selectCatalogKeysMissingVisualTags(
   if (opts.minRating !== null) {
     conditions.push('i.rating >= ?');
     params.push(opts.minRating);
+  }
+  if (opts.folder) {
+    const f = folderCondition(opts.folder);
+    conditions.push(f.sql);
+    params.push(...f.params);
   }
 
   const sql =

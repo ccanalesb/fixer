@@ -7,10 +7,11 @@
  */
 import {
   asMetadata,
-  failureSeverityFromError,
+  settleJobError,
   OWN_JOB,
   readIntOrNull,
   resolveDateWindow,
+  resolveFolderScope,
   resolveLibraryDbOrFail,
   selectCatalogKeys,
   withLibraryDb,
@@ -51,14 +52,19 @@ export async function handleBatchCullPhotosBeforeScoring(
           months,
           year,
           minRating,
+          folder: resolveFolderScope(metadata),
           undescribedOnly: false,
           excludeVoidSubstance: true,
         });
         imageKeys = selectKeysWithScoreWork(db, metadata, selection);
       }
-      await runCullPass(runner, jobId, metadata, db, OWN_JOB, imageKeys?.length ? { imageKeys } : {});
+      const force = Boolean(metadata['force_cull']);
+      await runCullPass(runner, jobId, metadata, db, OWN_JOB, {
+        ...(imageKeys?.length ? { imageKeys } : {}),
+        ...(force ? { force } : {}),
+      });
     });
   } catch (e) {
-    runner.failJob(jobId, e instanceof Error ? e.message : String(e), failureSeverityFromError(e));
+    settleJobError(runner, jobId, e);
   }
 }

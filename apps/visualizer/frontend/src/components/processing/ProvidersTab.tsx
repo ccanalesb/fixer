@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useQuery, keys, providersChanged } from '../../data';
 import {
@@ -17,6 +17,7 @@ import {
 import type { CreateSystemOneProviderPayload } from '../providers/AddSystemOneProviderCard';
 import type { ProviderEditValues } from '../providers/ProviderEditForm';
 import { THIS_APP_SECTION_ID } from '../../constants/strings';
+import { useScrollToId } from '../../hooks/useScrollToId';
 
 export function ProvidersTab() {
   const bundle = useQuery(
@@ -79,6 +80,8 @@ export function ProvidersTab() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [modelCache, setModelCache] = useState<Record<string, ProviderModel[]>>({});
   const [testingId, setTestingId] = useState<string | null>(null);
+  const [checkingIds, setCheckingIds] = useState<ReadonlySet<string>>(() => new Set());
+  const checkedOnOpen = useRef(false);
   const [defaultsNotice, setDefaultsNotice] = useState<string | null>(null);
   const [removeTargetId, setRemoveTargetId] = useState<string | null>(null);
   const [removeBusy, setRemoveBusy] = useState(false);
@@ -87,11 +90,7 @@ export function ProvidersTab() {
   >({});
 
   const { hash } = useLocation();
-  useEffect(() => {
-    if (hash === '#system-one-providers' || hash === `#${THIS_APP_SECTION_ID}`) {
-      document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  }, [hash, providers]);
+  useScrollToId(hash === '#system-one-providers' || hash === `#${THIS_APP_SECTION_ID}` ? hash.slice(1) : null);
 
   useEffect(() => {
     let cancelled = false;
@@ -116,6 +115,25 @@ export function ProvidersTab() {
       cancelled = true;
     };
   }, [systemOneProviders]);
+
+  // A server that answered when it was added may be down now: ask each one in use again on opening.
+  useEffect(() => {
+    if (checkedOnOpen.current || providers.length === 0) return;
+    checkedOnOpen.current = true;
+    const ids = providers.filter(p => p.enabled).map(p => p.id);
+    setCheckingIds(new Set(ids));
+    for (const id of ids) {
+      ProvidersAPI.probe(id)
+        .catch(() => {})
+        .finally(() =>
+          setCheckingIds(previous => {
+            const next = new Set(previous);
+            next.delete(id);
+            return next;
+          }),
+        );
+    }
+  }, [providers]);
 
   useEffect(() => {
     for (const provider of providers) {
@@ -283,6 +301,7 @@ export function ProvidersTab() {
         providers={openAiProviders}
         expandedId={expandedId}
         testingId={testingId}
+        checkingIds={checkingIds}
         onToggle={id => setExpandedId(previous => (previous === id ? null : id))}
         onCreate={handleCreateOpenAi}
         onSaveProvider={handleSaveProvider}
@@ -309,6 +328,7 @@ export function ProvidersTab() {
         scoreForecastUsesThisApp={thisAppTaskUsage.scoreForecast}
         expandedId={expandedId}
         testingId={testingId}
+        checkingIds={checkingIds}
         addressImpactByProvider={addressImpactByProvider}
         onToggle={id => setExpandedId(previous => (previous === id ? null : id))}
         onCreate={handleCreateSystemOne}

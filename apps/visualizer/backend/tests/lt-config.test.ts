@@ -210,7 +210,7 @@ describe('PUT /api/config/catalog', () => {
   });
 
   it.each([
-    [{ catalog_path: '/nope/missing.lrcat', change: 'switch' }, 'catalog_path must be an existing file'],
+    [{ catalog_path: '/nope/missing.lrcat', change: 'switch' }, "Fixer can't find the Lightroom catalog /nope/missing.lrcat. Check the path, or that the drive it is on is connected."],
   ])('rejects %j with a 400', async (body, message) => {
     const res = await put('/api/config/catalog', body);
     expect(res.status).toBe(400);
@@ -322,14 +322,14 @@ describe('POST /api/config/catalog/change-preview', () => {
     writeFileSync(cfgPath, 'catalog_path: /old.lrcat\n');
     const res = await postChangePreview('/nope/missing.lrcat');
     expect(res.status).toBe(400);
-    expect(await json(res)).toEqual({ error: 'catalog_path must be an existing file' });
+    expect(await json(res)).toEqual({ error: "Fixer can't find the Lightroom catalog /nope/missing.lrcat. Check the path, or that the drive it is on is connected." });
   });
 
   it('returns 400 when the folder path does not exist', async () => {
     writeFileSync(cfgPath, 'catalog_path: /old.lrcat\n');
     const res = await postChangePreview('/nope/missing-folder');
     expect(res.status).toBe(400);
-    expect(await json(res)).toEqual({ error: 'catalog_path must be an existing folder' });
+    expect(await json(res)).toEqual({ error: "Fixer can't find the folder /nope/missing-folder. Check the path, or that the drive it is on is connected." });
   });
 });
 

@@ -59,7 +59,7 @@ export function isClipModelOnDisk(): boolean {
   return existsSync(clipModelOnnxPath());
 }
 
-/** Job Queue copy while the Hub file streams in. */
+/** Activity copy while the Hub file streams in. */
 export function formatClipModelDownloadStep(loaded: number, total: number): string {
   const loadedMb = Math.min(Math.round(loaded / 1_000_000), CLIP_MODEL_PROGRESS_TOTAL_MB);
   const totalMb =

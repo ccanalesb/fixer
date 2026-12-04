@@ -3,7 +3,7 @@
  * CLIP stubbed.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
@@ -12,10 +12,19 @@ import { makeFakeCatalog } from './helpers/fake-catalog.js';
 import { LibraryFixture } from './helpers/library-fixture.js';
 import { CATALOG_KIND_META_KEY, CATALOG_PATH_META_KEY } from '../src/catalog-library.js';
 import type { Db } from '../src/db/connection.js';
-import { createJob, getJob, initJobsDb, updateJobStatus } from '../src/db/jobs/jobs.js';
+import { createJob, getJob, getPendingJobs, initJobsDb, updateJobStatus, type JobRow } from '../src/db/jobs/jobs.js';
 import { JobRunner } from '../src/jobs/runner.js';
-import { tick } from '../src/jobs/processor.js';
-import type { CatalogCacheBuildResult } from '../src/jobs/handlers/catalog-cache.js';
+import {
+  RESUMED_AFTER_RESTART_META_KEY,
+  inQueueOrder,
+  recoverOrphanedJobs,
+  tick,
+} from '../src/jobs/processor.js';
+import {
+  SOURCE_UNAVAILABLE_META_KEY,
+  sourceUnavailableMessage,
+  type CatalogCacheBuildResult,
+} from '../src/jobs/handlers/catalog-cache.js';
 
 /** Hoisted so the `vi.mock` factory can close over it. */
 const enc = vi.hoisted(() => ({
@@ -41,6 +50,24 @@ vi.mock('../src/imaging/clip-embed.js', async (importOriginal) => {
         // Identical vectors, so every pair is a perfect match and the similarity
         // stage has something to group.
         return new Float32Array(512).fill(1);
+      }),
+  };
+});
+
+/** Runs each time a folder sync reports progress, which it does after storing each batch it read. */
+const folderSync = vi.hoisted(() => ({ onProgress: null as null | (() => void) }));
+
+vi.mock('../src/folder/sync.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/folder/sync.js')>();
+  return {
+    ...actual,
+    syncFolderCatalog: (...[root, db, opts = {}]: Parameters<typeof actual.syncFolderCatalog>) =>
+      actual.syncFolderCatalog(root, db, {
+        ...opts,
+        progress: (pct, message) => {
+          opts.progress?.(pct, message);
+          folderSync.onProgress?.();
+        },
       }),
   };
 });
@@ -107,6 +134,7 @@ beforeEach(() => {
   enc.paths = [];
   enc.onEncode = null;
   enc.modelLoadFails = false;
+  folderSync.onProgress = null;
   process.env.DATABASE_PATH = jobsDbPath;
   writeFileSync(
     cfgPath,
@@ -282,14 +310,14 @@ describe('the catalog_cache_build handler', () => {
     expect(job.status).toBe('completed');
     expect(result(job).sync).toEqual({
       skipped: true,
-      error: 'No catalog path configured. Set catalog_path in config.yaml.',
+      error: 'No folder or Lightroom catalog is chosen yet. Choose where your photos are in Settings.',
       added: 0,
       stale: 0,
     });
     expect(result(job).embed.embedded).toBe(1);
     expect(banners(job)).toContain(
       '[catalog-cache-build] stage=sync status=complete added=0 stale=0 locking_mode=unknown ' +
-        'error=No catalog path configured. Set catalog_path in config.yaml.',
+        'error=No folder or Lightroom catalog is chosen yet. Choose where your photos are in Settings.',
     );
   });
 
@@ -391,3 +419,162 @@ function withCancelledJob(): void {
     db.close();
   }
 }
+
+describe('a build interrupted by quitting Fixer', () => {
+  it('is re-queued on the next start and goes on from the stage it was in', async () => {
+    await seedCatalogBursts();
+    // The checkpoint as it stands while previews are being made, i.e. when Fixer quit.
+    let midEmbed: unknown = null;
+    await withJobsDb(async (db) => {
+      const jobId = createJob(db, 'catalog_cache_build', {});
+      enc.onEncode = () => {
+        midEmbed ??= structuredClone(getJob(db, jobId, { logsLimit: 0 })!.metadata['checkpoint']);
+      };
+      await tick(db, new JobRunner(db));
+    });
+    enc.onEncode = null;
+    // Half the previews were not made before the quit.
+    fx.withDb((db) =>
+      db.exec("DELETE FROM image_clip_embeddings WHERE image_key IN (SELECT image_key FROM image_clip_embeddings LIMIT 2)"),
+    );
+
+    const job = await withJobsDb(async (db) => {
+      const jobId = createJob(db, 'catalog_cache_build', { checkpoint: midEmbed });
+      updateJobStatus(db, jobId, 'running');
+
+      expect(recoverOrphanedJobs(db)).toEqual([jobId]);
+      const queued = getJob(db, jobId)!;
+      expect(queued.status).toBe('pending');
+      expect(queued.metadata[RESUMED_AFTER_RESTART_META_KEY]).toEqual(expect.any(String));
+
+      await tick(db, new JobRunner(db));
+      return getJob(db, jobId)!;
+    });
+
+    expect(job.status).toBe('completed');
+    // The sync it had finished is not run again: its result is the one from before the quit.
+    expect(banners(job)).toContain(
+      '[catalog-cache-build] stage=sync status=resumed already done before the restart',
+    );
+    expect(banners(job)).not.toContain('[catalog-cache-build] stage=sync status=start');
+    expect(result(job).sync.added).toBe(4);
+    // The stage it was in only does what it had left.
+    expect(result(job).embed.embedded).toBe(2);
+    expect(countOf('image_clip_embeddings')).toBe(4);
+    expect(job.metadata['checkpoint']).toBeNull();
+  });
+});
+
+describe('a build whose photos are on a disconnected drive', () => {
+  it('stops naming the path, and keeps the photos already read', async () => {
+    const gone = join(dir, 'Volumes', 'Photos');
+    writeFileSync(cfgPath, stringifyYaml({ catalog_path: gone, vision_cache_dir: join(dir, 'vision') }));
+    await writePhoto('already.jpg');
+    fx.addImage({
+      key: '2024-06-01_already.jpg',
+      date_taken: '2024-06-01T12:00:00',
+      filepath: join(photoDir, 'already.jpg'),
+    });
+
+    const job = await runChain();
+
+    expect(job.status).toBe('failed');
+    expect(job.error).toBe(sourceUnavailableMessage(gone));
+    expect(job.error).toContain(gone);
+    expect(job.error_severity).toBe('warning');
+    expect(job.metadata[SOURCE_UNAVAILABLE_META_KEY]).toBe(gone);
+    expect(banners(job).some((m) => m.includes('stage=embed'))).toBe(false);
+    expect(countOf('images')).toBe(1);
+  });
+
+  it('runs again once the drive is back, without the old stop on it', async () => {
+    const photos = join(dir, 'Photos');
+    writeFileSync(cfgPath, stringifyYaml({ catalog_path: photos, vision_cache_dir: join(dir, 'vision') }));
+
+    const job = await withJobsDb(async (db) => {
+      const jobId = createJob(db, 'catalog_cache_build', { [SOURCE_UNAVAILABLE_META_KEY]: photos });
+      mkdirSync(photos);
+      await tick(db, new JobRunner(db));
+      return getJob(db, jobId)!;
+    });
+
+    expect(job.status).toBe('completed');
+    expect(job.metadata[SOURCE_UNAVAILABLE_META_KEY]).toBeUndefined();
+  });
+
+  it('stops naming the folder when it disappears while being read, keeping what was read', async () => {
+    const photos = join(dir, 'Photos');
+    mkdirSync(photos);
+    for (let i = 0; i < 65; i += 1) {
+      writeFileSync(join(photos, `IMG_${String(i).padStart(2, '0')}.jpg`), 'fake-jpeg');
+    }
+    writeFileSync(cfgPath, stringifyYaml({ catalog_path: photos, vision_cache_dir: join(dir, 'vision') }));
+    folderSync.onProgress = () => {
+      folderSync.onProgress = null;
+      renameSync(photos, join(dir, 'Photos-off'));
+    };
+
+    const job = await runChain();
+
+    expect(job.status).toBe('failed');
+    expect(job.error).toBe(sourceUnavailableMessage(photos));
+    expect(job.metadata[SOURCE_UNAVAILABLE_META_KEY]).toBe(photos);
+    expect(banners(job).some((m) => m.includes('stage=embed'))).toBe(false);
+    expect(countOf('images')).toBe(64);
+  }, 60_000);
+
+  it('stops naming the folder when it disappears while previews are made', async () => {
+    const photos = join(dir, 'Photos');
+    mkdirSync(photos);
+    photoDir = photos;
+    await writePhoto('one.jpg');
+    await writePhoto('two.jpg');
+    writeFileSync(cfgPath, stringifyYaml({ catalog_path: photos, vision_cache_dir: join(dir, 'vision') }));
+    enc.onEncode = () => {
+      enc.onEncode = null;
+      renameSync(photos, join(dir, 'Photos-off'));
+    };
+
+    const job = await runChain();
+
+    expect(job.status).toBe('failed');
+    expect(job.error).toBe(sourceUnavailableMessage(photos));
+    expect(job.metadata[SOURCE_UNAVAILABLE_META_KEY]).toBe(photos);
+    expect(banners(job).some((m) => m.includes('stage=stack'))).toBe(false);
+    const checkpoint = job.metadata['checkpoint'] as { done: Record<string, unknown> };
+    expect(checkpoint.done['sync']).toBeDefined();
+    expect(checkpoint.done['embed']).toBeUndefined();
+  });
+});
+
+describe('a build while a run is queued', () => {
+  it('gives way to the run, then goes on from where it was without preparing photos again', async () => {
+    await seedCatalogBursts();
+    const job = await withJobsDb(async (db) => {
+      const jobId = createJob(db, 'catalog_cache_build', {});
+      enc.onEncode = () => {
+        if (getPendingJobs(db).length === 0) createJob(db, 'batch_describe', {});
+      };
+      await tick(db, new JobRunner(db));
+      enc.onEncode = null;
+      const gaveWay = getJob(db, jobId)!;
+      expect(gaveWay.status).toBe('pending');
+      expect(logMessages(gaveWay)).toContain('Paused to prepare the photos of a run first; continuing after it');
+      expect(banners(gaveWay)).not.toContain('[catalog-cache-build] stage=stack status=start');
+
+      for (const queued of getPendingJobs(db)) if (queued.id !== jobId) updateJobStatus(db, queued.id, 'cancelled');
+      await tick(db, new JobRunner(db));
+      return getJob(db, jobId)!;
+    });
+
+    expect(job.status).toBe('completed');
+    expect(enc.paths).toHaveLength(4);
+    expect(banners(job)).toContain('[catalog-cache-build] stage=sync status=resumed already done before the restart');
+    expect(countOf('image_stack_members')).toBe(4);
+  });
+
+  it('runs after the runs queued with it', () => {
+    const queued = [{ type: 'catalog_cache_build' }, { type: 'batch_describe' }, { type: 'batch_score' }] as JobRow[];
+    expect(inQueueOrder(queued).map((j) => j.type)).toEqual(['batch_describe', 'batch_score', 'catalog_cache_build']);
+  });
+});

@@ -1,24 +1,38 @@
-import { useState } from 'react'
-import { CullAPI, FrameSubstanceAPI, type CullReviewDetail, type FrameSubstanceResponse } from '../../../services/api'
-import { useQuery } from '../../../data'
+import { Suspense, useState } from 'react'
+import { Link } from 'react-router-dom'
+import {
+  CullAPI,
+  FrameSubstanceAPI,
+  LrWritebackAPI,
+  type CullReviewDetail,
+  type FrameSubstanceResponse,
+} from '../../../services/api'
+import { ErrorBoundary, useQuery } from '../../../data'
 import { keys } from '../../../data/keys'
 import { Button } from '../../ui/Button'
 import { levelHighlightClass } from '../../cull/cullHighlight'
-import { rowSendButtonLabel } from '../../cull/sendLabel'
-import { useCullingGate } from '../../cull/useCullingGate'
+import { criterionName, decisionLabel, decisionReason } from '../../photos/decision'
 import {
-  CULL_AGREE,
-  CULL_AGREED,
-  CULL_FILTERED_BY,
-  CULL_PASS_HINT,
-  CULL_PASS_NO,
-  CULL_PASS_QUESTION,
-  CULL_PASS_YES,
   CULL_SCORE_FORECAST,
-  CULL_SENT_BY_HAND,
-  CULL_SENT_BY_HAND_NOTE,
-  CULL_VERDICT_FILTERED,
-  CULL_VERDICT_PASSED,
+  CULLING_PROFILES_ROUTE,
+  criterionVersionRoute,
+  DECISION_CRITERION_HISTORY,
+  DECISION_CLOSE_CRITERION,
+  DECISION_CRITERION_TEXT_UNKNOWN,
+  DECISION_DECIDED_BY,
+  DECISION_DESCRIPTION_QUEUED,
+  DECISION_DESCRIPTION_WAITS,
+  DECISION_EARLIER_VERSION,
+  DECISION_EDIT_CRITERIA,
+  DECISION_KEEP,
+  DECISION_KEPT_BY_YOU_NOTE,
+  DECISION_OPEN_CRITERION,
+  DECISION_OVERRULED,
+  DECISION_OVERRULE_HINT,
+  DECISION_REASON_PROFILE_LOW_ON,
+  DECISION_SET_ASIDE_ACTION,
+  DECISION_SET_ASIDE_BY_YOU_NOTE,
+  DECISION_WHY,
   FRAME_SUBSTANCE_ADVISORY_LABEL,
   FRAME_SUBSTANCE_LABEL,
   FRAME_SUBSTANCE_OVERRIDE_RESCORE_WARN,
@@ -26,15 +40,19 @@ import {
   FRAME_SUBSTANCE_RESTORED,
   FRAME_SUBSTANCE_STALE,
   IMAGE_DETAILS_PROFILE_READINGS,
+  KEEP_REMOVE_REJECT,
+  KEEP_REMOVE_REJECT_LABEL,
+  KEEP_REMOVE_REJECT_LABEL_FILES,
   SCORE_FORECAST_DOES_NOT_APPLY,
+  SCORE_FORECAST_QUESTIONS_ROUTE,
 } from '../../../constants/strings'
 import { ActionArea, ActionRow, BlockHeading, StatusBlock } from '../detail-blocks'
+import { WritePreviewDialog } from '../../lightroom/WritePreviewDialog'
+import { fetchWritebackReadout } from './writebackReadout'
 import { frameHeldBack, frameSaysNothing, frameSubstanceQuery, frameVerdictSummary } from './frameSubstance'
 
-const SELECTED_ANSWER_CLASS = '!border-accent !text-accent !bg-accent-light'
-
 function ProfileReadings({ profile }: { profile: CullReviewDetail['profile'] }) {
-  if (profile.level_sets.length === 0) return null
+  if (profile.level_sets.every((s) => s.dimensions.every((d) => d.levels.length === 0))) return null
   return (
     <section>
       <BlockHeading>{IMAGE_DETAILS_PROFILE_READINGS}</BlockHeading>
@@ -98,17 +116,183 @@ function ScoreForecast({ forecast, boldTop }: { forecast: CullReviewDetail['scor
   )
 }
 
-function Verdict({ detail }: { detail: CullReviewDetail }) {
-  if (detail.sent_by_hand) {
-    return <StatusBlock tone="neutral" title={CULL_SENT_BY_HAND}>{CULL_SENT_BY_HAND_NOTE}</StatusBlock>
+/** The reason in words; a culling profile names the aspects that scored low. */
+function reasonFor(detail: CullReviewDetail): string {
+  if (detail.decided_by === 'culling_profile') {
+    const low = new Set<string>()
+    for (const set of detail.profile.level_sets) {
+      for (const dim of set.dimensions) if (dim.levels.some((lv) => lv.fails)) low.add(dim.name)
+    }
+    if (low.size > 0) return DECISION_REASON_PROFILE_LOW_ON(detail.decided_by_profile ?? null, [...low])
   }
-  if (detail.verdict === 'passed') {
-    return <StatusBlock tone="success" title={CULL_VERDICT_PASSED} />
-  }
+  return decisionReason(detail)
+}
+
+function Criterion({ criterion }: { criterion: NonNullable<CullReviewDetail['criterion']> }) {
+  const [open, setOpen] = useState(false)
+  const name = criterionName(criterion)
+  const editRoute = criterion.kind === 'score_forecast' ? SCORE_FORECAST_QUESTIONS_ROUTE : CULLING_PROFILES_ROUTE
   return (
-    <StatusBlock tone="warning" title={CULL_VERDICT_FILTERED}>
-      {CULL_FILTERED_BY(detail.filtered_by)}
+    <div className="mt-2 space-y-2">
+      <p className="text-sm text-text-secondary">
+        {DECISION_DECIDED_BY(name)}{' '}
+        <button
+          type="button"
+          className="font-medium text-accent hover:underline"
+          aria-expanded={open}
+          onClick={() => setOpen((o) => !o)}
+        >
+          {open ? DECISION_CLOSE_CRITERION(name) : DECISION_OPEN_CRITERION(name)}
+        </button>
+      </p>
+      {open ? (
+        <section aria-label={name} className="space-y-2 rounded-base border border-border bg-surface p-3 text-sm">
+          <p className="font-medium text-text">{name}</p>
+          {!criterion.is_current ? <p className="text-xs text-warning">{DECISION_EARLIER_VERSION}</p> : null}
+          {criterion.questions.length === 0 ? (
+            <p className="text-text-tertiary">{DECISION_CRITERION_TEXT_UNKNOWN}</p>
+          ) : (
+            <dl className="space-y-2">
+              {criterion.questions.map((q) => (
+                <div key={q.name}>
+                  <dt className="font-medium text-text">{q.name}</dt>
+                  <dd className="text-text-secondary">{q.text}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          <div className="flex flex-wrap gap-3">
+            <Link to={editRoute} className="inline-block text-xs font-medium text-accent hover:underline">
+              {DECISION_EDIT_CRITERIA}
+            </Link>
+            <Link
+              to={criterionVersionRoute(criterion.kind === 'score_forecast' ? 'forecast' : 'culling_profile', criterion.subject, criterion.version)}
+              className="inline-block text-xs font-medium text-accent hover:underline"
+            >
+              {DECISION_CRITERION_HISTORY(criterion.version)}
+            </Link>
+          </div>
+        </section>
+      ) : null}
+    </div>
+  )
+}
+
+function Decision({ detail }: { detail: CullReviewDetail }) {
+  const tone = detail.decision === 'kept' ? 'success' : detail.decision === 'set_aside' ? 'warning' : 'neutral'
+  return (
+    <StatusBlock tone={tone} title={decisionLabel(detail)}>
+      <p>
+        <span className="sr-only">{DECISION_WHY}: </span>
+        {reasonFor(detail)}
+      </p>
+      {detail.criterion ? <Criterion criterion={detail.criterion} /> : null}
     </StatusBlock>
+  )
+}
+
+/**
+ * Kept by you on a photo that still has the reject Fixer wrote: offer to remove it,
+ * through the same preview as every write.
+ */
+function RemoveFixerReject({ imageKey }: { imageKey: string }) {
+  const settings = useQuery(keys.lrWriteback.settings(), () => LrWritebackAPI.getSettings())
+  const readout = useQuery(keys.lrWriteback.readout(imageKey), () => fetchWritebackReadout(imageKey))
+  const [open, setOpen] = useState(false)
+  const [queued, setQueued] = useState(false)
+  const flag = readout.detail?.flag
+  if (!settings.write_reject || !flag?.app_wrote_reject || flag.live_pick !== -1) return null
+  const isFolder = settings.catalog_kind === 'folder'
+  return (
+    <div className="mt-2">
+      <ActionRow label={isFolder ? KEEP_REMOVE_REJECT_LABEL_FILES : KEEP_REMOVE_REJECT_LABEL}>
+        <Button type="button" size="sm" variant="secondary" disabled={queued} onClick={() => setOpen(true)}>
+          {KEEP_REMOVE_REJECT}
+        </Button>
+      </ActionRow>
+      {open ? (
+        <WritePreviewDialog
+          scope={{ image_keys: [imageKey], kinds: ['reject'] }}
+          catalogKind={settings.catalog_kind}
+          onCancel={() => setOpen(false)}
+          onWritten={() => {
+            setOpen(false)
+            setQueued(true)
+          }}
+        />
+      ) : null}
+    </div>
+  )
+}
+
+/** Keep and Set aside, in any AI state. */
+function DecisionActions({ imageKey, detail }: { imageKey: string; detail: CullReviewDetail }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [queued, setQueued] = useState<boolean | null>(null)
+  const byYou = detail.decided_by === 'you'
+  const keptByYou = byYou && detail.decision === 'kept'
+  const setAsideByYou = byYou && detail.decision === 'set_aside'
+
+  const run = async (to: 'keep' | 'set_aside') => {
+    setBusy(true)
+    setError(null)
+    try {
+      if (to === 'keep') {
+        const r = await CullAPI.keepPhotos([imageKey])
+        setQueued(r.job_id !== null && r.waiting_for_ai_helper === 0)
+      } else {
+        await CullAPI.setAsidePhotos([imageKey])
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div>
+      <ActionRow label={byYou ? DECISION_OVERRULED : DECISION_OVERRULE_HINT}>
+        <Button
+          type="button"
+          size="sm"
+          variant={detail.decision === 'kept' ? 'secondary' : 'primary'}
+          disabled={busy || keptByYou}
+          onClick={() => void run('keep')}
+        >
+          {DECISION_KEEP}
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          disabled={busy || setAsideByYou}
+          onClick={() => void run('set_aside')}
+        >
+          {DECISION_SET_ASIDE_ACTION}
+        </Button>
+      </ActionRow>
+      {keptByYou ? (
+        <p className="mt-2 text-sm text-text-secondary">
+          {DECISION_KEPT_BY_YOU_NOTE}
+          {detail.needs_send_work ? <> {queued ? DECISION_DESCRIPTION_QUEUED : DECISION_DESCRIPTION_WAITS}</> : null}
+        </p>
+      ) : null}
+      {keptByYou ? (
+        <ErrorBoundary fallback={() => null}>
+          <Suspense fallback={null}>
+            <RemoveFixerReject imageKey={imageKey} />
+          </Suspense>
+        </ErrorBoundary>
+      ) : null}
+      {setAsideByYou ? <p className="mt-2 text-sm text-text-secondary">{DECISION_SET_ASIDE_BY_YOU_NOTE}</p> : null}
+      {error ? (
+        <p className="mt-2 text-sm text-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </div>
   )
 }
 
@@ -132,18 +316,8 @@ function FrameStatus({ frame }: { frame: FrameSubstanceResponse }) {
 
 function CullingTabContent({ imageKey, detail }: { imageKey: string; detail: CullReviewDetail | null }) {
   const frame = useQuery(...frameSubstanceQuery(imageKey))
-  const { run: runCullingGate, dialog: cullingDialog } = useCullingGate()
   const [frameBusy, setFrameBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-
-  const act = async (fn: () => Promise<unknown>) => {
-    setError(null)
-    try {
-      await fn()
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
-    }
-  }
 
   const toggleFrameOverride = async () => {
     setError(null)
@@ -160,74 +334,16 @@ function CullingTabContent({ imageKey, detail }: { imageKey: string; detail: Cul
 
   const showFrame = !frameSaysNothing(frame)
   const showRestore = frame.flagged || frame.has_override
-  const askVerdict = detail && !detail.sent_by_hand
-  const answeredNo = detail?.user_actions.some((a) => a.action === 'should_have_been_filtered') ?? false
-  const agreed = detail?.user_actions.some((a) => a.action === 'agrees_with_filter') ?? false
-  const sendLabel = detail
-    ? rowSendButtonLabel({ completion: detail.completion, needs_send_work: detail.needs_send_work })
-    : null
 
   return (
     <>
-      {detail ? <Verdict detail={detail} /> : null}
+      {detail ? <Decision detail={detail} /> : null}
       {showFrame ? <FrameStatus frame={frame} /> : null}
       {detail ? <ProfileReadings profile={detail.profile} /> : null}
       {detail ? <ScoreForecast forecast={detail.score_forecast} boldTop={detail.verdict === 'passed'} /> : null}
 
       <ActionArea>
-        {askVerdict && detail.verdict === 'passed' ? (
-          <ActionRow label={CULL_PASS_QUESTION} hint={CULL_PASS_HINT}>
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              aria-pressed={!answeredNo}
-              className={answeredNo ? '' : SELECTED_ANSWER_CLASS}
-              onClick={() => answeredNo && void act(() => CullAPI.withdrawShouldHaveBeenFiltered(imageKey))}
-            >
-              {CULL_PASS_YES}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              aria-pressed={answeredNo}
-              className={answeredNo ? SELECTED_ANSWER_CLASS : ''}
-              onClick={() => !answeredNo && void act(() => CullAPI.recordAction(imageKey, 'should_have_been_filtered'))}
-            >
-              {CULL_PASS_NO}
-            </Button>
-          </ActionRow>
-        ) : null}
-        {askVerdict && detail.verdict !== 'passed' ? (
-          <ActionRow label={CULL_PASS_QUESTION}>
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              disabled={agreed}
-              onClick={() => void act(() => CullAPI.recordAction(imageKey, 'agrees_with_filter'))}
-            >
-              {agreed ? CULL_AGREED : CULL_AGREE}
-            </Button>
-            {sendLabel ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="primary"
-                onClick={() =>
-                  void runCullingGate('send', () => CullAPI.sendPhotos([imageKey])).then((result) => {
-                    if (result.status === 'failed') {
-                      setError(result.error instanceof Error ? result.error.message : String(result.error))
-                    }
-                  })
-                }
-              >
-                {sendLabel}
-              </Button>
-            ) : null}
-          </ActionRow>
-        ) : null}
+        {detail ? <DecisionActions key={imageKey} imageKey={imageKey} detail={detail} /> : null}
         {showFrame && showRestore ? (
           <ActionRow
             label={FRAME_SUBSTANCE_LABEL}
@@ -250,7 +366,6 @@ function CullingTabContent({ imageKey, detail }: { imageKey: string; detail: Cul
           </p>
         ) : null}
       </ActionArea>
-      {cullingDialog}
     </>
   )
 }
@@ -260,7 +375,7 @@ function CullingTabWithVerdict(props: { imageKey: string }) {
   return <CullingTabContent {...props} detail={detail} />
 }
 
-/** The culling verdict (in culling views) and the frame substance reading. */
+/** The photo's decision with Keep and Set aside (from Photos), and the frame substance reading. */
 export function CullingTab({ imageKey, showVerdict }: { imageKey: string; showVerdict: boolean }) {
   return showVerdict ? (
     <CullingTabWithVerdict imageKey={imageKey} />

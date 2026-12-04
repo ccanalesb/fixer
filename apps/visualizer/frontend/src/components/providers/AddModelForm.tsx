@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import {
+  PROVIDER_ADD_MODEL_OFFERED,
   PROVIDER_ADD_MODEL_ID_LABEL,
   PROVIDER_ADD_MODEL_NAME_LABEL,
   PROVIDER_ADD_MODEL_VISION_LABEL,
@@ -11,9 +12,11 @@ import { Button } from '../ui/Button';
 
 interface AddModelFormProps {
   onAdd: (model: { id: string; name: string; vision: boolean }) => Promise<void>;
+  /** Model ids the provider's server lists and are not added yet: picking one fills the ID. */
+  offered?: string[];
 }
 
-export function AddModelForm({ onAdd }: AddModelFormProps) {
+export function AddModelForm({ onAdd, offered = [] }: AddModelFormProps) {
   const [modelId, setModelId] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [supportsVision, setSupportsVision] = useState(true);
@@ -23,8 +26,8 @@ export function AddModelForm({ onAdd }: AddModelFormProps) {
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     const trimmedId = modelId.trim();
-    const trimmedName = displayName.trim();
-    if (!trimmedId || !trimmedName || submitting) return;
+    const trimmedName = displayName.trim() || trimmedId;
+    if (!trimmedId || submitting) return;
     setSubmitting(true);
     setSubmitError(null);
     try {
@@ -52,6 +55,27 @@ export function AddModelForm({ onAdd }: AddModelFormProps) {
         <p className="text-sm text-error" role="alert">
           {submitError}
         </p>
+      ) : null}
+      {offered.length > 0 ? (
+        <div>
+          <p className="mb-1 text-xs text-text-secondary">{PROVIDER_ADD_MODEL_OFFERED}</p>
+          <div className="flex flex-wrap gap-2">
+            {offered.map(id => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={modelId.trim() === id}
+                onClick={() => setModelId(id)}
+                disabled={submitting}
+                className={`rounded-base border px-2 py-1 font-mono text-xs ${
+                  modelId.trim() === id ? 'border-accent bg-accent/10 text-text' : 'border-border text-text-secondary hover:bg-surface'
+                }`}
+              >
+                {id}
+              </button>
+            ))}
+          </div>
+        </div>
       ) : null}
       <div className="grid gap-2 sm:grid-cols-2">
         <label className="block text-xs text-text-secondary">

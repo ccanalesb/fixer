@@ -55,6 +55,8 @@ export type {
   FrameSubstanceResponse,
 } from '../types/frameSubstance'
 import type { Job, JobsGetOptions, JobsHealth, JobsListResponse } from '../types/job'
+import type { Run, RunDecision, RunsListResponse } from '../types/run'
+import type { AiHelperTestResult, AiHelpersStatus } from '../types/aiHelpers'
 import type {
   PerspectiveDetail,
   PerspectiveScore,
@@ -164,6 +166,7 @@ export type {
   StackSuggestionAcceptResponse,
   StackSuggestionsResponse,
 }
+export type { AiHelperTestResult, AiHelpersStatus }
 export type {
   DescriptionModel,
   DescriptionModelsResponse,
@@ -333,6 +336,50 @@ export const PerspectivesAPI = {
 
 export const CULLING_JOB_TYPE = 'batch_cull_photos_before_scoring' as const
 
+/** Runs: what Fixer is doing and has done. Stop and Resume are `JobsAPI.cancel` and `JobsAPI.retry`. */
+export const RunsAPI = {
+  list: (params: { state: 'active' | 'past'; limit?: number; offset?: number }) => {
+    const sp = new URLSearchParams({ state: params.state })
+    if (params.limit !== undefined) sp.set('limit', String(params.limit))
+    if (params.offset !== undefined) sp.set('offset', String(params.offset))
+    return request<RunsListResponse>(`/runs/?${sp.toString()}`)
+  },
+
+  get: (id: string) => request<Run>(`/runs/${encodeURIComponent(id)}`),
+
+  /** Retry when the limit resets: the paused run waits and goes on by itself. */
+  waitForLimit: (id: string) =>
+    request<Run>(`/runs/${encodeURIComponent(id)}/wait-for-limit`, { method: 'POST' }),
+
+  /** Switch model for this run, and continue it. */
+  switchModel: (id: string, body: { provider_id: string; model: string }) =>
+    request<Run>(`/runs/${encodeURIComponent(id)}/switch-model`, { method: 'POST', body: JSON.stringify(body) }),
+}
+
+export const AiHelpersAPI = {
+  status: () => request<AiHelpersStatus>('/ai-helpers/'),
+
+  /** Send one photo to the describe model, or to a model being chosen (`save` keeps it only if it answers). */
+  testDescribe: async (body: { provider_id?: string | null; model?: string | null; save?: boolean } = {}) => {
+    const result = await request<AiHelperTestResult>('/ai-helpers/describe/test', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }, 180_000)
+    providersChanged()
+    return result
+  },
+
+  /** Agree to send photos to an online provider, or withdraw it. */
+  setConsent: async (providerId: string, given: boolean) => {
+    const result = await request<Provider>(`/providers/${encodeURIComponent(providerId)}/consent`, {
+      method: 'PUT',
+      body: JSON.stringify({ given }),
+    })
+    providersChanged()
+    return result
+  },
+}
+
 export const JobsAPI = {
   list: (params?: { status?: string; limit?: number; offset?: number }) => {
     const sp = new URLSearchParams()
@@ -479,7 +526,15 @@ export type CatalogListQueryParams = {
   limit?: number
   offset?: number
   cull_catalog?: boolean
-} & Pick<CatalogListQueryFromOpenApi, 'catalog_presence'>
+  kept_by_you?: boolean
+  /** A run's id: only the photos it works on. */
+  run?: string
+  run_decision?: RunDecision
+  /** Only the Worth showing list. */
+  worth_showing?: boolean
+  /** Only the photos this perspective carries in Your style. */
+  strongest_for?: string
+} & Pick<CatalogListQueryFromOpenApi, 'catalog_presence' | 'decision' | 'why'>
 
 function appendCatalogListSearchParams(
   searchParams: URLSearchParams,
@@ -520,6 +575,14 @@ function appendCatalogListSearchParams(
   if (params.offset !== undefined) searchParams.set('offset', String(params.offset))
   if (params.cull_catalog === true) searchParams.set('cull_catalog', 'true')
   if (params.catalog_presence) searchParams.set('catalog_presence', params.catalog_presence)
+  if (params.decision) searchParams.set('decision', params.decision)
+  if (params.why) searchParams.set('why', params.why)
+  if (params.kept_by_you === true) searchParams.set('kept_by_you', 'true')
+  else if (params.kept_by_you === false) searchParams.set('kept_by_you', 'false')
+  if (params.run) searchParams.set('run', params.run)
+  if (params.run_decision) searchParams.set('run_decision', params.run_decision)
+  if (params.worth_showing === true) searchParams.set('worth_showing', 'true')
+  if (params.strongest_for) searchParams.set('strongest_for', params.strongest_for)
 }
 
 export const SystemAPI = {
@@ -932,6 +995,11 @@ export const ProvidersAPI = {
     ),
   listModels: (providerId: string) =>
     request<ProviderModel[]>(`/providers/${providerId}/models`),
+  /** The models the provider's server lists, asked now. */
+  offeredModels: (providerId: string) =>
+    request<components['schemas']['ProviderOfferedModelsResponse']>(
+      `/providers/${encodeURIComponent(providerId)}/models/offered`,
+    ),
   getFallbackOrder: () =>
     request<{ order: string[] }>('/providers/fallback-order'),
   getDefaults: () =>
@@ -1019,37 +1087,28 @@ export const CullAPI = {
   },
   photoDetail: (imageKey: string) =>
     request<CullReviewDetail>(`/cull/photos/${encodeURIComponent(imageKey)}`),
-  recordAction: async (
-    imageKey: string,
-    action: 'sent_by_hand' | 'agrees_with_filter' | 'should_have_been_filtered',
-  ) => {
-    const result = await request<{ ok: boolean }>(
-      `/cull/photos/${encodeURIComponent(imageKey)}/actions`,
-      {
-        method: 'POST',
-        body: JSON.stringify({ action }),
-      },
-    )
+  /** Kept by you, in any AI state; a missing description or score is asked for when an AI helper can read photos. */
+  keepPhotos: async (imageKeys: string[]) => {
+    const result = await request<KeepPhotosResponse>('/cull/photos/keep', {
+      method: 'POST',
+      body: JSON.stringify({ image_keys: imageKeys }),
+    })
     cullingChanged()
     return result
   },
-  withdrawShouldHaveBeenFiltered: async (imageKey: string) => {
-    const result = await request<{ ok: boolean; removed: number }>(
-      `/cull/photos/${encodeURIComponent(imageKey)}/actions/should_have_been_filtered`,
-      { method: 'DELETE' },
-    )
-    cullingChanged()
-    return result
-  },
-  sendPhotos: async (imageKeys: string[]) => {
-    const result = await request<{ sent_by_hand: string[]; job_id: string | null; skipped_complete: number }>(
-      '/cull/photos/send',
-      { method: 'POST', body: JSON.stringify({ image_keys: imageKeys }) },
-    )
+  /** Set aside by you. Nothing is written to Lightroom. */
+  setAsidePhotos: async (imageKeys: string[]) => {
+    const result = await request<{ set_aside: string[] }>('/cull/photos/set-aside', {
+      method: 'POST',
+      body: JSON.stringify({ image_keys: imageKeys }),
+    })
     cullingChanged()
     return result
   },
 }
+
+export type KeepPhotosResponse = { kept: string[]; job_id: string | null; waiting_for_ai_helper: number }
+export type DecidingCriterion = components['schemas']['DecidingCriterion']
 
 export type ScoreForecastQuestion = components['schemas']['ScoreForecastQuestion']
 export type ScoreForecastQuestionsResponse = components['schemas']['ScoreForecastQuestionsResponse']
@@ -1207,9 +1266,104 @@ export const CullingModelsAPI = {
   usable: () => request<CullingModelsUsable>('/culling-models/usable'),
 }
 
+export type WorkRequest = components['schemas']['WorkRequest']
+export type WorkScope = components['schemas']['WorkScope']
+export type WorkPlan = components['schemas']['WorkPlan']
+export type PlanReadiness = components['schemas']['PlanReadiness']
+export type WorkRequestResponse = components['schemas']['WorkRequestResponse']
+export type PhotoFolder = components['schemas']['PhotoFoldersResponse']['folders'][number]
+export type NewShoot = components['schemas']['NewShoot']
+export type ArchiveRest = components['schemas']['ArchiveRestResponse']
+export type RunStage = 'all' | 'cull' | 'describe' | 'score'
+
+/** Review and start: the one way to start work on many photos. */
+export const ReviewAndStartAPI = {
+  /** The draft, else the last run's choices, else Fixer's defaults. */
+  current: () => request<WorkRequestResponse>('/review-and-start'),
+  saveDraft: (body: WorkRequest) =>
+    request<WorkRequestResponse>('/review-and-start/draft', { method: 'PUT', body: JSON.stringify(body) }),
+  discardDraft: () => request<WorkRequestResponse>('/review-and-start/draft', { method: 'DELETE' }),
+  /** Counts, models, readiness and estimate; probes the describe model, so it can take a few seconds. */
+  plan: (body: WorkRequest) =>
+    request<WorkPlan>('/review-and-start/plan', { method: 'POST', body: JSON.stringify(body) }, 30_000),
+  start: (body: WorkRequest, stage: RunStage = 'all') =>
+    request<{ job: Job }>('/review-and-start/start', {
+      method: 'POST',
+      body: JSON.stringify({ request: body, stage }),
+    }, 30_000),
+  folders: () => request<{ folders: PhotoFolder[] }>('/review-and-start/folders'),
+  /** Photos found on sync since the last run, or null. */
+  newShoot: () => request<{ shoot: NewShoot | null }>('/review-and-start/new-shoot'),
+  /** Keep as the draft the last run's choices with the new shoot as the scope. */
+  draftNewShoot: () => request<WorkRequestResponse>('/review-and-start/new-shoot', { method: 'POST' }),
+  /** The last run's choices on the whole archive, and what they would do there. */
+  archiveRest: () =>
+    request<ArchiveRest>('/review-and-start/archive-rest/plan', { method: 'POST' }, 30_000),
+  /** Keep as the draft the last run's choices on the whole archive. */
+  draftArchiveRest: () => request<WorkRequestResponse>('/review-and-start/archive-rest', { method: 'POST' }),
+  /** Keep as the draft photos already checked: decide them again from stored answers, or run again. */
+  draftForCriteria: (body: CriteriaDraftRequest) =>
+    request<WorkRequestResponse>('/review-and-start/draft/criteria', { method: 'POST', body: JSON.stringify(body) }),
+}
+
+export type OnboardingView = components['schemas']['OnboardingResponse']
+export type OnboardingState = components['schemas']['OnboardingState']
+export type OnboardingStep = components['schemas']['OnboardingStep']
+export type OnboardingCapabilities = components['schemas']['OnboardingCapabilities']
+export type OnboardingUpdate = components['schemas']['OnboardingUpdate']
+export type LayaBaseOffer = components['schemas']['LayaBaseOffer']
+export type StartingScope = components['schemas']['StartingScope']
+
+/** Setup on Home: its step and choices, laya-base's offer, and the scopes to start with. */
+export const OnboardingAPI = {
+  get: () => request<OnboardingView>('/onboarding'),
+  update: (body: OnboardingUpdate) =>
+    request<OnboardingView>('/onboarding', { method: 'PUT', body: JSON.stringify(body) }),
+  /** Add laya-base and set aside frames with it; it downloads and is prepared in the background. */
+  acceptLayaBase: () => request<OnboardingView>('/onboarding/laya-base', { method: 'POST' }),
+  scopes: () => request<{ scopes: StartingScope[] }>('/onboarding/scopes'),
+  reopen: (at: 'capabilities' | 'ai' = 'capabilities') =>
+    request<OnboardingView>('/onboarding/reopen', { method: 'POST', body: JSON.stringify({ at }) }),
+  close: () => request<OnboardingView>('/onboarding/close', { method: 'POST' }),
+  start: () => request<{ job: Job }>('/onboarding/start', { method: 'POST' }, 30_000),
+}
+
+export type CriteriaOverview = components['schemas']['CriteriaOverview']
+export type CriteriaProfile = CriteriaOverview['profiles'][number]
+export type CriteriaForecast = CriteriaOverview['forecast']
+export type CriteriaPerspective = CriteriaOverview['perspectives'][number]
+export type CriteriaDraft = components['schemas']['SaveCriteriaRequest']['draft']
+export type CriteriaEffect = components['schemas']['CriteriaEffect']
+export type CriterionHistory = components['schemas']['CriterionHistory']
+export type CriterionVersion = CriterionHistory['versions'][number]
+export type CriteriaMadeUnder = NonNullable<components['schemas']['CriteriaMadeUnder']>
+export type CriterionRef = components['schemas']['CriterionRef']
+export type CriterionKind = components['schemas']['CriterionKind']
+export type CriteriaDraftRequest = components['schemas']['CriteriaDraftRequest']
+
+/** Criteria: culling profiles, the Forecast and perspectives, each saved as a version for the next run. */
+export const CriteriaAPI = {
+  overview: () => request<CriteriaOverview>('/criteria'),
+  history: (kind: CriterionKind, subject: string) =>
+    request<CriterionHistory>(`/criteria/history/${kind}/${encodeURIComponent(subject)}`),
+  /** What the draft would do to the photos checked last; saves nothing. */
+  effect: (draft: CriteriaDraft) =>
+    request<CriteriaEffect>('/criteria/effect', { method: 'POST', body: JSON.stringify({ draft }) }),
+  /** `updateForecast`: a rubric's save also updates the Forecast questions that follow it. */
+  save: (draft: CriteriaDraft, note?: string, updateForecast?: boolean) =>
+    request<components['schemas']['SaveCriteriaResponse']>('/criteria/save', {
+      method: 'POST',
+      body: JSON.stringify({ draft, note, ...(updateForecast ? { update_forecast: true } : {}) }),
+    }),
+}
+
 export type LrWritebackSettingsResponse = components['schemas']['LrWritebackSettingsResponse']
 export type LrWritebackPhotoDetailResponse = components['schemas']['LrWritebackPhotoDetailResponse']
 export type FolderXmpDetailResponse = components['schemas']['FolderXmpDetailResponse']
+export type LrWritebackScope = components['schemas']['LrWritebackScope']
+export type LrWritebackPreview = components['schemas']['LrWritebackPreview']
+export type LrWritebackRunWrites = components['schemas']['LrWritebackRunWrites']
+export type LrWritebackRunUndo = components['schemas']['LrWritebackRunUndo']
 export type LrWritebackTurnOnPreviewResponse =
   paths['/api/cull/lightroom-writeback/turn-on-preview']['get']['responses'][200]['content']['application/json']
 
@@ -1227,10 +1381,36 @@ export const LrWritebackAPI = {
     lightroomWritten()
     return result
   },
-  write: async () => {
+  /** What a write would change; nothing is written. */
+  preview: (scope: LrWritebackScope = {}) =>
+    request<LrWritebackPreview>(
+      '/cull/lightroom-writeback/preview',
+      { method: 'POST', body: JSON.stringify(scope) },
+      60_000,
+    ),
+  /** Queue the write the photographer confirmed from its preview. */
+  write: async (scope: LrWritebackScope = {}) => {
     const result = await request<{ job_id: string }>('/cull/lightroom-writeback/write', {
       method: 'POST',
+      body: JSON.stringify(scope),
     })
+    lightroomWritten()
+    return result
+  },
+  runWrites: (runId: string) =>
+    request<LrWritebackRunWrites>(`/cull/lightroom-writeback/runs/${encodeURIComponent(runId)}`),
+  runUndoPreview: (runId: string) =>
+    request<LrWritebackRunUndo>(
+      `/cull/lightroom-writeback/runs/${encodeURIComponent(runId)}/undo-preview`,
+      undefined,
+      60_000,
+    ),
+  undoRun: async (runId: string) => {
+    const result = await request<LrWritebackRunUndo>(
+      `/cull/lightroom-writeback/runs/${encodeURIComponent(runId)}/undo`,
+      { method: 'POST', body: JSON.stringify({}) },
+      120_000,
+    )
     lightroomWritten()
     return result
   },

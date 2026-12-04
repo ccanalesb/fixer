@@ -1,17 +1,18 @@
 /**
- * What the user said about a cull verdict: sent by hand, agrees with the filter, should have been filtered.
- * Append-only except for withdrawing "should have been filtered", each with the summary it answered — the
- * labels a future retraining reads.
+ * What the user said about a cull verdict: kept by you (`sent_by_hand`), set aside by you, and the older
+ * "agrees with the filter" and "should have been filtered". Append-only except for withdrawing "should
+ * have been filtered", each with the summary it answered — the disagreements a future retraining reads.
  *
- * Sent by hand sticks across stage and pipeline versions: the history, not the summary, is the
- * record, so no re-decide or new version can filter the photo automatically again.
+ * Kept by you and set aside by you stick across stage and pipeline versions: the history, not the
+ * summary, is the record, so no re-decide or new version changes the photo's decision again. The
+ * latest of the two is the photographer's decision.
  */
 import { nowIsoUtc } from '../../utils/datetime.js';
 import type { Db } from '../connection.js';
 import { getCullVerdict } from './cull-verdicts.js';
 import { libraryWrite } from './write.js';
 
-export type CullUserAction = 'sent_by_hand' | 'agrees_with_filter' | 'should_have_been_filtered';
+export type CullUserAction = 'sent_by_hand' | 'set_aside_by_hand' | 'agrees_with_filter' | 'should_have_been_filtered';
 
 export interface CullUserActionRow {
   id: number;
@@ -41,20 +42,22 @@ export function recordCullUserAction(db: Db, imageKey: string, action: CullUserA
       summary?.pipeline_setting_version ?? null,
       JSON.stringify(summary?.stage_version_ids ?? []),
     );
-    if (action !== 'sent_by_hand') return;
+    if (action !== 'sent_by_hand' && action !== 'set_aside_by_hand') return;
     // `sent_by_hand` on the verdict row is written but not read; actions are the record.
+    const kept = action === 'sent_by_hand';
     if (summary) {
       db.prepare(
-        "UPDATE cull_verdicts SET verdict = 'passed', filtered_by = NULL, filtered_by_stage_key = NULL, sent_by_hand = 1, decided_at = ? WHERE image_key = ?",
-      ).run(nowIsoUtc(), imageKey);
+        `UPDATE cull_verdicts SET verdict = ?, filtered_by = NULL, filtered_by_stage_key = NULL, sent_by_hand = ?,
+           decided_at = ? WHERE image_key = ?`,
+      ).run(kept ? 'passed' : 'filtered', kept ? 1 : 0, nowIsoUtc(), imageKey);
     } else {
       const current = db.prepare('SELECT version FROM cull_pipeline_settings WHERE is_current = 1').get() as
         | { version: number }
         | undefined;
       db.prepare(
         `INSERT INTO cull_verdicts (image_key, verdict, sent_by_hand, pipeline_setting_version, decided_at)
-         VALUES (?, 'passed', 1, ?, ?)`,
-      ).run(imageKey, current?.version ?? 0, nowIsoUtc());
+         VALUES (?, ?, ?, ?, ?)`,
+      ).run(imageKey, kept ? 'passed' : 'filtered', kept ? 1 : 0, current?.version ?? 0, nowIsoUtc());
     }
   });
 }

@@ -46,6 +46,15 @@ export class PayloadTooLargeError extends ProviderError {}
 /** 401 / 403 — bad or missing API key. */
 export class AuthenticationError extends ProviderError {}
 
+/** 402 — the account has no credits left, or billing is not set up. */
+export class BillingError extends ProviderError {}
+
+/** 404 — the provider does not offer this model. */
+export class ModelNotFoundError extends ProviderError {}
+
+/** An online provider the photographer has not agreed to send photos to. */
+export class ConsentMissingError extends ProviderError {}
+
 /** 400 — bad model name, or an unsupported input format. */
 export class InvalidRequestError extends ProviderError {}
 
@@ -86,6 +95,9 @@ export function isNotRetryableError(e: unknown): boolean {
   return (
     e instanceof AuthenticationError ||
     e instanceof InvalidRequestError ||
-    e instanceof ProviderConnectionError
+    e instanceof ProviderConnectionError ||
+    e instanceof BillingError ||
+    e instanceof ModelNotFoundError ||
+    e instanceof ConsentMissingError
   );
 }

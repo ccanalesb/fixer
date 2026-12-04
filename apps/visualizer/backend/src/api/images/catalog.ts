@@ -28,6 +28,7 @@ import {
   getSimilarityCandidatesForGroup,
 } from '../../db/library/similarity.js';
 import { batchCullManuallySent } from '../../db/library/cull-review.js';
+import { loadPhotoDecisions } from '../../db/library/photo-decisions.js';
 import { catalogImageStackRowFields } from '../../db/library/stacks.js';
 import { getVisionCachedImage } from '../../db/library/vision-cache.js';
 import { libraryDb, type LibraryEnv } from '../library-db.js';
@@ -57,6 +58,9 @@ import { catalogThumbnailRoots, isPathUnderAllowedRoots } from './common.js';
 import { buildFolderXmpDetail } from '../../folder/xmp-detail.js';
 import { registerFrameSubstanceRoutes } from './frame-substance.js';
 import { parseCatalogListParams, parseCatalogSimilarParams } from './query-params.js';
+import { runPhotoKeysForRun } from '../../runs/run-photos-filter.js';
+import { worthShowingKeys } from '../../identity/suggest-post.js';
+import { lensExemplarKeys } from '../../identity/mirror.js';
 import {
   catalogThumbnailUrl,
   clipSimilarityWhyMatchedLine,
@@ -157,8 +161,24 @@ function listCatalogImages(c: Parameters<Parameters<typeof catalogRoutes.openapi
     queries: (n: string) => c.req.queries(n),
   });
   if (!parsed.ok) return c.json({ error: parsed.error }, 400);
-  const { filters, scorePerspectiveRaw, sortByScore, sortByDate, limitRaw, offsetRaw } =
-    parsed.value;
+  const {
+    filters,
+    scorePerspectiveRaw,
+    sortByScore,
+    sortByDate,
+    worthShowing,
+    strongestForRaw,
+    limitRaw,
+    offsetRaw,
+    runId,
+    runDecision,
+  } = parsed.value;
+
+  if (runId !== null) {
+    const keys = runPhotoKeysForRun(db, runId, runDecision);
+    if (keys === null) return c.json({ error: 'Run not found' }, 404);
+    filters.onlyKeys = keys;
+  }
 
   const sp = validateScorePerspectiveExists(db, scorePerspectiveRaw || null);
   if (sp.error) return c.json({ error: sp.error }, 400);
@@ -174,22 +194,38 @@ function listCatalogImages(c: Parameters<Parameters<typeof catalogRoutes.openapi
 
   const { limit, offset } = clampPagination(limitRaw, offsetRaw);
 
+  let keysIn: string[] | null = null;
+  if (worthShowing) keysIn = worthShowingKeys(db);
+  if (strongestForRaw) {
+    let strongest: string[];
+    try {
+      strongest = lensExemplarKeys(db, strongestForRaw);
+    } catch (e) {
+      if (e instanceof RangeError) return c.json({ error: e.message }, 400);
+      throw e;
+    }
+    const inList = keysIn === null ? null : new Set(keysIn);
+    keysIn = inList === null ? strongest : strongest.filter((k) => inList.has(k));
+  }
+
   try {
     const { rows, total } = queryCatalogImages(db, {
       ...filters,
+      keysIn,
+      orderByKeys: keysIn,
       scorePerspective: sp.slug,
       sortByScore,
       sortByDate,
       limit,
       offset,
     });
-    const manualKeys = batchCullManuallySent(
-      db,
-      rows.map((r) => String(r.key)),
-    );
+    const rowKeys = rows.map((r) => String(r.key));
+    const manualKeys = batchCullManuallySent(db, rowKeys);
+    const decisions = loadPhotoDecisions(db, rowKeys);
     const images = rowsToCatalogApiImages(rows).map((img) => ({
       ...img,
       cull_manually_sent: manualKeys.has(img.key),
+      ...decisions.get(img.key),
     }));
     return c.json({ total, images }, 200);
   } catch (e) {
@@ -203,6 +239,7 @@ function listCatalogImages(c: Parameters<Parameters<typeof catalogRoutes.openapi
 const listResponses = withValidationError({
   200: { description: 'OK', content: jsonBody(CatalogListResponse) },
   400: { description: 'Bad Request', content: jsonBody(ErrorBody) },
+  404: { description: 'Run not found', content: jsonBody(ErrorBody) },
 });
 
 // Both forms are in the contract; neither is a redirect to the other.
@@ -481,9 +518,10 @@ catalogRoutes.openapi(detailRoute, (c) => {
     }
 
     const scoreRows = getCurrentScoresForImage(db, imageKey, 'catalog');
-    const [bestScore, bestSlug] = getBestCurrentCatalogScore(db, imageKey);
+    const [bestScore, bestSlug, bestName] = getBestCurrentCatalogScore(db, imageKey);
     out.catalog_perspective_score = bestScore;
     out.catalog_score_perspective = bestSlug;
+    out.catalog_score_perspective_name = bestName;
     out.available_score_perspectives = scoreRows.map((r) => String(r.perspective_slug));
 
     const rid = out.id;

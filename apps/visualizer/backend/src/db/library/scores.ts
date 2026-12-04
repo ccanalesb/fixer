@@ -3,6 +3,7 @@
  */
 import type { Db } from '../connection.js';
 import { nowIsoUtc } from '../../utils/datetime.js';
+import { recordCriterionVersion, snapshotCriterion, type RecordOptions } from './criterion-versions.js';
 
 /**
  * The yt-to-photo-prompt-lab exporter marks an optional (excusable) dimension with
@@ -78,6 +79,7 @@ export function insertPerspective(
     now,
     now,
   );
+  recordCriterionVersion(db, 'perspective', args.slug, null, { note: 'Created' });
 }
 
 /**
@@ -98,6 +100,7 @@ export function updatePerspective(
     promptMarkdown?: string | null;
     active?: boolean | null;
   },
+  opts: RecordOptions = {},
 ): boolean {
   const fields: string[] = [];
   const values: (string | number)[] = [];
@@ -121,6 +124,8 @@ export function updatePerspective(
     values.push(patch.active ? 1 : 0);
   }
   if (fields.length === 0) return false;
+  const textPatched = patch.displayName != null || patch.description != null || patch.promptMarkdown != null;
+  const before = textPatched ? snapshotCriterion(db, 'perspective', slug) : null;
 
   fields.push('updated_at = ?');
   values.push(nowIsoUtc());
@@ -129,6 +134,7 @@ export function updatePerspective(
   const info = db
     .prepare(`UPDATE perspectives SET ${fields.join(', ')} WHERE slug = ?`)
     .run(...values);
+  if (before) recordCriterionVersion(db, 'perspective', slug, before, opts);
   if (info.changes > 0) return true;
   return getPerspectiveBySlug(db, slug) !== null;
 }

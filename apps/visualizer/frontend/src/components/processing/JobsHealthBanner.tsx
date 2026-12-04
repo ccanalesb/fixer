@@ -1,7 +1,14 @@
 import { Suspense, useEffect, useState } from 'react';
 import { ErrorBoundary, invalidateAll, keys, prefixOf, useQuery } from '../../data';
 import { JobsAPI } from '../../services/api';
-import { CATALOG_LIBRARY_UNAVAILABLE } from '../../constants/strings';
+import { Link } from 'react-router-dom';
+import {
+  CATALOG_LIBRARY_UNAVAILABLE,
+  CATALOG_LIBRARY_UNAVAILABLE_SETTINGS,
+  CATALOG_LIBRARY_UNAVAILABLE_TITLE,
+  PROCESSING_SETTINGS_ROUTE,
+  TECHNICAL_DETAILS,
+} from '../../constants/strings';
 
 export interface JobsHealthBannerProps {
   /** Polling interval in ms. Defaults to 30s. Set to 0 to disable polling. */
@@ -41,16 +48,20 @@ function JobsHealthBannerBody({
       role="alert"
       data-testid="jobs-health-banner-unavailable"
     >
-      <p className="text-sm font-semibold text-text">Catalog unavailable</p>
+      <p className="text-sm font-semibold text-text">{CATALOG_LIBRARY_UNAVAILABLE_TITLE}</p>
       <p className="mt-1 text-sm text-text-secondary">{reason}</p>
-      {health.library_db.path ? (
-        <p className="mt-2 text-xs text-text-tertiary font-mono">
-          library_db: {health.library_db.path} (source: {health.library_db.source})
-        </p>
-      ) : null}
-      <p className="mt-2 text-xs text-text-tertiary">
-        Blocked job types: {health.jobs_requiring_catalog.join(', ')}
-      </p>
+      <Link to={PROCESSING_SETTINGS_ROUTE} className="mt-2 inline-block text-sm font-medium text-accent hover:underline">
+        {CATALOG_LIBRARY_UNAVAILABLE_SETTINGS}
+      </Link>
+      <details className="mt-2 text-xs text-text-tertiary">
+        <summary className="cursor-pointer">{TECHNICAL_DETAILS}</summary>
+        {health.library_db.path ? (
+          <p className="mt-1 font-mono">
+            library_db: {health.library_db.path} (source: {health.library_db.source})
+          </p>
+        ) : null}
+        <p className="mt-1">Blocked job types: {health.jobs_requiring_catalog.join(', ')}</p>
+      </details>
     </div>
   );
 }

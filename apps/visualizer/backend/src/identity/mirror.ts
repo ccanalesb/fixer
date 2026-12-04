@@ -211,26 +211,13 @@ function formatExemplarRows(db: Db, rows: readonly ExemplarCandidate[]): MirrorE
   });
 }
 
-/**
- * Ranked exemplars for one lens, with burst stacks collapsed to representatives.
- *
- * `limit: 0` returns the total only — that is how the "other lenses" list gets its
- * counts without formatting rows nobody will see.
- */
-export function buildLensExemplars(
+/** One lens's exemplar candidates, stack-collapsed and strongest first. */
+function rankedLensExemplars(
   db: Db,
   slug: string,
-  opts: {
-    offset?: number;
-    limit?: number;
-    scan?: CatalogScoreIndex;
-    dropKeys?: Set<string>;
-  } = {},
-): { items: MirrorExemplar[]; total: number } {
+  opts: { scan?: CatalogScoreIndex; dropKeys?: Set<string> },
+): ExemplarCandidate[] {
   const scan = opts.scan ?? buildCatalogScoreIndex(db);
-  const offset = opts.offset ?? 0;
-  const limit = opts.limit ?? EXEMPLAR_INITIAL_LIMIT;
-
   if (!scan.activeSlugs.includes(slug)) {
     throw new RangeError(`unknown or inactive perspective slug: ${slug}`);
   }
@@ -247,6 +234,33 @@ export function buildLensExemplars(
       b.purity - a.purity ||
       (a.image_key < b.image_key ? -1 : a.image_key > b.image_key ? 1 : 0),
   );
+  return candidates;
+}
+
+/** Every exemplar key for one lens, strongest first: the whole rail. */
+export function lensExemplarKeys(db: Db, slug: string): string[] {
+  return rankedLensExemplars(db, slug, {}).map((c) => String(c.image_key));
+}
+
+/**
+ * Ranked exemplars for one lens, with burst stacks collapsed to representatives.
+ *
+ * `limit: 0` returns the total only — that is how the "other lenses" list gets its
+ * counts without formatting rows nobody will see.
+ */
+export function buildLensExemplars(
+  db: Db,
+  slug: string,
+  opts: {
+    offset?: number;
+    limit?: number;
+    scan?: CatalogScoreIndex;
+    dropKeys?: Set<string>;
+  } = {},
+): { items: MirrorExemplar[]; total: number } {
+  const offset = opts.offset ?? 0;
+  const limit = opts.limit ?? EXEMPLAR_INITIAL_LIMIT;
+  const candidates = rankedLensExemplars(db, slug, opts);
 
   const total = candidates.length;
   const page = limit > 0 ? candidates.slice(offset, offset + limit) : [];
@@ -313,10 +327,11 @@ export function buildMirror(db: Db): MirrorPayload {
     );
 
   // With nothing crowned, show the strongest lens anyway rather than an empty page,
-  // but label it honestly as leading-not-distinctive.
+  // but label it honestly as leading-not-distinctive. A lens that leads on no photo
+  // is not leading: with every photo tied, nothing is shown.
   let fallback = false;
   let sectionStats: SignatureStat[] = crownedStats;
-  if (sectionStats.length === 0 && signatureStats.length > 0) {
+  if (sectionStats.length === 0 && signatureStats.some((s) => s.votes > 0)) {
     fallback = true;
     sectionStats = [
       signatureStats.reduce((best, s) =>

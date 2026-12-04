@@ -2,7 +2,7 @@
  * Cull review HTTP routes.
  */
 import Database from 'better-sqlite3';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -14,6 +14,7 @@ import { getCullProfile } from '../src/db/library/cull-profiles-read.js';
 import { saveProfileDefinition } from '../src/db/library/cull-profiles.js';
 import { factoryForecastQuestions, saveForecastQuestions } from '../src/db/library/score-forecast-questions.js';
 import { getJob, initJobsDb } from '../src/db/jobs/jobs.js';
+import { releaseWaitingJobs } from '../src/jobs/processor.js';
 import { getCullVerdict, upsertCullVerdict, type CullVerdictInput } from '../src/db/library/cull-verdicts.js';
 import { listCullUserActions, recordCullUserAction } from '../src/db/library/cull-user-actions.js';
 import { computePromptVersion } from '../src/vision/scoring-service.js';
@@ -22,6 +23,7 @@ import { LibraryFixture } from './helpers/library-fixture.js';
 let fx: LibraryFixture;
 let jobsDir: string;
 let jobsDbPath: string;
+let providersPath: string;
 const app = createApp();
 
 const json = async <T>(res: Response): Promise<T> => (await res.json()) as T;
@@ -52,6 +54,9 @@ beforeEach(() => {
   jobsDir = mkdtempSync(join(tmpdir(), 'lt-cull-review-jobs-'));
   jobsDbPath = join(jobsDir, 'visualizer.db');
   process.env.DATABASE_PATH = jobsDbPath;
+  providersPath = join(jobsDir, 'providers.json');
+  writeFileSync(providersPath, JSON.stringify({ providers: {}, defaults: {}, fallback_order: [] }));
+  process.env.LT_PROVIDERS_JSON = providersPath;
   fx = new LibraryFixture().seedFactoryDefaults().activate();
   fx.addImages('filtered-a', 'passed-b', 'filtered-send', 'filtered-low');
   seedVerdict(fx, filteredBase('filtered-a', 0.25, 'culling_profile'));
@@ -75,6 +80,7 @@ beforeEach(() => {
 
 afterEach(() => {
   delete process.env.DATABASE_PATH;
+  delete process.env.LT_PROVIDERS_JSON;
   fx.cleanup();
   rmSync(jobsDir, { recursive: true, force: true });
 });
@@ -175,52 +181,192 @@ describe('GET /api/cull/photos/', () => {
   });
 });
 
-describe('GET /api/cull/photos/send', () => {
+describe('GET /api/cull/photos/keep', () => {
   it('is not treated as a photo detail key', async () => {
-    const res = await app.request('/api/cull/photos/send');
-    expect(res.status).not.toBe(200);
+    expect((await app.request('/api/cull/photos/keep')).status).not.toBe(200);
+    expect((await app.request('/api/cull/photos/set-aside')).status).not.toBe(200);
   });
 });
 
-describe('POST /api/cull/photos/send', () => {
-  it('enqueues batch_analyze with image_keys', async () => {
+/** A providers.json whose one provider reads photos, without touching the network. */
+function writePhotoReadingProvider(): void {
+  writeFileSync(
+    providersPath,
+    JSON.stringify({
+      retry_defaults: { max_retries: 1, backoff_seconds: [0] },
+      fallback_order: ['local'],
+      defaults: { description: { provider: 'local', model: 'vision-1' } },
+      providers: {
+        local: {
+          name: 'Local',
+          base_url: 'http://127.0.0.1:1/v1',
+          api_key: 'test-key',
+          tool_calling: false,
+          auto_discover: false,
+          models: [{ id: 'vision-1', name: 'Vision One', vision: true }],
+        },
+      },
+    }),
+  );
+}
+
+const post = (path: string, imageKeys: string[]) =>
+  app.request(path, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ image_keys: imageKeys }),
+  });
+
+interface KeepBody {
+  kept: string[];
+  job_id: string | null;
+  waiting_for_ai_helper: number;
+}
+
+interface DecisionBody {
+  decision: string;
+  decided_by: string | null;
+  verdict: string;
+}
+
+describe('POST /api/cull/photos/keep', () => {
+  it('keeps a set-aside photo that is already described and scored with no AI work', async () => {
+    fx.addImages('filtered-complete');
+    seedVerdict(fx, filteredBase('filtered-complete', 0.15, 'score_forecast'));
+    markDescribeScoreComplete(fx, 'filtered-complete');
+    writePhotoReadingProvider();
+
+    const body = await json<KeepBody>(await post('/api/cull/photos/keep', ['filtered-complete']));
+    expect(body).toEqual({ kept: ['filtered-complete'], job_id: null, waiting_for_ai_helper: 0 });
+
+    const detail = await json<DecisionBody>(await app.request('/api/cull/photos/filtered-complete'));
+    expect(detail.decision).toBe('kept');
+    expect(detail.decided_by).toBe('you');
+    const kept = await json<{ images: { key: string; decision: string; decided_by: string }[] }>(
+      await app.request('/api/images/catalog/?decision=kept&kept_by_you=true'),
+    );
+    expect(kept.images.map((i) => i.key)).toEqual(['filtered-complete']);
+  });
+
+  it('keeps at once with no AI model connected; the description waits for an AI helper', async () => {
     seedVerdict(fx, filteredBase('filtered-send', 0.1, 'culling_profile'));
 
-    const res = await app.request('/api/cull/photos/send', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ image_keys: ['filtered-send'] }),
-    });
-    expect(res.status).toBe(200);
-    const body = await json<{ job_id: string | null }>(res);
+    const body = await json<KeepBody>(await post('/api/cull/photos/keep', ['filtered-send']));
+    expect(body).toMatchObject({ kept: ['filtered-send'], waiting_for_ai_helper: 1 });
+    const jobsDb = initJobsDb(jobsDbPath);
+    const waiting = getJob(jobsDb, body.job_id!)!;
+    jobsDb.close();
+    expect(waiting.status).toBe('waiting');
+    expect(waiting.metadata.ai_wait).toMatchObject({ reason: 'ai_helper' });
+    const lib = new Database(fx.dbPath);
+    expect(getCullVerdict(lib, 'filtered-send')!.verdict).toBe('passed');
+    lib.close();
+    const detail = await json<DecisionBody & { needs_send_work: boolean }>(
+      await app.request('/api/cull/photos/filtered-send'),
+    );
+    expect(detail.decision).toBe('kept');
+    expect(detail.needs_send_work).toBe(true);
+  });
+
+  it('gathers photos kept with no AI model into one waiting run, which goes on once an AI helper reads photos', async () => {
+    seedVerdict(fx, filteredBase('filtered-send', 0.1, 'culling_profile'));
+    seedVerdict(fx, filteredBase('filtered-low', 0.1, 'culling_profile'));
+    const first = await json<KeepBody>(await post('/api/cull/photos/keep', ['filtered-send']));
+    const second = await json<KeepBody>(await post('/api/cull/photos/keep', ['filtered-low']));
+    expect(second.job_id).toBe(first.job_id);
+
+    const jobsDb = initJobsDb(jobsDbPath);
+    try {
+      expect((getJob(jobsDb, first.job_id!)!.metadata as { image_keys: string[] }).image_keys).toEqual([
+        'filtered-send',
+        'filtered-low',
+      ]);
+      expect(await releaseWaitingJobs(jobsDb, { aiHelperReady: async () => false })).toEqual([]);
+      expect(getJob(jobsDb, first.job_id!)!.status).toBe('waiting');
+      expect(await releaseWaitingJobs(jobsDb, { aiHelperReady: async () => true })).toEqual([first.job_id]);
+      const released = getJob(jobsDb, first.job_id!)!;
+      expect(released.status).toBe('pending');
+      expect(released.metadata.ai_wait).toBeUndefined();
+    } finally {
+      jobsDb.close();
+    }
+  });
+
+  it('queues the missing description and score when an AI helper reads photos', async () => {
+    seedVerdict(fx, filteredBase('filtered-send', 0.1, 'culling_profile'));
+    writePhotoReadingProvider();
+
+    const body = await json<KeepBody>(await post('/api/cull/photos/keep', ['filtered-send']));
     expect(body.job_id).toBeTruthy();
+    expect(body.waiting_for_ai_helper).toBe(0);
     const jobsDb = initJobsDb(jobsDbPath);
     const job = getJob(jobsDb, body.job_id!);
     jobsDb.close();
     expect(job!.type).toBe('batch_analyze');
-    expect((job!.metadata as { image_keys: string[] }).image_keys).toContain('filtered-send');
+    expect((job!.metadata as { image_keys: string[] }).image_keys).toEqual(['filtered-send']);
   });
 
-  it('skips already-complete keys without recording sent_by_hand', async () => {
-    seedVerdict(fx, filteredBase('filtered-complete', 0.15, 'culling_profile'));
-    seedVerdict(fx, filteredBase('filtered-needs-work', 0.12, 'culling_profile'));
-    markDescribeScoreComplete(fx, 'filtered-complete');
+  it('keeps a photo culling never checked', async () => {
+    fx.addImages('never-checked');
+    await post('/api/cull/photos/keep', ['never-checked']);
+    const detail = await json<DecisionBody>(await app.request('/api/cull/photos/never-checked'));
+    expect(detail.decision).toBe('kept');
+  });
 
-    const res = await app.request('/api/cull/photos/send', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ image_keys: ['filtered-complete', 'filtered-needs-work'] }),
-    });
-    expect(res.status).toBe(200);
-    const body = await json<{ sent_by_hand: string[]; skipped_complete: number; job_id: string | null }>(res);
-    expect(body.sent_by_hand).toEqual(['filtered-needs-work']);
-    expect(body.skipped_complete).toBe(1);
-    expect(body.job_id).toBeTruthy();
-
+  it('records the disagreement with the decision it answered', async () => {
+    await post('/api/cull/photos/keep', ['filtered-low']);
     const lib = new Database(fx.dbPath);
-    expect(getCullVerdict(lib, 'filtered-complete')!.verdict).toBe('filtered');
-    expect(getCullVerdict(lib, 'filtered-needs-work')!.verdict).toBe('passed');
+    const [action] = listCullUserActions(lib, 'filtered-low');
     lib.close();
+    expect(action).toMatchObject({ action: 'sent_by_hand', answered_verdict: 'filtered', answered_filtered_by: 'score_forecast' });
+  });
+});
+
+describe('POST /api/cull/photos/set-aside', () => {
+  it('sets aside a kept photo, by you', async () => {
+    const body = await json<{ set_aside: string[] }>(await post('/api/cull/photos/set-aside', ['passed-b']));
+    expect(body.set_aside).toEqual(['passed-b']);
+    const detail = await json<DecisionBody>(await app.request('/api/cull/photos/passed-b'));
+    expect(detail).toMatchObject({ decision: 'set_aside', decided_by: 'you', verdict: 'filtered' });
+    const lib = new Database(fx.dbPath);
+    expect(listCullUserActions(lib, 'passed-b')[0]).toMatchObject({ action: 'set_aside_by_hand', answered_verdict: 'passed' });
+    lib.close();
+  });
+
+  it('replaces an earlier Keep, and a later Keep replaces it', async () => {
+    await post('/api/cull/photos/keep', ['filtered-a']);
+    await post('/api/cull/photos/set-aside', ['filtered-a']);
+    expect((await json<DecisionBody>(await app.request('/api/cull/photos/filtered-a'))).decision).toBe('set_aside');
+    await post('/api/cull/photos/keep', ['filtered-a']);
+    expect((await json<DecisionBody>(await app.request('/api/cull/photos/filtered-a'))).decision).toBe('kept');
+  });
+});
+
+describe('Photos decision filters', () => {
+  const listKeys = async (qs: string) =>
+    (await json<{ images: { key: string }[] }>(await app.request(`/api/images/catalog/?${qs}`))).images
+      .map((i) => i.key)
+      .sort();
+
+  it('filters by decision and by why', async () => {
+    fx.addImages('never-checked');
+    await post('/api/cull/photos/set-aside', ['passed-b']);
+    expect(await listKeys('decision=set_aside')).toEqual(['filtered-a', 'filtered-low', 'passed-b']);
+    expect(await listKeys('decision=not_checked')).toEqual(['filtered-send', 'never-checked']);
+    expect(await listKeys('why=score_forecast')).toEqual(['filtered-low']);
+    expect(await listKeys('why=culling_profile')).toEqual(['filtered-a']);
+    expect(await listKeys('why=you')).toEqual(['passed-b']);
+  });
+
+  it('shows each tile its decision and who made it', async () => {
+    const body = await json<{ images: { key: string; decision: string; decided_by: string | null; decided_by_profile: string | null }[] }>(
+      await app.request('/api/images/catalog/'),
+    );
+    const byKey = Object.fromEntries(body.images.map((i) => [i.key, i]));
+    expect(byKey['filtered-low']).toMatchObject({ decision: 'set_aside', decided_by: 'score_forecast' });
+    expect(byKey['filtered-a']).toMatchObject({ decision: 'set_aside', decided_by: 'culling_profile', decided_by_profile: 'Default culling profile' });
+    expect(byKey['passed-b']).toMatchObject({ decision: 'kept', decided_by: 'fixer' });
+    expect(byKey['filtered-send']).toMatchObject({ decision: 'not_checked', decided_by: null });
   });
 });
 
@@ -309,6 +455,38 @@ describe('GET /api/cull/photos/{image_key}', () => {
       { name: 'My own question', p8: 0, excused: false },
     ]);
   });
+
+  type Readings = { profile: { level_sets: { dimensions: { slug: string; levels: { level: number }[] }[] }[] }; score_forecast: unknown[] };
+
+  it('a photo culling never checked shows no profile readings', async () => {
+    fx.addImages('never-checked');
+    const body = await json<Readings>(await app.request('/api/cull/photos/never-checked'));
+    expect(body.profile.level_sets).toEqual([]);
+    expect(body.score_forecast).toEqual([]);
+  });
+
+  it('after a culling question is edited, a photo shows the readings it was decided under', async () => {
+    seedFailingProfileAnswers(fx, 'filtered-a', 1);
+    const db = new Database(fx.dbPath);
+    const decidedWith = readCurrentStages(db).stages.find((s) => s.stageKey === 'culling_profile:default:7')!.versionId;
+    upsertCullVerdict(db, { ...filteredBase('filtered-a', 0.25, 'culling_profile'), stageVersionIds: [decidedWith] });
+    const profile = getCullProfile(db, 'default')!;
+    const dims = profile.definition.dimensions.map((d) =>
+      d.slug === 'immediate-impact' ? { ...d, question: `${d.question} Edited.` } : d,
+    );
+    saveProfileDefinition(db, 'default', { ...profile.definition, dimensions: dims }, profile.rule);
+    expect(readCurrentStages(db).stages.find((s) => s.stageKey === 'culling_profile:default:7')!.versionId).not.toBe(decidedWith);
+    db.close();
+
+    const body = await json<Readings>(await app.request('/api/cull/photos/filtered-a'));
+    const levels = body.profile.level_sets.find((s) => s.dimensions.length > 0)!.dimensions.map((d) => d.levels[0]?.level);
+    expect(levels).toEqual([2, 2, 2, 2]);
+  });
+
+  it('a question with no stored answer reads as not answered, not as level 0', async () => {
+    const body = await json<Readings>(await app.request('/api/cull/photos/passed-b'));
+    for (const set of body.profile.level_sets) for (const d of set.dimensions) expect(d.levels).toEqual([]);
+  });
 });
 
 describe('cull review GETs never touch stage versions', () => {
@@ -361,10 +539,10 @@ describe('cull catalog filter', () => {
 });
 
 describe('the culling verdict in the API contract', () => {
-  it('is one of filtered, passed or pending', async () => {
+  it('is one of filtered, passed, pending or none', async () => {
     const doc = await json<{ components: { schemas: Record<string, { properties: Record<string, { enum?: string[] }> }> } }>(
       await app.request('/apidoc/openapi.json'),
     );
-    expect(doc.components.schemas['CullReviewDetail']!.properties['verdict']!.enum).toEqual(['filtered', 'passed', 'pending']);
+    expect(doc.components.schemas['CullReviewDetail']!.properties['verdict']!.enum).toEqual(['filtered', 'passed', 'pending', 'none']);
   });
 });

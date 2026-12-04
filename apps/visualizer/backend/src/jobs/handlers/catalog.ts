@@ -15,13 +15,21 @@ import { existsSync } from 'node:fs';
 import { config, resolveConfiguredCatalogPath } from '../../config.js';
 import { inferCatalogKind } from '../../catalog-library.js';
 import type { Db } from '../../db/connection.js';
+import { markCatalogReadCompleted } from '../../db/library/bootstrap.js';
+import { libraryWrite } from '../../db/library/write.js';
 import {
   CATALOG_LOCKED_MSG,
   CatalogSyncError,
   syncCatalog,
   type SyncCatalogOutcome,
 } from '../../lightroom/catalog-sync.js';
-import { syncFolderCatalog, FOLDER_CATALOG_READ_PROGRESS, type FolderCatalogSyncResult, type SyncFolderCatalogOutcome } from '../../folder/sync.js';
+import {
+  FolderCatalogUnavailableError,
+  syncFolderCatalog,
+  FOLDER_CATALOG_READ_PROGRESS,
+  type FolderCatalogSyncResult,
+  type SyncFolderCatalogOutcome,
+} from '../../folder/sync.js';
 import type { JobRunner } from '../runner.js';
 import {
   asMetadata,
@@ -40,6 +48,10 @@ import {
  * `added` and `stale` are always present, at zero, so the chain's summary line
  * reads the same whether the sync ran or was stepped over.
  */
+/** Why a sync cannot run before the photographer has chosen where their photos are. */
+export const NO_CATALOG_CHOSEN_MESSAGE =
+  'No folder or Lightroom catalog is chosen yet. Choose where your photos are in Settings.';
+
 export interface CatalogSyncStageResult {
   added: number;
   stale: number;
@@ -50,6 +62,8 @@ export interface CatalogSyncStageResult {
   keywords_backfilled?: number;
   /** Set when no catalog is configured, or the configured one is not there. */
   skipped?: true;
+  /** The configured catalog or folder that could not be found, when that is why it was skipped. */
+  missing_path?: string;
   /** Set when the catalog exists but could not be read. */
   failed?: true;
   error?: string;
@@ -68,6 +82,12 @@ function resolveSyncCatalogPath(metadata: Record<string, unknown>): string | nul
   const fromMetadata = metadata['catalog_path'];
   if (fromMetadata) return String(fromMetadata);
   return resolveConfiguredCatalogPath(config.LT_CONFIG_YAML);
+}
+
+/** The chosen catalog or folder when it is no longer there, else null. */
+export function missingCatalogSourcePath(metadata: Record<string, unknown>): string | null {
+  const catalogPath = resolveSyncCatalogPath(metadata);
+  return catalogPath !== null && !existsSync(catalogPath) ? catalogPath : null;
 }
 
 /** Refresh `library.db` from the Lightroom Classic catalog, additions only. */
@@ -101,20 +121,31 @@ export async function runCatalogSyncPass(
   ctx: PassContext,
 ): Promise<CatalogSyncStageResult | null> {
   const prefix = ctx.logPrefix;
-  const unrunnable = (message: string): CatalogSyncStageResult | null => {
+  // A sync Fixer started on its own is not the photographer's work: one that cannot read the
+  // archive this time ends quietly, saying why, and the next one tries again.
+  const automatic = ctx.settle === 'job' && metadata['automatic'] === true;
+  const endQuietly = (message: string): null => {
+    runner.log(jobId, 'warning', `${prefix}status=skipped ${message}`);
+    runner.completeJob(jobId, { skipped: true, error: message, added: 0, stale: 0 });
+    return null;
+  };
+  const unrunnable = (message: string, missingPath?: string): CatalogSyncStageResult | null => {
+    if (automatic) return endQuietly(message);
     if (ctx.settle === 'job') {
       runner.failJob(jobId, message, 'warning');
       return null;
     }
     runner.log(jobId, 'warning', `${prefix}status=skipped ${message}`);
-    return { skipped: true, error: message, added: 0, stale: 0 };
+    const result: CatalogSyncStageResult = { skipped: true, error: message, added: 0, stale: 0 };
+    if (missingPath !== undefined) result.missing_path = missingPath;
+    return result;
   };
 
   const catalogPath = resolveSyncCatalogPath(metadata);
   if (!catalogPath) {
-    return unrunnable('No catalog path configured. Set catalog_path in config.yaml.');
+    return unrunnable(NO_CATALOG_CHOSEN_MESSAGE);
   }
-  if (!existsSync(catalogPath)) return unrunnable(`Catalog not found: ${catalogPath}`);
+  if (!existsSync(catalogPath)) return unrunnable(`Catalog not found: ${catalogPath}`, catalogPath);
 
   const progress = (pct: number, message: string): void =>
     runner.updateProgress(jobId, mapPassProgress(ctx, pct), `${prefix}${message}`);
@@ -140,15 +171,19 @@ export async function runCatalogSyncPass(
       });
     }
   } catch (e) {
+    if (e instanceof FolderCatalogUnavailableError && e.reason === 'missing') {
+      return unrunnable(e.message, e.path);
+    }
     const raw = e instanceof Error ? e.message : String(e);
     // A `CatalogSyncError`'s message is the whole value of the type, so an empty
     // one is worth replacing with the reason it almost always has.
-    const isSyncError = e instanceof CatalogSyncError;
+    const isSyncError = e instanceof CatalogSyncError || e instanceof FolderCatalogUnavailableError;
     const message = isSyncError ? raw || CATALOG_LOCKED_MSG : raw;
     if (ctx.settle === 'stage') {
       runner.log(jobId, 'warning', `${prefix}status=failed error=${message}`);
       return { failed: true, error: message, added: 0, stale: 0 };
     }
+    if (automatic) return endQuietly(message);
     // A locked or unreadable catalog is the user's own setup, not a defect here.
     runner.failJob(jobId, message, isSyncError ? 'warning' : failureSeverityFromError(e));
     return null;
@@ -158,6 +193,9 @@ export async function runCatalogSyncPass(
     runner.finalizeCancelled(jobId);
     return null;
   }
+  libraryWrite(libDb, () => markCatalogReadCompleted(libDb));
+  // Released here, not on the next tick: archive preparation gives way to them only while they are queued.
+  runner.releaseRunsWaitingForReading();
   if (ctx.settle === 'stage') {
     if (isFolder) {
       const folderResult = outcome.result as FolderCatalogSyncResult;

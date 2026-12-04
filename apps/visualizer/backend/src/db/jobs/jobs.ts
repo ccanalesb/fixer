@@ -13,6 +13,7 @@ import type { Db } from '../connection.js';
 import { nowIsoLocal } from '../../utils/datetime.js';
 import { migrateLegacyVisionColumn } from './provider-models.js';
 import { ensureProviderProbeSchema } from './provider-probes.js';
+import { ensureAiHelperTestSchema } from './ai-helper-tests.js';
 
 /**
  * Default tail length when a caller does not ask for the full history.
@@ -22,7 +23,12 @@ import { ensureProviderProbeSchema } from './provider-probes.js';
  */
 export const DEFAULT_LOG_TAIL = 1000;
 
-export type JobStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled';
+/**
+ * `paused`: an AI helper failed and the photographer decides how to go on.
+ * `waiting`: the run goes on by itself once a limit resets or an AI helper can read photos.
+ * Neither is finished: both keep the photos done and the checkpoint.
+ */
+export type JobStatus = 'pending' | 'running' | 'paused' | 'waiting' | 'completed' | 'failed' | 'cancelled';
 export type JobLogLevel = 'debug' | 'info' | 'warning' | 'error';
 
 export interface JobLog {
@@ -50,6 +56,8 @@ export interface JobRow {
   completed_at: string | null;
   metadata: Record<string, unknown>;
 }
+
+const ACTIVE_SQL = "status IN ('running', 'pending', 'paused', 'waiting')";
 
 /** Fields `updateJobField` may write. Whitelisted because the column is interpolated. */
 const ALLOWED_JOB_UPDATE_FIELDS = new Set(['error', 'result', 'metadata', 'current_step']);
@@ -115,6 +123,7 @@ export function ensureJobsSchema(db: Db): void {
   migrateLegacyLogs(db);
   migrateLegacyVisionColumn(db);
   ensureProviderProbeSchema(db);
+  ensureAiHelperTestSchema(db);
 }
 
 /**
@@ -484,15 +493,51 @@ export function countJobs(db: Db, status?: string | null): number {
   return row ? Math.trunc(row.c) : 0;
 }
 
-/** Pending or running jobs, without log history. */
+/** Jobs not finished yet (pending, running, paused or waiting), without log history. */
 export function getActiveJobs(db: Db): JobRow[] {
   const rows = db
-    .prepare("SELECT * FROM jobs WHERE status IN ('running', 'pending')")
+    .prepare(`SELECT * FROM jobs WHERE ${ACTIVE_SQL}`)
     .all() as RawJobRow[];
   return withLogStats(db, rows, false);
 }
 
+/** Jobs waiting for a limit to reset or for an AI helper. */
+export function getWaitingJobs(db: Db): JobRow[] {
+  const rows = db.prepare("SELECT * FROM jobs WHERE status = 'waiting'").all() as RawJobRow[];
+  return rows.map((raw) => deserializeJob(raw, []));
+}
+
 export function getPendingJobs(db: Db): JobRow[] {
   const rows = db.prepare("SELECT * FROM jobs WHERE status = 'pending'").all() as RawJobRow[];
+  return rows.map((raw) => deserializeJob(raw, []));
+}
+
+/** A job another run queued as its follow-up carries that run's id under this metadata key. */
+const PART_OF_RUN_SQL = "(CASE WHEN json_valid(metadata) THEN json_extract(metadata, '$.part_of_run') END)";
+/** A sync Fixer started on its own carries this metadata flag; it is housekeeping, not a run. */
+const AUTOMATIC_SQL = "(CASE WHEN json_valid(metadata) THEN json_extract(metadata, '$.automatic') END)";
+const TOP_LEVEL_RUN_SQL = `${PART_OF_RUN_SQL} IS NULL AND COALESCE(${AUTOMATIC_SQL}, 0) = 0`;
+
+/**
+ * Jobs that are runs in their own right (not another run's follow-up, nor a
+ * sync Fixer started on its own), newest first: the active ones, or every other one.
+ */
+export function listRunJobs(
+  db: Db,
+  opts: { active: boolean; limit?: number; offset?: number },
+): { jobs: JobRow[]; total: number } {
+  const where = `${TOP_LEVEL_RUN_SQL} AND ${opts.active ? ACTIVE_SQL : `NOT ${ACTIVE_SQL}`}`;
+  const rows = db
+    .prepare(`SELECT * FROM jobs WHERE ${where} ORDER BY created_at DESC LIMIT ? OFFSET ?`)
+    .all(opts.limit ?? 50, opts.offset ?? 0) as RawJobRow[];
+  const total = (db.prepare(`SELECT COUNT(*) AS c FROM jobs WHERE ${where}`).get() as { c: number }).c;
+  return { jobs: withLogStats(db, rows, false), total: Math.trunc(total) };
+}
+
+/** Jobs queued as follow-ups of `jobId`, oldest first. */
+export function listFollowUpJobs(db: Db, jobId: string): JobRow[] {
+  const rows = db
+    .prepare(`SELECT * FROM jobs WHERE ${PART_OF_RUN_SQL} = ? ORDER BY created_at ASC`)
+    .all(jobId) as RawJobRow[];
   return rows.map((raw) => deserializeJob(raw, []));
 }

@@ -11,9 +11,11 @@ import { registerPackagedSpa } from './spa.js';
 import { HttpError } from './utils/responses.js';
 import { createOpenApiApp, openApiDoc } from './api/openapi.js';
 import { appModelsRoutes } from './api/app-models.js';
+import { aiHelpersRoutes } from './api/ai-helpers.js';
 import { descriptionsRoutes } from './api/descriptions.js';
 import { identityRoutes } from './api/identity.js';
 import { jobsRoutes } from './api/jobs.js';
+import { runsRoutes } from './api/runs.js';
 import { cullingModelsRoutes } from './api/culling-models.js';
 import { catalogRoutes } from './api/images/catalog.js';
 import { stacksRoutes } from './api/images/stacks.js';
@@ -21,9 +23,12 @@ import { ltConfigRoutes } from './api/lt-config.js';
 import { perspectivesRoutes } from './api/perspectives.js';
 import { cullReviewRoutes } from './api/cull-review.js';
 import { cullingProfilesRoutes } from './api/culling-profiles.js';
+import { criteriaRoutes } from './api/criteria.js';
 import { scoreForecastQuestionsRoutes } from './api/score-forecast-questions.js';
 import { lrWritebackRoutes } from './api/lr-writeback.js';
 import { providersRoutes } from './api/providers.js';
+import { reviewAndStartRoutes } from './api/review-and-start.js';
+import { onboardingRoutes } from './api/onboarding.js';
 import { scoresRoutes } from './api/scores.js';
 import { systemRoutes } from './api/system.js';
 import { systemOneRoutes } from './api/systemone.js';
@@ -48,6 +53,7 @@ export function createApp() {
   // `/images/catalog/{image_key}` catch-all, or they are matched as image keys.
   // `catalogRoutes` declares them in that order internally.
   app.route('/api', jobsRoutes);
+  app.route('/api', runsRoutes);
   app.route('/api', catalogRoutes);
   app.route('/api', stacksRoutes);
   app.route('/api', systemRoutes);
@@ -56,11 +62,15 @@ export function createApp() {
   app.route('/api', perspectivesRoutes);
   app.route('/api', cullReviewRoutes);
   app.route('/api', cullingProfilesRoutes);
+  app.route('/api', criteriaRoutes);
   app.route('/api', lrWritebackRoutes);
   app.route('/api', appModelsRoutes);
   app.route('/api', cullingModelsRoutes);
   app.route('/api', scoreForecastQuestionsRoutes);
   app.route('/api', providersRoutes);
+  app.route('/api', aiHelpersRoutes);
+  app.route('/api', reviewAndStartRoutes);
+  app.route('/api', onboardingRoutes);
   app.route('/api', identityRoutes);
   app.route('/api/scores', scoresRoutes);
   app.route('/', systemOneRoutes);

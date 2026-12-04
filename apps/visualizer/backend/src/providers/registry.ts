@@ -25,13 +25,14 @@ import {
 import { deleteProviderAddressProbe } from '../db/jobs/provider-probes.js';
 import { clearCullingStagesUsingProvider } from './cull-stage-usage.js';
 import { firstPhotoProvider, providerDisplayName } from './usability.js';
+import { providerWhere, type ProviderWhere } from './where.js';
 import { writePrivateFile } from '../utils/private-file.js';
-import { requestJson, type HttpEndpoint } from './http.js';
+import { requestJson, transportFailureInWords, type HttpEndpoint } from './http.js';
 import {
   getProviderAddressProbe,
   upsertProviderAddressProbe,
 } from '../db/jobs/provider-probes.js';
-import { runAddressProbe, storedLiteralBaseAfterProbe } from './address-probe.js';
+import { listOfferedModels, runAddressProbe, storedLiteralBaseAfterProbe, type OfferedModels } from './address-probe.js';
 import {
   normalizeBaseUrlInput,
   providerAddressesEquivalent,
@@ -277,6 +278,8 @@ export class ProviderRegistry {
     } else if (hostChanged) {
       this.clearAuthSecret(cfg);
     }
+    // The agreement was to send photos to the service at the old host, not to whatever is there now.
+    if (hostChanged) delete cfg.photo_consent_at;
 
     if (addressChanged) {
       this.withJobsDbWrite((db) => clearProviderImageRefusalMarks(db, providerId));
@@ -362,6 +365,29 @@ export class ProviderRegistry {
     return `${affectedName} was your default for descriptions. Now using ${nextName}.`;
   }
 
+  /** Where the provider's address points. */
+  providerWhere(providerId: string): ProviderWhere {
+    const cfg = this.providers[providerId];
+    if (!cfg) return 'online';
+    return providerWhere(this.resolveBaseUrl(cfg));
+  }
+
+  /** An online provider photos may not be sent to yet. */
+  needsPhotoConsent(providerId: string): boolean {
+    const cfg = this.providers[providerId];
+    if (!cfg) return false;
+    return this.providerWhere(providerId) === 'online' && !cfg.photo_consent_at;
+  }
+
+  /** Record or withdraw the photographer's agreement to send photos to this provider. */
+  setPhotoConsent(providerId: string, given: boolean): void {
+    const cfg = this.providers[providerId];
+    if (!cfg) throw new UnknownProviderError(providerId);
+    if (given) cfg.photo_consent_at = cfg.photo_consent_at ?? new Date().toISOString();
+    else delete cfg.photo_consent_at;
+    this.saveConfig();
+  }
+
   /** Whether any cascade-eligible provider can still read a photo. */
   async hasPhotoReadingProvider(): Promise<boolean> {
     return (await firstPhotoProvider(this)) !== null;
@@ -411,6 +437,23 @@ export class ProviderRegistry {
     return row;
   }
 
+  /** The models the provider's server lists, asked now. */
+  async listOfferedModels(providerId: string): Promise<OfferedModels> {
+    const cfg = this.providers[providerId];
+    if (!cfg) throw new UnknownProviderError(providerId);
+    const http = this.buildHttpEndpoint(cfg);
+    return listOfferedModels(
+      {
+        apiKey: http.apiKey,
+        authMode: http.authMode,
+        authHeaderName: http.authHeaderName,
+        extraHeaders: http.extraHeaders,
+        timeoutMs: 5000,
+      },
+      cfg.base_url.value,
+    );
+  }
+
   readStoredAddressProbe(providerId: string): ProviderAddressProbeSummary | null {
     if (!existsSync(config.VISUALIZER_DB)) return null;
     const db = openDb(config.VISUALIZER_DB, { readonly: true, vec: false });
@@ -439,6 +482,8 @@ export class ProviderRegistry {
       base_url: { from: cfg.base_url.from, value: cfg.base_url.value },
       auth: this.authSummary(cfg),
       address_probe: this.readStoredAddressProbe(id),
+      where: this.providerWhere(id),
+      photo_consent_at: cfg.photo_consent_at ?? null,
     };
   }
 
@@ -507,6 +552,8 @@ export class ProviderRegistry {
     } else if (hostChanged) {
       this.clearAuthSecret(cfg);
     }
+    // The agreement was to send photos to the service at the old host, not to whatever is there now.
+    if (hostChanged) delete cfg.photo_consent_at;
     if (cfg.auth.mode === 'none') {
       delete cfg.auth.secret;
       delete cfg.auth.header_name;
@@ -769,6 +816,7 @@ export class ProviderRegistry {
       method: opts.method ?? 'GET',
       body: opts.body,
       onHttpError: (res) => new Error(`${res.status} ${res.statusText}`),
+      onTransportError: (e) => new Error(transportFailureInWords(e)),
     });
   }
 }

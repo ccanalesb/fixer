@@ -165,7 +165,7 @@ describe('switch job reject state', () => {
     expect(state?.status).toBe('written');
   });
 
-  it('send-by-hand clears app reject when state was skipped', async () => {
+  it('Keep writes nothing; the reject Fixer wrote goes only from a confirmed write', async () => {
     try {
       unlinkSync(lrcatPath);
     } catch {
@@ -189,28 +189,49 @@ describe('switch job reject state', () => {
     });
     db.close();
 
-    const res = await app.request('/api/cull/photos/send', {
+    const res = await app.request('/api/cull/photos/keep', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ image_keys: [imageKey] }),
     });
     expect(res.status).toBe(200);
 
-    const jobsDb = initJobsDb(jobsDbPath);
-    const runner = new JobRunner(jobsDb);
-    for (let i = 0; i < 5; i += 1) {
-      await tick(jobsDb, runner);
-    }
-    jobsDb.close();
+    const livePick = () => {
+      const cat = connectCatalog(lrcatPath);
+      const live = cat
+        .prepare(
+          `SELECT ai.pick FROM Adobe_images ai JOIN AgLibraryFile f ON f.id_local = ai.rootFile WHERE f.baseName = 'filtered-photo'`,
+        )
+        .get() as { pick: number };
+      cat.close();
+      return Number(live.pick);
+    };
+    const drain = async () => {
+      const jobsDb = initJobsDb(jobsDbPath);
+      const runner = new JobRunner(jobsDb);
+      for (let i = 0; i < 5; i += 1) await tick(jobsDb, runner);
+      jobsDb.close();
+    };
+    await drain();
+    expect(livePick()).toBe(-1);
 
-    const cat = connectCatalog(lrcatPath);
-    const live = cat
-      .prepare(
-        `SELECT ai.pick FROM Adobe_images ai JOIN AgLibraryFile f ON f.id_local = ai.rootFile WHERE f.baseName = 'filtered-photo'`,
-      )
-      .get() as { pick: number };
-    cat.close();
-    expect(Number(live.pick)).toBe(0);
+    const scope = { image_keys: [imageKey], kinds: ['reject'] };
+    const preview = await app.request('/api/cull/lightroom-writeback/preview', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(scope),
+    });
+    expect(await preview.json()).toMatchObject({ photos: 1, changed: 1, reject_removed: 1, reject: 0 });
+    expect(livePick()).toBe(-1);
+
+    const write = await app.request('/api/cull/lightroom-writeback/write', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(scope),
+    });
+    expect(write.status).toBe(200);
+    await drain();
+    expect(livePick()).toBe(0);
   });
 
   it('takes a reject the user unflagged in Lightroom as undone, and does not write it again', async () => {

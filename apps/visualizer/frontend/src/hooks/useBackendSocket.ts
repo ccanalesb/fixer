@@ -8,6 +8,7 @@ import {
   keys,
   imageDetailChanged,
   lightroomWritten,
+  newShootChanged,
 } from '../data'
 import { useSocketStore } from '../stores/socketStore'
 import type { Job } from '../types/job'
@@ -67,6 +68,8 @@ export function useBackendSocket() {
       if (job.type === 'catalog_cache_build') catalogCacheBuildSignalsChanged()
     }
     const onJobUpdated = (job: Job) => {
+      // Every job that works on photos syncs first, and a run makes what was new part of it.
+      if (FINISHED.has(job.status)) newShootChanged()
       if (job.type === 'catalog_cache_build') {
         onCatalogCacheBuildUpdated(job)
         return

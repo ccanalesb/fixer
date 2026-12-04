@@ -13,6 +13,7 @@ import { upgradeLibraryDb } from '../src/api/library-db.js';
 import { config } from '../src/config.js';
 import { openLibraryDb, type Db } from '../src/db/connection.js';
 import {
+  firstCatalogImportCompleted,
   getLibraryMeta,
   initLibraryDb,
   LIBRARY_SCHEMA_VERSION,
@@ -134,6 +135,78 @@ describe('initLibraryDb', () => {
       db.close();
     }
     expect(() => upgradeLibraryDb(path)).toThrow(/schema version 16, below 17/);
+  });
+
+  /** A photo row as the first sync leaves it, before the rest of the import has run. */
+  const withOnePhoto = (db: Db): void => {
+    db.prepare("INSERT INTO images (key, filename, filepath) VALUES ('k', 'a.jpg', '/p/a.jpg')").run();
+  };
+
+  it('keeps first-run setup open on a current library whose import stopped after reading photos', () => {
+    const { db, path } = init();
+    withOnePhoto(db);
+    db.close();
+
+    upgradeLibraryDb(path);
+
+    const reopened = openLibraryDb(path, { readonly: true });
+    try {
+      expect(firstCatalogImportCompleted(reopened)).toBe(false);
+    } finally {
+      reopened.close();
+    }
+  });
+
+  it('treats a library from before the first-import mark, with photos, as past first run', () => {
+    const { db, path } = init();
+    withOnePhoto(db);
+    // The column version 18 dropped, so its upgrade has something to drop.
+    db.exec("ALTER TABLE cull_profiles ADD COLUMN model TEXT NOT NULL DEFAULT 'culling-model'");
+    db.pragma('user_version = 17');
+    db.close();
+
+    upgradeLibraryDb(path);
+
+    const reopened = openLibraryDb(path, { readonly: true });
+    try {
+      expect(firstCatalogImportCompleted(reopened)).toBe(true);
+    } finally {
+      reopened.close();
+    }
+  });
+
+  it('lets a library from before "set aside by you" record it, keeping every earlier action', () => {
+    const { db, path } = init();
+    db.exec('DROP TABLE cull_user_actions');
+    db.exec(`CREATE TABLE cull_user_actions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      image_key TEXT NOT NULL,
+      action TEXT NOT NULL CHECK (action IN ('sent_by_hand','agrees_with_filter','should_have_been_filtered')),
+      acted_at TEXT NOT NULL,
+      answered_verdict TEXT NOT NULL,
+      answered_filtered_by TEXT,
+      answered_pipeline_setting_version INTEGER,
+      answered_stage_version_ids TEXT NOT NULL DEFAULT '[]')`);
+    db.exec(`INSERT INTO cull_user_actions (id, image_key, action, acted_at, answered_verdict)
+             VALUES (7, 'a', 'sent_by_hand', '2026-01-01T00:00:00Z', 'filtered')`);
+    db.pragma('user_version = 21');
+    db.close();
+
+    upgradeLibraryDb(path);
+
+    const reopened = openLibraryDb(path);
+    try {
+      expect(reopened.prepare('SELECT id, action FROM cull_user_actions').all()).toEqual([{ id: 7, action: 'sent_by_hand' }]);
+      reopened
+        .prepare(
+          `INSERT INTO cull_user_actions (image_key, action, acted_at, answered_verdict)
+           VALUES ('a', 'set_aside_by_hand', '2026-01-02T00:00:00Z', 'passed')`,
+        )
+        .run();
+      expect(reopened.pragma('user_version', { simple: true })).toBe(LIBRARY_SCHEMA_VERSION);
+    } finally {
+      reopened.close();
+    }
   });
 
   it('leaves a current library as it is', () => {

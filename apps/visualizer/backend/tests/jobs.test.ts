@@ -256,13 +256,13 @@ describe('transitions', () => {
     });
   });
 
-  it('refuses to retry a job that is not failed or cancelled', () => {
+  it('refuses to retry a job that is running or queued', () => {
     withDb((db) => {
       const jobId = createJob(db, 'catalog_sync', {});
       updateJobStatus(db, jobId, 'running');
       const outcome = transitionRetry(db, jobId);
       expect(outcome.edge).toBe('invalid');
-      expect(outcome.reason).toBe('Can only retry failed or cancelled jobs');
+      expect(outcome.reason).toBe('Can only retry failed, cancelled, paused or waiting jobs');
     });
   });
 
@@ -504,7 +504,7 @@ describe('POST /api/jobs/{job_id}/retry', () => {
     });
     const res = await send('POST', `/api/jobs/${jobId}/retry`);
     expect(res.status).toBe(400);
-    expect(await json(res)).toEqual({ error: 'Can only retry failed or cancelled jobs' });
+    expect(await json(res)).toEqual({ error: 'Can only retry failed, cancelled, paused or waiting jobs' });
   });
 
   it('404s an unknown id', async () => {
@@ -684,6 +684,38 @@ describe('JobRunner', () => {
       expect(job.progress).toBe(100);
       expect(job.result).toEqual({ count: 3 });
       expect(job.error_severity).toBeNull();
+    });
+  });
+
+  it('a job going on from its checkpoint never shows less done than before', () => {
+    withDb((db) => {
+      const runner = new JobRunner(db);
+      const jobId = createJob(db, 'catalog_cache_build', {
+        checkpoint: { checkpoint_version: 1, job_type: 'catalog_cache_build', done: {} },
+      });
+      updateJobStatus(db, jobId, 'running', { progress: 10 });
+      recoverOrphanedJobs(db);
+
+      runner.startJob(jobId, 'catalog_cache_build');
+      expect(getJob(db, jobId)!.progress).toBe(10);
+      runner.updateProgress(jobId, 6, 'Reading the folder');
+      expect(getJob(db, jobId)!.progress).toBe(10);
+      runner.updateProgress(jobId, 15, 'Reading the folder');
+      expect(getJob(db, jobId)!.progress).toBe(15);
+    });
+  });
+
+  it('a job started without a checkpoint starts from nothing', () => {
+    withDb((db) => {
+      const runner = new JobRunner(db);
+      const jobId = createJob(db, 'catalog_sync', {});
+      updateJobStatus(db, jobId, 'failed', { progress: 40 });
+      updateJobStatus(db, jobId, 'pending');
+
+      runner.startJob(jobId, 'catalog_sync');
+      expect(getJob(db, jobId)!.progress).toBe(0);
+      runner.updateProgress(jobId, 5, 'Scanning');
+      expect(getJob(db, jobId)!.progress).toBe(5);
     });
   });
 

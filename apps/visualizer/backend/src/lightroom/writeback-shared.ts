@@ -16,6 +16,10 @@ export type WritebackTrigger =
 export interface ReconcileOptions {
   trigger: WritebackTrigger;
   imageKeys?: readonly string[];
+  /** Only these kinds, among the ones authorized; every authorized kind when absent. */
+  kinds?: readonly WritebackKind[];
+  /** The run each write is recorded under, so it can be shown and undone with that run. */
+  runId?: string;
   catalogPath?: string;
   isCancelled?: () => boolean | Promise<boolean>;
   onProgress?: (pct: number, message: string) => void;
@@ -80,6 +84,20 @@ export function catalogHasAppReject(catalog: WritebackCatalogWriter, imageKey: s
 
 export function catalogHasAppStars(catalog: WritebackCatalogWriter, imageKey: string, rating: number): boolean {
   return catalog.hasAppStars(imageKey, rating);
+}
+
+/**
+ * The photographer's own marks on the photo: stars or a flag that Fixer's keyword does not
+ * claim. Fixer writes no mark of either kind on a photo that has one. Read from the catalog
+ * as it is now, after anything this pass already wrote to the photo.
+ */
+export function ownMarks(catalog: WritebackCatalogWriter, imageKey: string): Record<WritebackKind, boolean> {
+  const live = catalog.readPickRating(imageKey);
+  if (!live) return { stars: false, reject: false };
+  return {
+    stars: (live.rating ?? 0) > 0 && !catalog.hasAppStars(imageKey, live.rating!),
+    reject: (live.pick ?? 0) !== 0 && !catalog.hasAppReject(imageKey),
+  };
 }
 
 export function syncWrittenFromLiveCatalog(

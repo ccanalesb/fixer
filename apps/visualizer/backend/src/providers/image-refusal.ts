@@ -2,7 +2,8 @@
 export const IMAGE_REFUSAL_REASON_MAX = 500;
 
 /**
- * Whether an HTTP failure means this model does not accept images.
+ * Whether an HTTP failure means this model does not accept images, or does not chat
+ * at all (an embedding or decision model): either way it cannot describe a photo.
  *
  * Used by the vision client and by tests that pin the classification table.
  */
@@ -20,7 +21,8 @@ export function isImageRefusalResponse(
     lower.includes('image_url') ||
     lower.includes('modality') ||
     lower.includes('image input') ||
-    lower.includes('image data')
+    lower.includes('image data') ||
+    lower.includes('does not support chat')
   );
 }
 

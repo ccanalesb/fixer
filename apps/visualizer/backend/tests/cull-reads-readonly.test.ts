@@ -109,7 +109,7 @@ describe('culling and write-back GETs', () => {
 
   it('show the new current version after a profile text change, with no answers yet', async () => {
     const level = (body: Detail) =>
-      body.profile.level_sets.find((s) => s.id === '7')!.dimensions.find((d) => d.slug === 'immediate-impact')!.levels[0]!.level;
+      body.profile.level_sets.find((s) => s.id === '7')!.dimensions.find((d) => d.slug === 'immediate-impact')!.levels[0]?.level;
     const answered = (await (await app.request(`/api/cull/photos/${KEY}`)).json()) as Detail;
     expect(level(answered)).toBeGreaterThan(0);
 
@@ -122,7 +122,7 @@ describe('culling and write-back GETs', () => {
     });
     const before = stageVersions();
     const unanswered = (await (await app.request(`/api/cull/photos/${KEY}`)).json()) as Detail;
-    expect(level(unanswered)).toBe(0);
+    expect(level(unanswered)).toBeUndefined();
     expect(stageVersions()).toEqual(before);
   });
 });

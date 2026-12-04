@@ -153,6 +153,16 @@ describe('GET /api/images/catalog', () => {
       expect(body.images[0]!.catalog_score_perspective).toBe('documentary');
     });
 
+    it('names the best score’s perspective as the photographer named it, in the list and on the photo', async () => {
+      fx.addImages('a');
+      fx.addPerspectives({ slug: 'color_theory', display_name: 'Color Theory' });
+      fx.addScores({ image_key: 'a', perspective_slug: 'color_theory', score: 8 });
+      const body = await json<ListBody>(await app.request('/api/images/catalog'));
+      expect(body.images[0]!.catalog_score_perspective_name).toBe('Color Theory');
+      const detail = await json<Record<string, unknown>>(await app.request('/api/images/catalog/a'));
+      expect(detail.catalog_score_perspective_name).toBe('Color Theory');
+    });
+
     it('breaks a tie toward the lexicographically smallest slug', async () => {
       fx.addImages('a');
       fx.addPerspectives({ slug: 'street' }, { slug: 'documentary' });
@@ -502,6 +512,72 @@ describe('GET /api/images/catalog/{image_key}', () => {
     const res = await app.request('/api/images/catalog/nope?score_perspective=bogus');
     expect(res.status).toBe(400);
     expect(await json(res)).toEqual({ error: "unknown perspective 'bogus'" });
+  });
+});
+
+describe('GET /api/images/catalog with a Rediscover list', () => {
+  const listKeys = async (qs: string) => {
+    const res = await app.request(`/api/images/catalog?${qs}`);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { total: number; images: { key: string }[] };
+    return body.images.map((i) => i.key).sort();
+  };
+
+  it('shows only the Worth showing photos, and a photo marked as posted leaves them', async () => {
+    fx.addImages('strong', 'other', 'unscored');
+    fx.addImage({ key: 'posted', instagram_posted: true });
+    fx.addPerspectives({ slug: 'street', display_name: 'Street' });
+    fx.addScores(
+      { image_key: 'strong', perspective_slug: 'street', score: 9 },
+      { image_key: 'other', perspective_slug: 'street', score: 6 },
+      { image_key: 'posted', perspective_slug: 'street', score: 10 },
+    );
+
+    expect(await listKeys('worth_showing=true')).toEqual(['other', 'strong']);
+
+    await app.request('/api/images/catalog/strong/instagram-posted', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ posted: true }),
+    });
+    expect(await listKeys('worth_showing=true')).toEqual(['other']);
+  });
+
+  it('shows the photos a perspective carries in Your style', async () => {
+    fx.addImages('a', 'b', 'c');
+    fx.addPerspectives({ slug: 'street' }, { slug: 'light' });
+    fx.addScores(
+      { image_key: 'a', perspective_slug: 'street', score: 9 },
+      { image_key: 'b', perspective_slug: 'light', score: 8 },
+      { image_key: 'c', perspective_slug: 'street', score: 4 },
+    );
+
+    expect(await listKeys('strongest_for=street')).toEqual(['a', 'c']);
+  });
+
+  it('keeps Rediscover’s ranking unless a sort is asked for', async () => {
+    fx.addImage({ key: 'old-strong', date_taken: '2019-01-01T10:00:00' });
+    fx.addImage({ key: 'new-weak', date_taken: '2025-01-01T10:00:00' });
+    fx.addImage({ key: 'mid', date_taken: '2022-01-01T10:00:00' });
+    fx.addPerspectives({ slug: 'street', display_name: 'Street' });
+    fx.addScores(
+      { image_key: 'old-strong', perspective_slug: 'street', score: 9 },
+      { image_key: 'mid', perspective_slug: 'street', score: 7 },
+      { image_key: 'new-weak', perspective_slug: 'street', score: 5 },
+    );
+    const inOrder = async (qs: string) =>
+      ((await (await app.request(`/api/images/catalog?${qs}`)).json()) as { images: { key: string }[] }).images.map(
+        (i) => i.key,
+      );
+
+    expect(await inOrder('worth_showing=true')).toEqual(['old-strong', 'mid', 'new-weak']);
+    expect(await inOrder('strongest_for=street')).toEqual(['old-strong', 'mid', 'new-weak']);
+    expect(await inOrder('worth_showing=true&sort_by_date=newest')).toEqual(['new-weak', 'mid', 'old-strong']);
+  });
+
+  it('400s on an unknown perspective', async () => {
+    const res = await app.request('/api/images/catalog?strongest_for=nope');
+    expect(res.status).toBe(400);
   });
 });
 

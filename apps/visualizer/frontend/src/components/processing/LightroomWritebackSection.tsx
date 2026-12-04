@@ -12,6 +12,7 @@ import { Button } from '../ui/Button/Button'
 import { ConfirmModalFrame } from '../ui/ConfirmUndoAction'
 import { Spinner } from '../ui/Spinner'
 import { SettingRow } from './SettingRow'
+import { WritePreviewDialog } from '../lightroom/WritePreviewDialog'
 import {
   FOLDER_WRITEBACK_LOADING,
   FOLDER_WRITEBACK_REJECT_HELP,
@@ -55,7 +56,7 @@ import {
   LR_WRITEBACK_WRITTEN,
   LR_WRITEBACK_WRITING_JOB_LINK,
   LR_WRITEBACK_WRITING_PROGRESS,
-  PROCESSING_JOB_QUEUE_ROUTE,
+  ACTIVITY_ROUTE,
 } from '../../constants/strings'
 
 const LR_WRITEBACK_JOB_TYPE = 'lr_writeback'
@@ -127,7 +128,7 @@ export function LightroomWritebackSection() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [writebackJobId, setWritebackJobId] = useState<string | null>(null)
-  const [writeBusy, setWriteBusy] = useState(false)
+  const [writeDialog, setWriteDialog] = useState(false)
   const [writeResult, setWriteResult] = useState<string | null>(null)
   const [stopDialog, setStopDialog] = useState<'stars' | 'reject' | null>(null)
   const [stopBusy, setStopBusy] = useState(false)
@@ -259,18 +260,6 @@ export function LightroomWritebackSection() {
     }
   }
 
-  const writeToCatalog = async () => {
-    setWriteBusy(true)
-    setWriteResult(null)
-    try {
-      const { job_id } = await LrWritebackAPI.write()
-      setWritebackJobId(job_id)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Write failed')
-    } finally {
-      setWriteBusy(false)
-    }
-  }
 
   if (loading && !data) {
     return (
@@ -287,8 +276,7 @@ export function LightroomWritebackSection() {
   const showProfileSelect = data.active_profile_slugs.length > 1
   const jobRunning = writebackJobId !== null
   const switchesOn = data.write_stars || data.write_reject
-  const writeDisabled =
-    !switchesOn || jobRunning || !data.catalog_write_available || writeBusy
+  const writeDisabled = !switchesOn || jobRunning || !data.catalog_write_available
 
   return (
     <div className="space-y-0 divide-y divide-border rounded-base border border-border bg-bg">
@@ -322,6 +310,19 @@ export function LightroomWritebackSection() {
             its detail.
           </p>
         </ConfirmModalFrame>
+      ) : null}
+
+      {writeDialog ? (
+        <WritePreviewDialog
+          scope={{}}
+          catalogKind={catalogKind}
+          onCancel={() => setWriteDialog(false)}
+          onWritten={(jobId) => {
+            setWriteDialog(false)
+            setWriteResult(null)
+            setWritebackJobId(jobId)
+          }}
+        />
       ) : null}
 
       {stopDialog ? (
@@ -411,7 +412,7 @@ export function LightroomWritebackSection() {
           <Spinner sizeClass="h-4 w-4" />
           <span>
             {copy.writingProgress}{' '}
-            <Link to={PROCESSING_JOB_QUEUE_ROUTE} className="text-primary underline">
+            <Link to={ACTIVITY_ROUTE} className="text-primary underline">
               {LR_WRITEBACK_WRITING_JOB_LINK}
             </Link>
           </span>
@@ -419,7 +420,7 @@ export function LightroomWritebackSection() {
       ) : null}
 
       <div className="px-4 py-3 flex flex-wrap items-center gap-3">
-        <Button type="button" disabled={writeDisabled} onClick={() => void writeToCatalog()}>
+        <Button type="button" disabled={writeDisabled} onClick={() => setWriteDialog(true)}>
           {copy.write}
         </Button>
         {!isFolder && !data.catalog_write_available ? (

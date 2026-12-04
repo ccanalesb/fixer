@@ -9,14 +9,15 @@ import { decideAndStorePhoto, type CullContext } from '../../cull/persist.js';
 import { selectPhotosToCull } from '../../cull/select.js';
 import { CullingModels, resolveStageModelIds, stageModelsFrom, stagesOn } from '../../cull/stage-models.js';
 import { resolveLibraryStages, throwIfStageProblem } from '../../cull/stage-resolver.js';
-import { syncCurrentStages } from '../../db/library/cull-sync-stages.js';
+import { CullingModelPreparingError } from '../interruption.js';
+import { isRunChoice, pipelineSettingForRun, readRunProfileChoice } from '../../cull/run-pipeline.js';
+import { syncCurrentStages, syncStagesForPipeline } from '../../db/library/cull-sync-stages.js';
 import type { PhotoDecision, StageKind } from '../../cull/types.js';
 import { addDecision, emptyVerdictTally, type VerdictTally } from '../../cull/verdict-tally.js';
 import type { Db } from '../../db/connection.js';
-import { getCurrentPipelineSetting } from '../../db/library/cull-pipeline.js';
 import { seedCullingDefaults } from '../../db/library/cull-profiles.js';
 import { loadCurrentStageAnswers, readStoredStageModelIds } from '../../db/library/cull-stages.js';
-import { listSentByHandKeys } from '../../db/library/sent-by-hand.js';
+import { listSentByHandKeys, listSetAsideByHandKeys } from '../../db/library/sent-by-hand.js';
 import { finishCullRun, getCullVerdict, insertCullRun, listCullRunIdsForJob } from '../../db/library/cull-verdicts.js';
 import { libraryWrite } from '../../db/library/write.js';
 import { createEventLoopYieldState, pollCancelAndYield } from '../../utils/yield.js';
@@ -33,9 +34,11 @@ import {
   mapPassProgress,
   readIntOrNull,
   resolveDateWindow,
+  resolveFolderScope,
   selectCatalogKeys,
   type PassContext,
 } from './common.js';
+import { noteRunPhotos } from './run-scope.js';
 
 export const BATCH_CULL_CHECKPOINT_MISMATCH =
   'checkpoint mismatch: batch_cull_photos_before_scoring stage or pipeline-setting version changed, starting fresh';
@@ -85,19 +88,30 @@ export async function runCullPass(
     runner.updateProgress(jobId, mapPassProgress(ctx, pct), `${prefix}${message}`);
 
   seedCullingDefaults(db);
-  const pipeline = getCurrentPipelineSetting(db);
+  const pipeline = pipelineSettingForRun(db, readRunProfileChoice(metadata));
   const on = stagesOn(pipeline.config);
-  const resolved = resolveLibraryStages(db);
+  const resolved = resolveLibraryStages(db, { config: pipeline.config });
+  const preparing = [resolved.culling_profile, resolved.score_forecast].find((s) => s.on && s.problem === 'converting');
+  if (preparing) throw new CullingModelPreparingError(preparing.model ?? 'The culling model');
   throwIfStageProblem(resolved);
   const stageModels = stageModelsFrom(resolved);
   const modelIds = await resolveStageModelIds(stageModels, on, readStoredStageModelIds(db));
-  const stages = syncCurrentStages(db, modelIds);
+  const stages = isRunChoice(db, pipeline.version)
+    ? syncStagesForPipeline(db, pipeline.config, modelIds)
+    : syncCurrentStages(db, modelIds);
 
   const tSelect = performance.now();
   const { months, year } = resolveDateWindow(metadata);
   const minRating = readIntOrNull(metadata['min_rating']);
   const scopeKeys = opts.imageKeys ?? readImageKeys(metadata['image_keys']);
-  let keys = selectCatalogKeys(db, { months, year, minRating, undescribedOnly: false, excludeVoidSubstance: true }).map(
+  let keys = selectCatalogKeys(db, {
+    months,
+    year,
+    minRating,
+    folder: resolveFolderScope(metadata),
+    undescribedOnly: false,
+    excludeVoidSubstance: true,
+  }).map(
     ([k]) => k,
   );
   if (scopeKeys) {
@@ -140,6 +154,8 @@ export async function runCullPass(
   const candidates = selected.keys;
   const totalAtStart = resume.totalAtStart ?? candidates.length;
   const work = candidates.filter((k) => !resume.failed.has(k));
+  // Within a describe or score job, the job has recorded its own scope.
+  noteRunPhotos(runner, jobId, db, ctx.settle === 'job' ? keys : candidates, candidates);
   const selectS = seconds(tSelect);
   progress(3, `Found ${work.length} photos to cull of ${keys.length}`);
 
@@ -164,6 +180,7 @@ export async function runCullPass(
   };
 
   const sentByHand = listSentByHandKeys(db);
+  const setAsideByHand = listSetAsideByHandKeys(db);
   const askModelsForSentByHand = opts.askModelsForSentByHand ?? true;
   const stageSec: Record<StageKind, number> = { culling_profile: 0, score_forecast: 0 };
   const counts = { culled: 0, redecided: 0, failed: 0, ...emptyVerdictTally() };
@@ -179,6 +196,7 @@ export async function runCullPass(
     const byHand = sentByHand.has(key);
     const d = decidePhoto(pipeline.config, stages, skippedAnswers.get(key) ?? {}, {
       sentByHand: byHand,
+      setAsideByHand: setAsideByHand.has(key),
       scoreForecastAvailable: cullCtx.scoreForecastAvailable,
     });
     tally(key, d);
@@ -202,6 +220,7 @@ export async function runCullPass(
           imageKey: key,
           stored,
           sentByHand: sentByHand.has(key),
+          setAsideByHand: setAsideByHand.has(key),
           runId,
           pendingReason: getCullVerdict(db, key)?.pending_reason,
         });
@@ -271,12 +290,7 @@ export async function runCullPass(
       `s_per_photo=${result.seconds_per_photo ?? '-'} duration_s=${result.durations_s.total}`,
   );
   if (ctx.settle === 'stage') return result;
-  try {
-    const { enqueueLrWritebackIfEnabled } = await import('./lr-writeback.js');
-    enqueueLrWritebackIfEnabled(db);
-  } catch (e) {
-    log(`lightroom write-back after cull: ${e instanceof Error ? e.message : String(e)}`, 'warning');
-  }
+  // Nothing is written to Lightroom here: the results page offers the write, after a preview.
   runner.clearCheckpoint(jobId);
   runner.completeJob(jobId, result);
   return null;

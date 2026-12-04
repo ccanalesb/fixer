@@ -15,16 +15,23 @@ export function useQuery<T>(
   const [, forceRender] = useReducer((n: number) => n + 1, 0)
   const lastValueRef = useRef<T | undefined>(options?.initialValue)
   const pendingPromiseRef = useRef<Promise<unknown> | null>(null)
-  const unmountedRef = useRef(false)
+  const mountedRef = useRef(false)
+  // A fetch that settles before mount re-renders once mounted; a render React throws away
+  // never mounts, and updating it is an error.
+  const settledBeforeMountRef = useRef(false)
 
   if (lastValueRef.current === undefined && options?.initialValue !== undefined) {
     lastValueRef.current = options.initialValue
   }
 
   useEffect(() => {
-    unmountedRef.current = false
+    mountedRef.current = true
+    if (settledBeforeMountRef.current) {
+      settledBeforeMountRef.current = false
+      forceRender()
+    }
     return () => {
-      unmountedRef.current = true
+      mountedRef.current = false
     }
   }, [])
 
@@ -44,9 +51,8 @@ export function useQuery<T>(
           if (pendingPromiseRef.current === thrown) {
             pendingPromiseRef.current = null
           }
-          if (!unmountedRef.current) {
-            forceRender()
-          }
+          if (mountedRef.current) forceRender()
+          else settledBeforeMountRef.current = true
         })
       }
       return lastValueRef.current

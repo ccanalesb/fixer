@@ -28,6 +28,7 @@ import {
   UnknownProviderError,
 } from '../providers/registry.js';
 import { createOpenApiApp } from './openapi.js';
+import { ProviderConsentBody } from './schemas/ai-helpers.js';
 import { jsonBody, withValidationError } from './route-helpers.js';
 import { ErrorBody } from './schemas/errors.js';
 import {
@@ -43,6 +44,7 @@ import {
   ProviderModel,
   ProviderModelsListResponse,
   ProviderMutationResponse,
+  ProviderOfferedModelsResponse,
   ProviderReorderSuccessResponse,
   ProviderUpdateBody,
 } from './schemas/providers.js';
@@ -111,7 +113,7 @@ providersRoutes.openapi(createRouteDef, async (c) => {
     const body = parsed.data;
     const protocol = body.protocol ?? 'openai';
     if (protocol === 'system_one' && body.auth.mode === 'none') {
-      return c.json({ error: 'System One providers require an API key or bearer auth' }, 400);
+      return c.json({ error: 'A System One server needs an API key: add the one it gave you.' }, 400);
     }
     const created = await registry.createProvider({
       name: body.name,
@@ -220,13 +222,14 @@ const descriptionModelsRoute = createRoute({
   }),
 });
 
-/** Every user-configured model across every provider, for the description selector. */
+/** Every user-configured model across every describing provider, for the description selector. */
 providersRoutes.openapi(descriptionModelsRoute, async (c) => {
   const registry = new ProviderRegistry();
   const result: z.infer<typeof DescriptionModelsResponse>['models'] = [];
 
   for (const provider of await registry.listProviders()) {
     const pid = provider.id;
+    if (registry.providerConfig(pid)?.protocol === 'system_one') continue;
     const modelsList = await registry.listModels(pid);
 
     const seen = new Set<string>();
@@ -361,6 +364,29 @@ providersRoutes.openapi(probeRouteDef, async (c) => {
   return c.json(row!, 200);
 });
 
+const consentRouteDef = createRoute({
+  method: 'put',
+  path: '/providers/{provider_id}/consent',
+  tags: ['providers'],
+  summary: 'Agree to send photos to an online provider, or withdraw it',
+  request: { params: z.object({ provider_id: z.string() }), body: { content: jsonBody(ProviderConsentBody) } },
+  responses: withValidationError({
+    200: { description: 'OK', content: jsonBody(Provider) },
+    404: { description: 'Not Found', content: jsonBody(ErrorBody) },
+  }),
+});
+
+providersRoutes.openapi(consentRouteDef, async (c) => {
+  const registry = new ProviderRegistry();
+  const providerId = c.req.valid('param').provider_id;
+  if (!registry.hasProvider(providerId)) {
+    return c.json({ error: `Unknown provider: ${providerId}` }, 404);
+  }
+  registry.setPhotoConsent(providerId, c.req.valid('json').given);
+  const row = (await registry.listProviders()).find((p) => p.id === providerId);
+  return c.json(row!, 200);
+});
+
 const addressChangeImpactRoute = createRoute({
   method: 'get',
   path: '/providers/{provider_id}/address-change-impact',
@@ -417,23 +443,11 @@ providersRoutes.openapi(healthRoute, async (c) => {
   if (!registry.hasProvider(providerId)) {
     return c.json({ error: 'Unknown provider' }, 404);
   }
-  const stored = registry.readStoredAddressProbe(providerId);
-  if (stored?.answered) {
-    return c.json({ reachable: true }, 200);
-  }
-  if (stored && !stored.answered) {
-    return c.json({ reachable: false, error: stored.error ?? undefined }, 200);
-  }
-  let probe;
-  try {
-    probe = await registry.probeConnection(providerId);
-  } catch (e) {
-    if (e instanceof UnknownProviderError) return c.json({ error: 'Unknown provider' }, 404);
-    throw e;
-  }
-  return probe.ok
+  // Asked now and kept, so the provider's card says what the server answers today.
+  const probe = await registry.runAndPersistAddressProbe(providerId);
+  return probe.answered
     ? c.json({ reachable: true }, 200)
-    : c.json({ reachable: false, error: probe.detail ?? undefined }, 200);
+    : c.json({ reachable: false, error: probe.error ?? undefined }, 200);
 });
 
 const modelsOrderRoute = createRoute({
@@ -488,6 +502,26 @@ providersRoutes.openapi(modelsListRoute, async (c) => {
 
   const modelsList = await registry.listModels(providerId);
   return c.json(modelsList as z.infer<typeof ProviderModelsListResponse>, 200);
+});
+
+const offeredModelsRoute = createRoute({
+  method: 'get',
+  path: '/providers/{provider_id}/models/offered',
+  tags: ['providers'],
+  request: { params: z.object({ provider_id: z.string() }) },
+  responses: withValidationError({
+    200: { description: 'The models the provider\'s server lists, asked now', content: jsonBody(ProviderOfferedModelsResponse) },
+    404: { description: 'Not Found', content: jsonBody(ErrorBody) },
+  }),
+});
+
+providersRoutes.openapi(offeredModelsRoute, async (c) => {
+  const registry = new ProviderRegistry();
+  const providerId = c.req.valid('param').provider_id;
+  if (!registry.hasProvider(providerId)) {
+    return c.json({ error: `Unknown provider: ${providerId}` }, 404);
+  }
+  return c.json(await registry.listOfferedModels(providerId), 200);
 });
 
 const modelsCreateRoute = createRoute({

@@ -6,6 +6,7 @@
  * imported answers are rounded to 4 decimals and tie often enough that the last maximum would change
  * verdicts.
  */
+import { profilesCombine } from './default-pipeline.js';
 import { EXCUSAL_SUFFIX, excusalId } from './forecast-questions.js';
 import type {
   CullVerdict,
@@ -101,6 +102,8 @@ export function decideScoreForecast(answers: StageAnswers, cfg: ScoreForecastSet
 
 export interface DecideOptions {
   sentByHand?: boolean;
+  /** Set aside by you: filtered whatever the stages say, with no stage named. */
+  setAsideByHand?: boolean;
   /** False when the Score forecast has no model identity: the stage is off. */
   scoreForecastAvailable?: boolean;
 }
@@ -166,8 +169,16 @@ function walk(
       if (cfg.culling_profiles_filter_enabled) deciding.push(...own);
       return profileOutcome(profile, stages, answers, decisions);
     });
-    const filtered = outcomes.find((o) => o.verdict === 'filtered');
-    cullingProfileVerdict = filtered ? 'filtered' : outcomes.some((o) => o.verdict === null) ? null : 'passed';
+    // "any": one profile setting a photo aside decides it; "all": one keeping it does.
+    const decisive: CullVerdict = profilesCombine(cfg) === 'any' ? 'filtered' : 'passed';
+    cullingProfileVerdict = outcomes.some((o) => o.verdict === decisive)
+      ? decisive
+      : outcomes.some((o) => o.verdict === null)
+        ? null
+        : decisive === 'filtered'
+          ? 'passed'
+          : 'filtered';
+    const filtered = cullingProfileVerdict === 'filtered' ? outcomes.find((o) => o.verdict === 'filtered') : undefined;
     if (filtered && cfg.culling_profiles_filter_enabled) {
       filteredBy = 'culling_profile';
       filteredByStageKey = filtered.filteredStageKey;
@@ -196,13 +207,22 @@ function walk(
   const pendingStages = required.filter(unanswered).map((s) => s.stageKey);
   const undecided = deciding.some(unanswered);
   const sentByHand = opts.sentByHand === true;
+  const setAsideByHand = !sentByHand && opts.setAsideByHand === true;
+  const byHand = sentByHand || setAsideByHand;
   const decision: PhotoDecision = {
-    verdict: sentByHand ? 'passed' : filteredBy !== null ? 'filtered' : undecided ? 'pending' : 'passed',
-    filteredBy: sentByHand ? null : filteredBy,
-    filteredByStageKey: sentByHand ? null : filteredByStageKey,
+    verdict: sentByHand
+      ? 'passed'
+      : setAsideByHand || filteredBy !== null
+        ? 'filtered'
+        : undecided
+          ? 'pending'
+          : 'passed',
+    filteredBy: byHand ? null : filteredBy,
+    filteredByStageKey: byHand ? null : filteredByStageKey,
     pendingStages,
     scoreForecastP8,
     sentByHandOverride: sentByHand && filteredBy !== null,
+    setAsideByHand,
     cullingProfileVerdict,
     stages: decisions,
   };

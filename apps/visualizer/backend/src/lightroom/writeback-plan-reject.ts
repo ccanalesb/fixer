@@ -5,6 +5,7 @@ import {
   catalogHasAppReject,
   liveMatchesWritten,
   notFoundState,
+  ownMarks,
   stayPendingOnFileWriteFailure,
   syncWrittenFromLiveCatalog,
   userChangedAfterWrite,
@@ -26,9 +27,9 @@ export async function planRejectPhoto(
   }
 
   if (live && row && userChangedAfterWrite('reject', live, row)) {
+    if (catalog && writeNow) await Promise.resolve(catalog.removeAutoRejectKeyword(imageKey));
     if ((live.pick ?? 0) !== 0) return { ...row, status: 'skipped' };
     // Unflagging the app's reject in Lightroom is an undo: never written again.
-    if (catalog && writeNow) await Promise.resolve(catalog.removeAutoRejectKeyword(imageKey));
     return { ...row, status: 'undone', written_pick: null, written_at: null };
   }
 
@@ -98,6 +99,21 @@ export async function planRejectPhoto(
   }
 
   if (row?.status === 'written' && liveMatchesWritten('reject', live, row)) return null;
+
+  // Stars the photographer gave by hand keep Fixer's reject off.
+  if (catalog && ownMarks(catalog, imageKey).stars) {
+    return {
+      image_key: imageKey,
+      kind: 'reject',
+      status: 'skipped',
+      before_pick: live.pick ?? 0,
+      before_rating: null,
+      written_pick: row?.written_pick ?? null,
+      written_rating: null,
+      stars_profile_version_id: null,
+      written_at: row?.written_at ?? null,
+    };
+  }
 
   if (!writeNow || !catalog) {
     return {

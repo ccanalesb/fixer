@@ -3,7 +3,8 @@
  */
 import { buildDescriptionFtsQuery, DESCRIPTION_FTS_KEY_SUBQUERY } from './descriptions.js';
 import { flaggedExistsSql } from './frame-substance-sql.js';
-import { sentByHandSql } from './sent-by-hand.js';
+import { decisionWhySql, photoDecisionSql, type DecisionWhy, type PhotoDecisionState } from './photo-decisions.js';
+import { keptByYouSql, sentByHandSql } from './sent-by-hand.js';
 
 /** SQLite binding values these queries produce. */
 export type Binding = string | number | null;
@@ -30,6 +31,12 @@ const CULL_CATALOG_SQL = `EXISTS (SELECT 1 FROM cull_verdicts cv WHERE cv.image_
 
 export interface CatalogImageFilters {
   cullCatalog?: boolean | null;
+  /** Kept, set aside, or not checked yet. */
+  decision?: PhotoDecisionState | null;
+  /** Who decided: you, a culling profile, or the Forecast. */
+  why?: DecisionWhy | null;
+  /** Kept by you. */
+  keptByYou?: boolean | null;
   posted?: boolean | null;
   month?: string | null;
   keyword?: string | null;
@@ -48,6 +55,13 @@ export interface CatalogImageFilters {
   hasRepetition?: boolean | null;
   /** `present` — on disk or in the catalog; `missing` — gone from folder or Lightroom catalog. */
   catalogPresence?: 'present' | 'missing' | null;
+  /**
+   * Only these photos: one number of a run's results. Every one of them is listed,
+   * burst members too, so the grid shows exactly the count it was opened from.
+   */
+  onlyKeys?: readonly string[] | null;
+  /** Only these photos: a named list such as Worth showing, resolved to its keys. */
+  keysIn?: readonly string[] | null;
 }
 
 /**
@@ -67,6 +81,24 @@ export function appendQueryCatalogImageFilters(
   f: CatalogImageFilters = {},
 ): void {
   if (f.cullCatalog === true) clauses.push(CULL_CATALOG_SQL);
+
+  // One JSON binding rather than a placeholder per key: a list can hold thousands.
+  if (f.keysIn) {
+    clauses.push('i.key IN (SELECT value FROM json_each(?))');
+    bindings.push(JSON.stringify(f.keysIn));
+  }
+
+  if (f.decision) {
+    clauses.push(`${photoDecisionSql('i.key')} = ?`);
+    bindings.push(f.decision);
+  }
+  if (f.why) clauses.push(decisionWhySql('i.key', f.why));
+  if (f.keptByYou === true) clauses.push(keptByYouSql('i.key'));
+  else if (f.keptByYou === false) clauses.push(`NOT ${keptByYouSql('i.key')}`);
+  if (f.onlyKeys) {
+    clauses.push('i.key IN (SELECT value FROM json_each(?))');
+    bindings.push(JSON.stringify(f.onlyKeys));
+  }
 
   if (f.catalogPresence === 'present') clauses.push('i.catalog_missing_since IS NULL');
   else if (f.catalogPresence === 'missing') clauses.push('i.catalog_missing_since IS NOT NULL');
@@ -197,5 +229,5 @@ export function appendQueryCatalogImageFilters(
   }
 
   // Primary-grid stack collapse: non-representative members are hidden. Appended last.
-  clauses.push('(m_st.image_key IS NULL OR i.key = st.representative_key)');
+  if (!f.onlyKeys) clauses.push('(m_st.image_key IS NULL OR i.key = st.representative_key)');
 }

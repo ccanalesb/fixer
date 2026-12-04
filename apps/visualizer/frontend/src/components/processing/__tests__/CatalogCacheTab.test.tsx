@@ -17,15 +17,12 @@ import {
   CATALOG_CACHE_NAS_TROUBLESHOOTING_DOC_URL,
   CATALOG_CACHE_NAS_TROUBLESHOOTING_LINK_LABEL,
   CATALOG_CACHE_PIPELINE_TITLE,
-  CATALOG_CACHE_SIMILARITY_BEST_MATCH_PCT,
-  CATALOG_CACHE_SIMILARITY_PREVIEW_TITLE,
-  CATALOG_CACHE_SIMILARITY_TOTAL_GROUPS_LABEL,
   CATALOG_CACHE_STACK_DETECT_LABEL,
   CATALOG_CACHE_SYNC_HELPER,
   CATALOG_CACHE_SYNC_LABEL,
   PROCESSING_EMBED_CATALOG_QUEUED,
-  PROCESSING_JOB_QUEUE_ROUTE,
-  PROCESSING_OPEN_JOB_QUEUE,
+  ACTIVITY_ROUTE,
+  PROCESSING_OPEN_ACTIVITY,
 } from '../../../constants/strings';
 
 const mockCreate = vi.fn();
@@ -54,7 +51,7 @@ vi.mock('../../../services/api', async (importOriginal) => {
 
 vi.stubGlobal('fetch', mockFetch);
 
-function renderCatalogCacheTab(props: { onOpenJobQueue?: () => void } = {}) {
+function renderCatalogCacheTab(props: { onOpenActivity?: () => void } = {}) {
   return render(
     <MemoryRouter>
       <Suspense fallback={null}>
@@ -207,23 +204,23 @@ describe('CatalogCacheTab', () => {
     });
   });
 
-  it('shows success copy and Open Job Queue after chain enqueue', async () => {
+  it('shows success copy and Open Activity after chain enqueue', async () => {
     mockCreate.mockResolvedValue({ id: 'job-chain', type: 'catalog_cache_build' });
     renderCatalogCacheTab();
     fireEvent.click(await screen.findByRole('button', { name: CATALOG_CACHE_BUILD_CTA }));
     expect(await screen.findByText(CATALOG_CACHE_BUILD_SUCCESS)).toBeTruthy();
-    expect(screen.getByRole('button', { name: PROCESSING_OPEN_JOB_QUEUE })).toBeTruthy();
+    expect(screen.getByRole('button', { name: PROCESSING_OPEN_ACTIVITY })).toBeTruthy();
   });
 
-  it('queue action invokes onOpenJobQueue or targets jobs route', async () => {
+  it('queue action invokes onOpenActivity or targets Activity', async () => {
     mockCreate.mockResolvedValue({ id: 'job-chain', type: 'catalog_cache_build' });
-    const onOpenJobQueue = vi.fn();
-    renderCatalogCacheTab({ onOpenJobQueue });
+    const onOpenActivity = vi.fn();
+    renderCatalogCacheTab({ onOpenActivity });
     fireEvent.click(await screen.findByRole('button', { name: CATALOG_CACHE_BUILD_CTA }));
-    const queueButton = await screen.findByRole('button', { name: PROCESSING_OPEN_JOB_QUEUE });
+    const queueButton = await screen.findByRole('button', { name: PROCESSING_OPEN_ACTIVITY });
     fireEvent.click(queueButton);
-    expect(onOpenJobQueue).toHaveBeenCalledTimes(1);
-    expect(PROCESSING_JOB_QUEUE_ROUTE).toBe('/processing?tab=jobs');
+    expect(onOpenActivity).toHaveBeenCalledTimes(1);
+    expect(ACTIVITY_ROUTE).toBe('/activity');
   });
 
   it('reveals pipeline disclosure when toggled (no matching controls)', async () => {
@@ -246,65 +243,11 @@ describe('CatalogCacheTab', () => {
     expect(screen.queryByLabelText(/threshold/i)).toBeNull();
   });
 
-  it('fetches catalog similarity groups preview and renders group summary', async () => {
-    mockListCatalogSimilarityGroups.mockResolvedValue({
-      items: [
-        {
-          group_id: 7,
-          seed: {
-            id: 1,
-            key: 'seed-key',
-            filename: 's.jpg',
-            filepath: '/tmp/s.jpg',
-            date_taken: '2024-01-01',
-            rating: 5,
-            pick: 0,
-            color_label: '',
-            keywords: [],
-            title: '',
-            caption: '',
-            copyright: '',
-            width: 100,
-            height: 100,
-            instagram_posted: false,
-          },
-          candidates: [
-            {
-              id: 2,
-              key: 'cand-key',
-              filename: 'c.jpg',
-              filepath: '/tmp/c.jpg',
-              date_taken: '2024-01-02',
-              rating: 5,
-              pick: 0,
-              color_label: '',
-              keywords: [],
-              title: '',
-              caption: '',
-              copyright: '',
-              width: 100,
-              height: 100,
-              instagram_posted: false,
-              similarity: 0.91,
-            },
-          ],
-          candidate_count: 1,
-          best_similarity: 0.91,
-        },
-      ],
-      total: 22,
-    });
+  it('shows no similar-photo groups: they belong with the photos, not in Settings', async () => {
     renderCatalogCacheTab();
-    await waitFor(() => {
-      expect(mockListCatalogSimilarityGroups).toHaveBeenCalledWith({ limit: 12, offset: 0 });
-    });
-    expect(await screen.findByText(CATALOG_CACHE_SIMILARITY_PREVIEW_TITLE)).toBeTruthy();
-    expect(screen.getByText(CATALOG_CACHE_SIMILARITY_BEST_MATCH_PCT(91))).toBeTruthy();
-    expect(screen.getByText(CATALOG_CACHE_SIMILARITY_TOTAL_GROUPS_LABEL(22))).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'View all' })).toHaveAttribute(
-      'href',
-      PROCESSING_JOB_QUEUE_ROUTE,
-    );
+    expect(await screen.findByRole('button', { name: CATALOG_CACHE_BUILD_CTA })).toBeTruthy();
+    expect(mockListCatalogSimilarityGroups).not.toHaveBeenCalled();
+    expect(screen.queryByText('Latest similarity groups')).toBeNull();
   });
 
   it('enqueues catalog_sync from pipeline section', async () => {
@@ -339,7 +282,7 @@ describe('CatalogCacheTab', () => {
     });
   });
 
-  it('shows success copy and Open Job Queue after embed enqueue', async () => {
+  it('shows success copy and Open Activity after embed enqueue', async () => {
     mockCreate.mockResolvedValue({ id: 'job-embed', type: 'batch_embed_image' });
     renderCatalogCacheTab();
     fireEvent.click(
@@ -347,7 +290,7 @@ describe('CatalogCacheTab', () => {
     );
     fireEvent.click(await screen.findByRole('button', { name: CATALOG_CACHE_EMBED_CATALOG_LABEL }));
     expect(await screen.findByText(PROCESSING_EMBED_CATALOG_QUEUED)).toBeTruthy();
-    expect(screen.getByRole('button', { name: PROCESSING_OPEN_JOB_QUEUE })).toBeTruthy();
+    expect(screen.getByRole('button', { name: PROCESSING_OPEN_ACTIVITY })).toBeTruthy();
   });
 
   it('renders helper copy and Never run badge when no pipeline jobs exist', async () => {

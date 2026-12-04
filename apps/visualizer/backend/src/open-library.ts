@@ -3,10 +3,8 @@
  * folder — one resolution chain for the server, jobs and routes. The CLI applies its
  * own `--db` / `--catalog` rules over the same lookup (`cli/library-resolution.ts`).
  */
-import { existsSync } from 'node:fs';
 import { config } from './config.js';
-import { resolveCatalogLibraryPaths } from './catalog-library.js';
-import { initLibraryDb } from './db/library/bootstrap.js';
+import { ensureLibraryBeforeCatalogChosen, resolveCatalogLibraryPaths } from './catalog-library.js';
 
 export interface OpenLibraryPaths {
   libraryDbPath: string;
@@ -28,9 +26,6 @@ export function resolveOpenLibraryPaths(): OpenLibraryPaths {
  * before it shows anything, including the screen that sets the catalog.
  */
 export function prepareStartupLibrary(): string {
-  const { libraryDbPath, catalogFolder } = resolveCatalogLibraryPaths(config.LT_CONFIG_YAML);
-  if (!catalogFolder && process.env.LT_DATA_DIR && !existsSync(libraryDbPath)) {
-    initLibraryDb(libraryDbPath).close();
-  }
-  return libraryDbPath;
+  ensureLibraryBeforeCatalogChosen();
+  return resolveOpenLibraryPaths().libraryDbPath;
 }

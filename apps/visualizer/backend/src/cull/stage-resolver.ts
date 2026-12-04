@@ -12,7 +12,7 @@ import { getCurrentPipelineSetting } from '../db/library/cull-pipeline.js';
 import { getForecastQuestions } from '../db/library/score-forecast-questions.js';
 import { ProviderRegistry } from '../providers/registry.js';
 import { findSystemOneEndpoint, THIS_APP_ENDPOINT, type SystemOneEndpoint } from '../systemone/client.js';
-import type { StageKind, StageProblem } from './types.js';
+import type { PipelineSettingConfig, StageKind, StageProblem } from './types.js';
 import { CullingStageError, STAGE_NAMES, stagesOn } from './stage-models.js';
 
 export type { StageProblem } from './types.js';
@@ -99,7 +99,10 @@ export function resolveStages(input: ResolveStagesInput): ResolvedStages {
  * Both stages as the library has them: which are on in its pipeline setting, its Score forecast
  * questions, `config.yaml`'s culling models, and this app's models with the ones still converting.
  */
-export function resolveLibraryStages(db: Db, opts: { registry?: ProviderRegistry } = {}): ResolvedStages {
+export function resolveLibraryStages(
+  db: Db,
+  opts: { registry?: ProviderRegistry; config?: PipelineSettingConfig } = {},
+): ResolvedStages {
   const libraryConfig = loadLibraryConfig(config.LT_CONFIG_YAML);
   const jobsDb = initJobsDb(config.VISUALIZER_DB);
   let appModels: AppModelStatus[];
@@ -109,7 +112,7 @@ export function resolveLibraryStages(db: Db, opts: { registry?: ProviderRegistry
     jobsDb.close();
   }
   return resolveStages({
-    on: stagesOn(getCurrentPipelineSetting(db).config),
+    on: stagesOn(opts.config ?? getCurrentPipelineSetting(db).config),
     cfg: libraryConfig.cullingModels,
     appModels,
     questionCount: getForecastQuestions(db).questions.length,
