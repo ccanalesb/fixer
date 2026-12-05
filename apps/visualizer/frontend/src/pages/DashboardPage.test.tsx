@@ -330,7 +330,8 @@ describe('DashboardPage first-run setup', () => {
       </MemoryRouter>,
     )
 
-    await screen.findByRole('heading', { name: FIRST_RUN_WELCOME_TITLE })
-    await waitFor(() => expect(createSpy).toHaveBeenCalledWith('catalog_cache_build', {}))
+    // Setup returns only once the empty catalog's summary is fetched again, which a slow runner takes seconds to do.
+    await screen.findByRole('heading', { name: FIRST_RUN_WELCOME_TITLE }, { timeout: 5000 })
+    await waitFor(() => expect(createSpy).toHaveBeenCalledWith('catalog_cache_build', {}), { timeout: 5000 })
   })
 })

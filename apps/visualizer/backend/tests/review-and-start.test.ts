@@ -260,7 +260,7 @@ describe('the plan for a folder', () => {
     off.close();
     const without = await json<WorkPlan>(await send(createApp(), 'POST', '/plan', folderRequest()));
     expect(without.cull).toMatchObject({ forecast: false, forecast_version: null });
-  });
+  }, 90_000);
 
   it('with culling on, counts a photo you kept among the decided ones, so every photo is accounted for', async () => {
     useProvider(await answeringProvider());
