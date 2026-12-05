@@ -332,7 +332,8 @@ describe('sync on its own', () => {
     }
   });
 
-  it.skipIf(process.getuid?.() === 0)(
+  // chmod cannot take read access away on Windows, nor from root.
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
     'one that cannot read the archive ends quietly, saying why, and leaves its photos present',
     async () => {
       writeFileSync(join(photos, 'IMG_1.jpg'), 'bytes');

@@ -536,7 +536,8 @@ describe('syncFolderCatalog', { timeout: 30_000 }, () => {
     }
   });
 
-  it.skipIf(process.getuid?.() === 0)(
+  // chmod cannot take read access away on Windows, nor from root.
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
     'a folder that cannot be read stops with a reason and leaves its photos present',
     async () => {
       writeFileSync(join(root, 'one.jpg'), 'fake-jpeg');
