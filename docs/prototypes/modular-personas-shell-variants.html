@@ -180,12 +180,13 @@ function esc(s) {
 var variant = (function () {
   var k = new URLSearchParams(location.search).get("variant");
   var i = ["A", "B", "C"].indexOf(String(k || "").toUpperCase());
-  return i === -1 ? 0 : i;
+  return i === -1 ? 2 : i;   // default to C
 })();
 
 var S = {
   persona: "cull",
   drilled: null,
+  browse: "folders",
   type: "Wedding",
   signals: {
     sharpness: { on: true, v: 10 },
@@ -285,7 +286,11 @@ function renderGrid() {
   var heading = (S.drilled === null) ? "All photos" : "One photo";
   var catbar =
     '<div class="catbar">' +
+    '<span class="chip' + (S.browse === "folders" ? " on" : "") + '" data-a="browse" data-k="folders">Folders</span>' +
+    '<span class="chip' + (S.browse === "collections" ? " on" : "") + '" data-a="browse" data-k="collections">Collections</span>' +
+    '<span class="pill grey">2026 → Bodas → Ceremonia</span>' +
     '<input class="search" type="text" placeholder="Search this catalog…">' +
+    '<span style="flex:1"></span>' +
     '<span class="chip">All</span>' +
     '<span class="chip on">Passed · 9</span>' +
     '<span class="chip">Set aside · 3</span>' +
@@ -336,7 +341,11 @@ function renderWorkspace() {
     ws.innerHTML = tools + content;
   } else {
     ws.className = "ws tools-right";
-    ws.innerHTML = '<div style="flex:1;display:flex;flex-direction:column;min-width:0;order:0">' + content + "</div>" + tools;
+    // C: tools right, grid center-left, and a filmstrip appears at the bottom
+    // only while a single photo is open (Lightroom loupe).
+    var col = '<div style="flex:1;display:flex;flex-direction:column;min-width:0;order:0">' +
+      content + (S.drilled !== null ? strip : "") + "</div>";
+    ws.innerHTML = col + tools;
   }
 }
 
@@ -390,6 +399,7 @@ document.addEventListener("click", function (e) {
   if (a === "noop") return;
   var changed = true;
   if (a === "persona") S.persona = k;
+  else if (a === "browse") S.browse = k;
   else if (a === "drill") S.drilled = Number(k);
   else if (a === "back") S.drilled = null;
   else if (a === "sig") { var sig = S.signals[k]; if (sig) sig.on = !sig.on; }
