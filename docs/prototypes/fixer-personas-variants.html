@@ -225,7 +225,7 @@ function stars(n){ return n ? new Array(n+1).join("★") : ""; }
 var variant = (function(){
   var k = new URLSearchParams(location.search).get("variant");
   var i = ["A","B","C"].indexOf(String(k||"").toUpperCase());
-  return i === -1 ? 0 : i;
+  return i === -1 ? 1 : i;   // default to B (selected direction)
 })();
 
 var S = {
