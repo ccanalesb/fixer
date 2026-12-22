@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PROTOTYPE — Fixer as personas, three structures</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!--
+  PROTOTYPE, throwaway. Three STRUCTURALLY different arrangements of the same vision:
+  Fixer as personas (Cull / Decide / Describe / Deliver) around a constant catalog.
+  Library is a constant panel, not a persona; the full catalog is always visible and
+  you drill into one photo (filmstrip appears). Globals (Activity, Rediscover, AI
+  helpers, Settings) live in the header. Criteria lives inside Decide. Folder/Collection
+  is a browse mode you pick one of.
+
+  The three options differ in WHERE personas live and how panels are laid out:
+    A — persona bar on top (Affinity), two side panels, filmstrip on drill-in
+    B — module rail on the far left (Lightroom), folder tree, right tools, filmstrip on drill-in
+    C — immersive full-bleed grid (Aftershoot), tools slide in as a drawer, minimal chrome
+
+  Switch with ?variant=A|B|C, the bottom bar, or ← →. Nothing is saved; reload resets.
+-->
+<style>
+  :root {
+    --bg:#ffffff; --surf:#f6f5f4; --surf2:#f1f0ed;
+    --ink:rgba(0,0,0,0.95); --ink2:#4a4642; --ink3:#847f7a;
+    --bord:rgba(0,0,0,0.12); --bord2:rgba(0,0,0,0.2);
+    --acc:#0075de; --acc2:#005bab; --acclight:#f2f9ff;
+    --ok:#1aae39; --warn:#dd5b00; --err:#e03e3e;
+  }
+  .dark {
+    --bg:#191919; --surf:#31302e; --surf2:#3d3b38;
+    --ink:#f7f6f5; --ink2:#b8b7b4; --ink3:#8a8985;
+    --bord:rgba(255,255,255,0.12); --bord2:rgba(255,255,255,0.25);
+    --acc:#4A9EFF; --acc2:#7AB8FF; --acclight:rgba(74,158,255,0.15);
+    --ok:#3db39a; --warn:#ff8c42; --err:#ff6b6b;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Inter,-apple-system,system-ui,'Segoe UI',sans-serif;
+    background:var(--bg);color:var(--ink);font-size:14px;line-height:1.5;padding-bottom:80px}
+  p{margin:0}
+  button{font-family:inherit}
+
+  /* ---------- shared primitives ---------- */
+  .pill{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;padding:1px 8px;border-radius:99px;border:1px solid}
+  .pill.green{background:#e8f8ec;color:var(--ok);border-color:rgba(26,174,57,.3)}
+  .pill.red{background:#fdecec;color:var(--err);border-color:rgba(224,62,62,.3)}
+  .pill.amber{background:#fdf1e6;color:var(--warn);border-color:rgba(221,91,0,.3)}
+  .pill.blue{background:var(--acclight);color:var(--acc);border-color:rgba(0,117,222,.3)}
+  .pill.grey{background:var(--surf);color:var(--ink2);border-color:var(--bord)}
+  .chip{font-size:12px;font-weight:600;padding:3px 10px;border-radius:99px;border:1px solid var(--bord);
+    background:var(--surf);color:var(--ink2);cursor:pointer;white-space:nowrap}
+  .chip.on{background:var(--acclight);color:var(--acc);border-color:rgba(0,117,222,.3)}
+  .sw{position:relative;width:34px;height:19px;flex:none;border:0;background:none;padding:0;cursor:pointer;display:inline-block}
+  .sw .track{position:absolute;inset:0;border-radius:99px;background:var(--bord2);transition:background .15s}
+  .sw .knob{position:absolute;left:2px;top:2px;width:15px;height:15px;border-radius:99px;background:#fff;transition:transform .15s}
+  .sw.on .track{background:var(--acc)}
+  .sw.on .knob{transform:translateX(15px)}
+  .sw.off{opacity:.55}
+  .stepper{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--bord);border-radius:7px;overflow:hidden}
+  .stepper button{width:24px;height:24px;border:0;background:var(--surf);cursor:pointer;font-weight:600}
+  .stepper .val{min-width:34px;text-align:center;font:600 13px Inter,sans-serif;font-variant-numeric:tabular-nums}
+  button.btn{font:500 13px Inter,sans-serif;border-radius:8px;padding:6px 12px;cursor:pointer;
+    background:var(--surf);color:var(--ink);border:1px solid var(--bord)}
+  button.btn.primary{background:var(--acc);color:#fff;border:2px solid var(--bg);font-weight:600}
+  button.btn.primary:hover{background:var(--acc2)}
+  select.field{width:100%;font:400 13px Inter,sans-serif;border:1px solid var(--bord);border-radius:8px;
+    background:var(--bg);color:var(--ink);padding:6px 8px}
+  .field{margin-bottom:12px}
+  .field label{display:block;font-size:12px;font-weight:500;color:var(--ink2);margin-bottom:4px}
+  .sigrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--bord)}
+  .sigrow:last-child{border-bottom:0}
+  .signame{font-size:13px;font-weight:500}
+  .sigsub{font-size:11px;color:var(--ink3)}
+  .panel{background:var(--bg);border:1px solid var(--bord);border-radius:12px;padding:14px;margin-bottom:12px;
+    box-shadow:rgba(0,0,0,.03) 0 3px 12px}
+  .panel h4{margin:0 0 6px;font-size:13px;font-weight:600}
+  .hint{font-size:12px;color:var(--ink3);margin-top:4px}
+
+  /* tiles */
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+  .tile{border:1px solid var(--bord);border-radius:12px;overflow:hidden;cursor:pointer;background:var(--bg);position:relative}
+  .tile:hover{border-color:var(--bord2)}
+  .tile.on{border-color:var(--acc)}
+  .thumb{aspect-ratio:4/3;background:linear-gradient(135deg,var(--surf),var(--surf2));
+    display:flex;align-items:center;justify-content:center;color:var(--ink3);font-size:22px;position:relative}
+  .thumb .top{position:absolute;top:6px;right:6px;display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;max-width:70%}
+  .thumb .tl{position:absolute;top:6px;left:6px;display:flex;gap:4px}
+  .tile .body{padding:8px 10px}
+  .tname{font-size:12px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tmeta{font-size:11px;color:var(--ink3)}
+  .tscore{position:absolute;bottom:6px;right:8px;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+
+  /* filmstrip */
+  .strip{flex:none;height:84px;display:flex;gap:6px;align-items:center;padding:8px 12px;border-top:1px solid var(--bord);
+    background:var(--surf);overflow-x:auto}
+  .strip .si{flex:none;width:64px;height:64px;border-radius:8px;border:2px solid transparent;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;color:var(--ink3);font-size:13px;
+    background:linear-gradient(135deg,var(--surf2),var(--surf))}
+  .strip .si.on{border-color:var(--acc)}
+
+  /* loupe */
+  .loupe{display:flex;flex-direction:column;height:100%;gap:10px}
+  .loupebar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .loupeimg{flex:1;border:1px solid var(--bord);border-radius:12px;display:flex;align-items:center;justify-content:center;
+    color:var(--ink3);font-size:34px;min-height:220px;background:linear-gradient(135deg,var(--surf),var(--surf2))}
+
+  /* ---------- header ---------- */
+  header.app{position:sticky;top:0;z-index:50;background:var(--bg);border-bottom:1px solid var(--bord)}
+  .hdr{display:flex;align-items:center;height:52px;gap:16px;padding:0 14px}
+  .brand{font-size:17px;font-weight:600;flex:none}
+  .g{display:flex;align-items:center;gap:2px;flex:none}
+  .gbtn{background:none;border:0;font:500 12px Inter,sans-serif;color:var(--ink2);cursor:pointer;padding:5px 8px;border-radius:7px;white-space:nowrap}
+  .gbtn:hover{background:var(--surf)}
+  .libchip{margin-left:auto;display:flex;align-items:center;gap:7px;flex:none;border:1px solid var(--bord);
+    border-radius:8px;padding:4px 9px;font-size:12px;color:var(--ink2)}
+  .libchip .dot{width:8px;height:8px;border-radius:99px;background:var(--ok)}
+
+  /* ---------- A: persona bar on top ---------- */
+  .pbar{display:flex;align-items:center;gap:4px;padding:8px 14px;border-bottom:1px solid var(--bord)}
+  .pbtn{display:flex;align-items:center;gap:8px;padding:7px 14px;border:1px solid var(--bord);border-radius:9px;
+    background:var(--surf);color:var(--ink2);cursor:pointer;font:600 13px Inter,sans-serif}
+  .pbtn:hover{border-color:var(--bord2)}
+  .pbtn.on{background:var(--acclight);color:var(--acc);border-color:var(--acc)}
+  .pbtn .k{font-size:10px;font-weight:700;color:var(--ink3)}
+  .pbtn.on .k{color:var(--acc)}
+  .wsA{display:flex;height:calc(100vh - 52px - 50px);overflow:hidden}
+  .pan{flex:none;overflow-y:auto;background:var(--surf);padding:14px;width:280px}
+  .panL{border-right:1px solid var(--bord)}
+  .panR{border-left:1px solid var(--bord)}
+  .ctr{flex:1;overflow-y:auto;padding:14px;min-width:0}
+
+  /* ---------- B: module rail ---------- */
+  .rail{flex:none;width:56px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 0;
+    background:var(--surf);border-right:1px solid var(--bord)}
+  .rail .rbtn{width:100%;display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 0;border:0;
+    background:none;color:var(--ink3);cursor:pointer;font:500 10px Inter,sans-serif;border-left:3px solid transparent}
+  .rail .rbtn:hover{background:var(--surf2)}
+  .rail .rbtn.on{color:var(--acc);border-left-color:var(--acc);background:var(--acclight)}
+  .rail .rbtn .ic{font-size:18px}
+  .rail .sep{width:26px;height:1px;background:var(--bord);margin:6px 0}
+  .wsB{display:flex;height:calc(100vh - 52px);overflow:hidden}
+  .tree{flex:none;width:220px;overflow-y:auto;border-right:1px solid var(--bord);background:var(--surf);padding:12px}
+  .tree h4{margin:0 0 8px;font-size:12px;font-weight:600;color:var(--ink2)}
+  .tnode{display:block;width:100%;text-align:left;border:0;background:none;font:500 12px Inter,sans-serif;
+    color:var(--ink2);padding:4px 8px;border-radius:6px;cursor:pointer}
+  .tnode:hover{background:var(--surf2)}
+  .tnode.on{background:var(--acclight);color:var(--acc);font-weight:600}
+  .tnode.sub{padding-left:20px;color:var(--ink3)}
+  .tnode .cnt{float:right;color:var(--ink3);font-size:11px}
+  .ctrB{flex:1;overflow-y:auto;padding:14px;min-width:0}
+  .panB{flex:none;width:280px;overflow-y:auto;border-left:1px solid var(--bord);background:var(--surf);padding:14px}
+
+  /* ---------- C: immersive ---------- */
+  .wsC{position:relative;height:calc(100vh - 52px);overflow:hidden}
+  .toolbarC{display:flex;align-items:center;gap:8px;padding:8px 14px;border-bottom:1px solid var(--bord);flex-wrap:wrap}
+  .ctrC{position:absolute;inset:0;overflow-y:auto;padding:14px;padding-top:52px}
+  .drawer{position:absolute;top:0;right:0;bottom:0;width:300px;background:var(--surf);border-left:1px solid var(--bord);
+    padding:14px;overflow-y:auto;box-shadow:-8px 0 24px rgba(0,0,0,.08)}
+  .ctrC.narrow{right:300px}
+
+  /* ---------- misc ---------- */
+  .catbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--bord)}
+  .search{font:400 13px Inter,sans-serif;border:1px solid var(--bord);border-radius:8px;background:var(--bg);color:var(--ink);padding:6px 10px;min-width:160px}
+  .breadcrumb{font-size:12px;color:var(--ink2)}
+  .breadcrumb b{color:var(--ink)}
+  .legend{font-size:12px;color:var(--ink3)}
+
+  #err{display:none;position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:200;background:var(--err);color:#fff;
+    padding:8px 14px;border-radius:8px;font-size:13px;max-width:80%}
+  #err.show{display:block}
+
+  .switcher{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:100;
+    display:flex;align-items:center;gap:6px;background:rgba(25,25,25,.92);color:#fff;
+    padding:6px 8px;border-radius:99px;box-shadow:0 8px 30px rgba(0,0,0,.3)}
+  .switcher button{background:none;border:0;color:#fff;cursor:pointer;font:700 15px Inter,sans-serif;width:30px;height:30px;border-radius:99px}
+  .switcher button:hover{background:rgba(255,255,255,.15)}
+  .switcher .lbl{padding:0 12px;white-space:nowrap;font-size:13px;max-width:560px;overflow:hidden;text-overflow:ellipsis}
+  .switcher .lbl em{font-style:normal;opacity:.55;font-weight:500}
+  .switcher .sep{width:1px;height:18px;background:rgba(255,255,255,.2)}
+  .switcher .ttl{font:600 10px Inter,sans-serif;text-transform:uppercase;letter-spacing:.06em;opacity:.6;padding:0 6px}
+</style>
+</head>
+<body>
+  <div id="err"></div>
+  <div id="app"></div>
+  <div class="switcher" id="switcher"></div>
+
+<script>
+"use strict";
+window.onerror = function (m, s, l) {
+  var d = document.getElementById("err");
+  d.className = "show";
+  d.textContent = "Script error: " + m + " (line " + l + ")";
+  return false;
+};
+
+/* ================= data ================= */
+var PERSONAS = [
+  { id:"cull",     k:"1", name:"Cull",     ic:"▦", hint:"local neural networks — set aside & rank" },
+  { id:"decide",   k:"2", name:"Decide",   ic:"◉", hint:"laya — filtered / passed / pending" },
+  { id:"describe", k:"3", name:"Describe", ic:"≋", hint:"heavy model — description + score" },
+  { id:"deliver",  k:"4", name:"Deliver",  ic:"↗", hint:"write stars / reject to Lightroom" }
+];
+
+var PHOTOS = [
+  { n:"IMG_2031.jpg", star:5, pick:true,  sharp:"Sharp", eyes:false, burst:0, rank:1,  verdict:"passed",   score:9.4, desc:"Bride laughing, warm window light" },
+  { n:"IMG_2032.jpg", star:4, pick:false, sharp:"Sharp", eyes:false, burst:0, rank:4,  verdict:"passed",   score:8.1, desc:"Groom adjusting cufflink" },
+  { n:"IMG_2033.jpg", star:0, pick:false, sharp:"Blurred", eyes:false, burst:0, rank:0, verdict:"filtered", score:0,   desc:"—" },
+  { n:"IMG_2034.jpg", star:3, pick:false, sharp:"Soft",  eyes:true,  burst:2, rank:7,  verdict:"passed",   score:6.8, desc:"Vows, eyes half closed" },
+  { n:"IMG_2035.jpg", star:0, pick:false, sharp:"Sharp", eyes:false, burst:0, rank:0,  verdict:"pending",  score:0,   desc:"—" },
+  { n:"IMG_2036.jpg", star:5, pick:true,  sharp:"Sharp", eyes:false, burst:0, rank:2,  verdict:"passed",   score:9.1, desc:"First dance, backlit" },
+  { n:"IMG_2037.jpg", star:2, pick:false, sharp:"Soft",  eyes:false, burst:0, rank:0,  verdict:"filtered", score:0,   desc:"—" },
+  { n:"IMG_2038.jpg", star:4, pick:false, sharp:"Sharp", eyes:false, burst:1, rank:5,  verdict:"passed",   score:7.9, desc:"Toast, glasses raised" },
+  { n:"IMG_2039.jpg", star:0, pick:false, sharp:"Sharp", eyes:false, burst:0, rank:0,  verdict:"pending",  score:0,   desc:"—" },
+  { n:"IMG_2040.jpg", star:3, pick:true,  sharp:"Sharp", eyes:false, burst:0, rank:3,  verdict:"passed",   score:8.6, desc:"Ring exchange, hands close" },
+  { n:"IMG_2041.jpg", star:0, pick:false, sharp:"Blurred", eyes:true, burst:0, rank:0, verdict:"filtered", score:0,   desc:"—" },
+  { n:"IMG_2042.jpg", star:2, pick:false, sharp:"Sharp", eyes:false, burst:0, rank:8,  verdict:"passed",   score:7.2, desc:"Confetti, motion blur on edges" }
+];
+
+var VERDICT = { passed:{label:"Passed",cls:"green"}, filtered:{label:"Set aside",cls:"red"}, pending:{label:"Pending",cls:"amber"} };
+
+function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+function stars(n){ return n ? new Array(n+1).join("★") : ""; }
+
+var variant = (function(){
+  var k = new URLSearchParams(location.search).get("variant");
+  var i = ["A","B","C"].indexOf(String(k||"").toUpperCase());
+  return i === -1 ? 0 : i;
+})();
+
+var S = {
+  persona:"cull",
+  drilled:null,
+  browse:"folders",
+  drawer:false,
+  type:"Wedding",
+  signals:{ sharpness:{on:true,v:10}, eyes:{on:true}, faces:{on:true}, rank:{on:true}, aesthetic:{on:true} }
+};
+
+/* ================= leaf builders ================= */
+function switchHtml(id, on){
+  return '<button class="sw ' + (on?"on":"off") + '" data-a="sig" data-k="' + id + '">' +
+    '<span class="track"></span><span class="knob"></span></button>';
+}
+function pill(v){ var d=VERDICT[v]; return '<span class="pill '+d.cls+'">'+d.label+'</span>'; }
+
+/* what a tile shows, per active persona */
+function tileBadges(p){
+  if (S.persona === "cull") {
+    var b = "";
+    if (p.rank) b += '<span class="pill blue">#'+p.rank+'</span>';
+    if (p.sharp === "Blurred") b += '<span class="pill red">Blurred</span>';
+    else if (p.sharp === "Soft") b += '<span class="pill amber">Soft</span>';
+    if (p.eyes) b += '<span class="pill red">Closed eyes</span>';
+    if (p.burst) b += '<span class="pill grey">burst '+p.burst+'</span>';
+    return b;
+  }
+  if (S.persona === "decide") return pill(p.verdict);
+  if (S.persona === "deliver") {
+    if (p.verdict === "filtered") return '<span class="pill red">reject</span>';
+    if (p.star) return '<span class="pill green">'+p.star+'★</span>';
+    return '<span class="pill grey">—</span>';
+  }
+  return ""; // describe uses score + snippet in body
+}
+function tileBody(p, i){
+  var tname = '<div class="tname">'+esc(p.n)+'</div>';
+  if (S.persona === "describe") {
+    return '<div class="body">'+tname+'<div class="tmeta">'+esc(p.desc||"—")+'</div></div>';
+  }
+  return '<div class="body">'+tname+'<div class="tmeta">'+stars(p.star)+(p.pick?" · ✓":"")+'</div></div>';
+}
+function tile(p, i){
+  var score = (S.persona === "describe" && p.score) ? '<span class="tscore">'+p.score.toFixed(1)+'</span>' : "";
+  var tl = (S.persona === "cull" && p.rank) ? "" : "";
+  return '<div class="tile'+(S.drilled===i?" on":"")+'" data-a="drill" data-k="'+i+'">' +
+    '<div class="thumb">◪<div class="top">'+tileBadges(p)+'</div>'+score+'</div>' + tileBody(p,i) + '</div>';
+}
+function grid(){
+  return '<div class="grid">'+PHOTOS.map(tile).join("")+'</div>';
+}
+function filmstrip(){
+  return '<div class="strip">'+PHOTOS.map(function(p,i){
+    return '<div class="si'+(S.drilled===i?" on":"")+'" data-a="drill" data-k="'+i+'" title="'+esc(p.n)+'">'+(S.drilled===i?"◉":"◪")+'</div>';
+  }).join("")+'</div>';
+}
+function loupe(){
+  var p = PHOTOS[S.drilled];
+  return '<div class="loupe">' +
+    '<div class="loupebar"><button class="btn" data-a="back">← All photos</button>' +
+    '<span style="font-weight:600">'+esc(p.n)+'</span>'+pill(p.verdict)+'</div>' +
+    '<div class="loupeimg">◪ '+esc(p.n)+'</div></div>';
+}
+
+/* browse: folders OR collections (pick one) */
+function browseBar(){
+  return '<div class="catbar">' +
+    '<span class="chip'+(S.browse==="folders"?" on":"")+'" data-a="browse" data-k="folders">Folders</span>' +
+    '<span class="chip'+(S.browse==="collections"?" on":"")+'" data-a="browse" data-k="collections">Collections</span>' +
+    '<span class="breadcrumb"><b>Bodas · 2026</b> → '+(S.browse==="folders"?"Ceremonia":"Favorites")+'</span>' +
+    '<input class="search" type="text" placeholder="Search this catalog…">' +
+    '<span style="flex:1"></span>' +
+    '<span class="chip">All</span><span class="chip on">Passed · 9</span><span class="chip">Set aside · 3</span>' +
+    '<span class="chip">Stacks · 4</span><span class="chip">Similar · 6</span>' +
+  '</div>';
+}
+
+/* folder / collection tree (variant B) */
+function tree(){
+  var items = S.browse === "folders"
+    ? [["2026",12],["Bodas",12],["Ceremonia",6],["Recepción",6],["2025",23]]
+    : [["Favorites",4],["Portfolio picks",6],["To edit",2]];
+  var html = '<h4>'+(S.browse==="folders"?"Folders":"Collections")+'</h4>';
+  items.forEach(function(it, i){
+    var sub = (i===2) || (i===4);
+    html += '<button class="tnode'+(sub?" sub":"")+'" data-a="noop">'+esc(it[0])+'<span class="cnt">'+it[1]+'</span></button>';
+  });
+  return html;
+}
+
+/* ================= persona tools ================= */
+function toolsCull(){
+  var s = S.signals;
+  function row(id,name,sub,extra){
+    return '<div class="sigrow"><div><div class="signame">'+name+'</div><div class="sigsub">'+sub+'</div></div>'+(extra||"")+switchHtml(id,s[id].on)+'</div>';
+  }
+  return '<div class="panel"><h4>Shoot type</h4>' +
+    '<select class="field" data-a="type">'+
+    ["Wedding","Portrait","Sports","School","Newborn","Street","Other"].map(function(t){ return "<option"+(S.type===t?" selected":"")+">"+t+"</option>"; }).join("")+
+    '</select><div class="hint">Fills the starting point for the set-aside signals.</div></div>' +
+    '<div class="panel"><h4>Signals (on this Mac)</h4>' +
+    row("sharpness","Sharpness","set aside when too soft",'<span class="stepper"><button data-a="dec" data-k="sharpness">-</button><span class="val">'+s.sharpness.v+'</span><button data-a="inc" data-k="sharpness">+</button></span>')+
+    row("eyes","Eye state","set aside when eyes closed")+
+    row("faces","Faces & pose","set aside when face/pose wrong")+
+    row("rank","Ranking","orders the keepers")+
+    row("aesthetic","Aesthetics","shows on the photo")+
+    '</div><button class="btn primary" data-a="noop" style="width:100%">Run Cull</button>';
+}
+function toolsDecide(){
+  return '<div class="panel"><h4>Criteria</h4>' +
+    '<div class="sigrow"><div><div class="signame">Culling profile</div><div class="sigsub">questions + rule</div></div>'+switchHtml("prof",true)+'</div>'+
+    '<div class="sigrow"><div><div class="signame">Filter with the rule</div></div>'+switchHtml("proffilt",true)+'</div>'+
+    '<div class="sigrow"><div><div class="signame">Score forecast</div><div class="sigsub">P(score ≥ 8)</div></div>'+switchHtml("fc",true)+'</div>'+
+    '<div class="field"><label>Threshold</label><span class="stepper"><button data-a="dec" data-k="th">-</button><span class="val">0.111</span><button data-a="inc" data-k="th">+</button></span></div>'+
+    '<div class="sigrow"><div><div class="signame">Perspectives</div><div class="sigsub">Composition · Emotion · Light</div></div>'+switchHtml("persp",true)+'</div>'+
+    '</div><button class="btn primary" data-a="noop" style="width:100%">Re-decide</button>';
+}
+function toolsDescribe(){
+  return '<div class="panel"><h4>Heavy model</h4><div class="hint">Runs only on photos that passed.</div>'+
+    '<div class="sigrow"><div><div class="signame">Description</div></div>'+switchHtml("desc",true)+'</div>'+
+    '<div class="sigrow"><div><div class="signame">AI score</div></div>'+switchHtml("score",true)+'</div></div>'+
+    '<div class="panel"><h4>Perspectives</h4><div class="chips" style="display:flex;gap:6px;flex-wrap:wrap">'+
+    '<span class="chip on">Composition</span><span class="chip on">Emotion</span><span class="chip">Light</span></div></div>'+
+    '<button class="btn primary" data-a="noop" style="width:100%">Describe 9 photos</button>';
+}
+function toolsDeliver(){
+  return '<div class="panel"><h4>Write to Lightroom</h4><div class="hint">Only with your confirmation.</div>'+
+    '<div class="sigrow"><div><div class="signame">Stars from strong dims</div></div>'+switchHtml("wstars",true)+'</div>'+
+    '<div class="sigrow"><div><div class="signame">Reject where set aside</div></div>'+switchHtml("wrej",true)+'</div></div>'+
+    '<div class="panel"><h4>What would be written</h4><div class="hint">5 photos get stars · 3 get the reject · none are your own picks.</div></div>'+
+    '<button class="btn primary" data-a="noop" style="width:100%">Write to Lightroom…</button>';
+}
+function personaTools(){
+  var m = { cull:toolsCull, decide:toolsDecide, describe:toolsDescribe, deliver:toolsDeliver };
+  return m[S.persona]();
+}
+
+/* inspector (variant A right panel) — the open photo's details */
+function inspector(){
+  if (S.drilled === null) return '<div class="panel"><h4>Selection</h4><div class="hint">Click a photo to see it here.</div></div>';
+  var p = PHOTOS[S.drilled];
+  return '<div class="panel"><h4>'+esc(p.n)+'</h4>'+pill(p.verdict)+'</div>' +
+    '<div class="panel"><h4>Why</h4><div class="hint">'+esc(p.desc||"No description yet.")+'</div></div>' +
+    '<div class="panel"><h4>Signals</h4>'+
+    '<div class="sigrow"><span class="signame">Sharpness</span><span class="pill '+(p.sharp==="Sharp"?"green":p.sharp==="Blurred"?"red":"amber")+'">'+p.sharp+'</span></div>'+
+    '<div class="sigrow"><span class="signame">Score</span><span>'+ (p.score ? p.score.toFixed(1) : "—") +'</span></div></div>';
+}
+
+/* ================= header (shared chrome, globals) ================= */
+function header(){
+  var globals = ["Activity","Rediscover","AI helpers","Settings"].map(function(g){ return '<button class="gbtn" data-a="noop">'+g+'</button>'; }).join("");
+  return '<header class="app"><div class="hdr">' +
+    '<div class="brand">Fixer</div><div class="g">'+globals+'</div>' +
+    '<div class="libchip"><span class="dot"></span>Bodas · 2026 · 12 photos</div>' +
+  '</div></header>';
+}
+
+/* ================= three structural variants ================= */
+function renderA(){
+  var pbar = '<div class="pbar">' + PERSONAS.map(function(p){
+    return '<button class="pbtn'+(S.persona===p.id?" on":"")+'" data-a="persona" data-k="'+p.id+'">' +
+      '<span class="k">'+p.k+'</span>'+p.name+'</button>';
+  }).join("") + '<span class="legend" style="margin-left:auto">'+PERSONAS.filter(function(p){return p.id===S.persona;})[0].hint+'</span></div>';
+
+  var body = S.drilled === null ? (browseBar() + grid()) : loupe();
+  var html = pbar +
+    '<div class="wsA">' +
+      '<div class="pan panL"><div class="panel"><h4>Browse</h4>'+ (S.browse==="folders"?"<div class='hint'>Folders — the folder tree of the catalog.</div>":"<div class='hint'>Collections — Lightroom collections.</div>") +'</div>' + personaTools() + '</div>' +
+      '<div class="ctr"><div class="gridhead" style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px">'+
+        '<h2 style="margin:0;font-size:16px;font-weight:600">'+(S.drilled===null?"All photos":"One photo")+'</h2>'+
+        '<span style="font-size:12px;color:var(--ink3)">click a photo to drill in</span></div>' + body + (S.drilled!==null?filmstrip():"") + '</div>' +
+      '<div class="pan panR">'+inspector()+'</div>' +
+    '</div>';
+  return html;
+}
+
+function renderB(){
+  var rail = '<div class="rail">' +
+    PERSONAS.map(function(p){
+      return '<button class="rbtn'+(S.persona===p.id?" on":"")+'" data-a="persona" data-k="'+p.id+'">' +
+        '<span class="ic">'+p.ic+'</span><span>'+p.name+'</span></button>';
+    }).join("") +
+    '<div class="sep"></div>' +
+    '<button class="rbtn on" data-a="noop"><span class="ic">▤</span><span>Library</span></button>' +
+  '</div>';
+  var body = S.drilled === null ? (browseBar() + grid()) : loupe();
+  var html = '<div class="wsB">' + rail +
+    '<div class="tree">' + tree() + '</div>' +
+    '<div class="ctrB">' + body + (S.drilled!==null?filmstrip():"") + '</div>' +
+    '<div class="panB"><div style="font-size:13px;font-weight:600;margin:2px 2px 12px">'+PERSONAS.filter(function(p){return p.id===S.persona;})[0].hint+'</div>'+personaTools()+'</div>' +
+  '</div>';
+  return html;
+}
+
+function renderC(){
+  var tabs = PERSONAS.map(function(p){
+    return '<span class="chip'+(S.persona===p.id?" on":"")+'" data-a="persona" data-k="'+p.id+'" style="font-size:13px;padding:5px 12px">'+p.name+'</span>';
+  }).join("");
+  var toolbar = '<div class="toolbarC">' + tabs +
+    '<span style="flex:1"></span>' +
+    '<span class="chip'+(S.drawer?" on":"")+'" data-a="drawer">Tools</span>' +
+  '</div>';
+  var body = S.drilled === null ? (browseBar() + grid()) : loupe();
+  var drawer = S.drawer ? '<div class="drawer">'+personaTools()+'</div>' : "";
+  var html = '<div class="wsC">' + toolbar +
+    '<div class="ctrC'+(S.drawer?" narrow":"")+'">' + body + (S.drilled!==null?filmstrip():"") + '</div>' +
+    drawer +
+  '</div>';
+  return html;
+}
+
+var VARIANTS = {
+  A: "Persona bar on top · two panels · filmstrip on drill-in",
+  B: "Module rail on the left · folder tree · right tools",
+  C: "Immersive grid · tools slide in as a drawer"
+};
+
+function render(){
+  var v = ["A","B","C"][variant];
+  var body = v==="A" ? renderA() : v==="B" ? renderB() : renderC();
+  document.getElementById("app").innerHTML = header() + body;
+  document.getElementById("switcher").innerHTML =
+    '<span class="ttl">Prototype</span>' +
+    '<button data-a="prev" aria-label="Previous">‹</button>' +
+    '<span class="lbl">'+v+' <em>— '+esc(VARIANTS[v])+'</em></span>' +
+    '<button data-a="next" aria-label="Next">›</button>' +
+    '<span class="sep"></span>' +
+    '<button data-a="theme">◑</button>';
+}
+
+function setVariant(i){
+  variant = (i+3)%3;
+  try { var u=new URL(location.href); u.searchParams.set("variant",["A","B","C"][variant]); history.replaceState(null,"",u); } catch(e){}
+  render();
+}
+
+document.addEventListener("keydown", function(e){
+  var t=e.target;
+  if (t && (t.tagName==="INPUT"||t.tagName==="TEXTAREA"||t.tagName==="SELECT"||t.isContentEditable)) return;
+  if (e.key==="ArrowLeft") setVariant(variant-1);
+  if (e.key==="ArrowRight") setVariant(variant+1);
+  if (e.key==="Escape" && S.drilled!==null){ S.drilled=null; render(); }
+});
+
+document.addEventListener("click", function(e){
+  var b = e.target.closest("[data-a]");
+  if (!b) return;
+  var a = b.getAttribute("data-a");
+  var k = b.getAttribute("data-k");
+  if (a==="prev") return setVariant(variant-1);
+  if (a==="next") return setVariant(variant+1);
+  if (a==="theme"){ document.documentElement.classList.toggle("dark"); return; }
+  if (a==="type") return;               // native select: handled by "change", never re-render on click
+  if (a==="noop") return;
+  var changed=true;
+  if (a==="persona") S.persona=k;
+  else if (a==="browse") S.browse=k;
+  else if (a==="drawer") S.drawer=!S.drawer;
+  else if (a==="drill") S.drilled=Number(k);
+  else if (a==="back") S.drilled=null;
+  else if (a==="sig"){ var s=S.signals[k]; if(s) s.on=!s.on; }
+  else if (a==="inc"||a==="dec"){ if(k==="sharpness") S.signals.sharpness.v += (a==="inc"?1:-1); }
+  else changed=false;
+  if (changed) render();
+});
+
+document.addEventListener("change", function(e){
+  if (e.target.getAttribute && e.target.getAttribute("data-a")==="type") S.type=e.target.value;
+  render();
+});
+
+render();
+</script>
+</body>
+</html>
