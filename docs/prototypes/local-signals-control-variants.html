@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PROTOTYPE — Local signals as modules of the Culling stage</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!--
+  PROTOTYPE, throwaway. Three variants of the pipeline setting's "Local signals" section,
+  now organized around the three pipeline stages — Culling (the new local module, neural
+  networks, runs on your Mac), Decision (the laya pipeline), Description (the heavy model).
+  The local signals are per-signal modules OF the Culling stage, not a flat list.
+  Switch with ?variant=A|B|C, the bottom bar, or ← →. Nothing is saved; reload resets.
+  Question (wayfinder #646): what should the per-signal control look and behave like, readable
+  as one system — one reusable block per signal module, each attached to its pipeline stage.
+-->
+<style>
+  :root {
+    --color-background:#ffffff; --color-surface:#f6f5f4; --color-surface-hover:#f1f0ed;
+    --color-text-primary:rgba(0,0,0,0.95); --color-text-secondary:#4a4642; --color-text-tertiary:#847f7a;
+    --color-border:rgba(0,0,0,0.12); --color-border-strong:rgba(0,0,0,0.2);
+    --color-accent:#0075de; --color-accent-hover:#005bab; --color-accent-light:#f2f9ff;
+    --color-success:#1aae39; --color-warning:#dd5b00; --color-error:#e03e3e;
+  }
+  .dark {
+    --color-background:#191919; --color-surface:#31302e; --color-surface-hover:#3d3b38;
+    --color-text-primary:#f7f6f5; --color-text-secondary:#b8b7b4; --color-text-tertiary:#8a8985;
+    --color-border:rgba(255,255,255,0.12); --color-border-strong:rgba(255,255,255,0.25);
+    --color-accent:#4A9EFF; --color-accent-hover:#7AB8FF; --color-accent-light:rgba(74,158,255,0.15);
+    --color-success:#3db39a; --color-warning:#ff8c42; --color-error:#ff6b6b;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:'Inter',-apple-system,system-ui,'Segoe UI',sans-serif;
+    background:var(--color-background);color:var(--color-text-primary);
+    -webkit-font-smoothing:antialiased;font-size:16px;line-height:1.5;padding-bottom:96px}
+  p{margin:0}
+
+  header.app{position:sticky;top:0;z-index:50;background:var(--color-background);
+    border-bottom:1px solid var(--color-border)}
+  .container{max-width:80rem;margin:0 auto;padding:0 2rem}
+  .hdr{display:flex;align-items:center;justify-content:space-between;height:64px}
+  .hdr-left{display:flex;align-items:center;gap:2rem}
+  .brand{font-size:18px;font-weight:600;margin:0}
+  nav.pills{display:flex;align-items:center;gap:4px}
+  nav.pills a{padding:6px 12px;border-radius:8px;font-size:14px;font-weight:500;text-decoration:none;
+    color:var(--color-text-secondary)}
+  nav.pills a.on{background:var(--color-accent);color:#fff;font-weight:600}
+  main{max-width:64rem;margin:0 auto;padding:2rem}
+
+  .page-title{font-size:26px;font-weight:700;letter-spacing:-0.625px;line-height:1.23;margin:0 0 4px}
+  .page-lead{color:var(--color-text-secondary);margin-bottom:32px}
+
+  section.block{margin-bottom:40px}
+  section.block > .sec-title{font-size:22px;font-weight:700;letter-spacing:-0.25px;line-height:1.27;margin:0 0 2px}
+  section.block > .sec-lead{font-size:14px;color:var(--color-text-secondary);margin-bottom:16px}
+
+  .card{background:var(--color-background);border:1px solid var(--color-border);border-radius:12px;
+    box-shadow:rgba(0,0,0,.04) 0 4px 18px,rgba(0,0,0,.027) 0 2.025px 7.84688px,
+      rgba(0,0,0,.02) 0 .8px 2.925px,rgba(0,0,0,.01) 0 .175px 1.04062px}
+  .divide{border-top:1px solid var(--color-border)}
+  .p-4{padding:16px}
+  .mt-2{margin-top:8px}
+  .s{font-size:14px} .t3{font-size:12px;color:var(--color-text-tertiary)}
+  .s2{font-size:14px;color:var(--color-text-secondary)}
+  .b{font-weight:600}
+  .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .between{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .muted{color:var(--color-text-tertiary)}
+  .stack-s > * + *{margin-top:8px}
+  .stack-m > * + *{margin-top:16px}
+  .inner{padding:12px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface)}
+
+  .badge{display:inline-flex;align-items:center;gap:5px;padding:2px 10px;border-radius:9999px;
+    font-size:12px;font-weight:600;border:1px solid var(--color-border);
+    background:var(--color-surface);color:var(--color-text-secondary);white-space:nowrap}
+  .badge.warn{background:#fdf1e6;color:var(--color-warning);border-color:rgba(221,91,0,.28)}
+  .badge.accent{background:var(--color-accent-light);color:var(--color-accent);border-color:rgba(0,117,222,.25)}
+  .badge.dot:before{content:'';width:6px;height:6px;border-radius:9999px;background:currentColor}
+
+  .sw{position:relative;width:36px;height:20px;flex:none;border:0;background:none;padding:0;cursor:pointer;display:inline-block}
+  .sw .track{position:absolute;inset:0;border-radius:9999px;background:var(--color-border-strong);transition:background .15s}
+  .sw .knob{position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:9999px;background:#fff;transition:transform .15s}
+  .sw.on .track{background:var(--color-accent)}
+  .sw.on .knob{transform:translateX(16px)}
+  .sw.disabled{opacity:.5;cursor:not-allowed}
+  .sw:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px;border-radius:9999px}
+
+  button.btn{font:500 14px Inter,sans-serif;border-radius:8px;padding:6px 12px;cursor:pointer;
+    background:var(--color-surface);color:var(--color-text-primary);
+    border:1px solid var(--color-border);transition:all .15s}
+  button.btn:hover:not(:disabled){background:var(--color-surface-hover);border-color:var(--color-border-strong)}
+  button.btn.primary{background:var(--color-accent);color:#fff;border:2px solid var(--color-background);font-weight:600}
+  button.link{background:none;border:0;padding:0;font:500 14px Inter,sans-serif;color:var(--color-accent);cursor:pointer}
+  button.link:hover{text-decoration:underline}
+  select.field{font:400 14px Inter,sans-serif;border:1px solid var(--color-border);border-radius:8px;
+    background:var(--color-background);color:var(--color-text-primary);padding:6px 10px}
+
+  .stepper{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--color-border);border-radius:8px;overflow:hidden}
+  .stepper button{width:28px;height:28px;border:0;background:var(--color-surface);color:var(--color-text-primary);
+    font:600 15px Inter,sans-serif;cursor:pointer}
+  .stepper button:hover{background:var(--color-surface-hover)}
+  .stepper .val{min-width:40px;text-align:center;font:600 14px Inter,sans-serif;font-variant-numeric:tabular-nums}
+  .pbar{height:6px;background:var(--color-surface-hover);border-radius:9999px;overflow:hidden;flex:1;min-width:80px}
+  .pbar i{display:block;height:100%;background:var(--color-accent);border-radius:9999px}
+  input[type=range]{accent-color:var(--color-accent)}
+  .stateline{font-size:12px;color:var(--color-text-tertiary)}
+  .warnline{font-size:12px;color:var(--color-warning)}
+
+  /* pipeline strip (variants B/C) */
+  .pipeline{display:flex;align-items:stretch;gap:0}
+  .pnode{flex:1;padding:12px 14px;border:1px solid var(--color-border);border-radius:10px;cursor:pointer;
+    background:var(--color-surface);transition:border-color .15s,background .15s}
+  .pnode + .pnode{margin-left:8px}
+  .pnode .pn-kick{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--color-text-tertiary)}
+  .pnode .pn-name{font:600 15px Inter,sans-serif;margin-top:2px}
+  .pnode .pn-where{font-size:12px;color:var(--color-text-tertiary);margin-top:1px}
+  .pnode.sel{background:var(--color-accent-light);border-color:var(--color-accent);border-width:1px}
+  .pnode.sel .pn-name{color:var(--color-accent)}
+  .parrow{align-self:center;color:var(--color-text-tertiary);font-weight:600;margin:0 4px}
+
+  /* switcher bar */
+  .switcher{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:100;
+    display:flex;align-items:center;gap:6px;background:rgba(25,25,25,.92);color:#fff;
+    padding:6px 8px;border-radius:9999px;box-shadow:0 8px 30px rgba(0,0,0,.3)}
+  .switcher button{background:none;border:0;color:#fff;cursor:pointer;font:700 15px Inter,sans-serif;width:30px;height:30px;border-radius:9999px}
+  .switcher button:hover{background:rgba(255,255,255,.15)}
+  .switcher .lbl{padding:0 12px;white-space:nowrap;font-size:14px}
+  .switcher .lbl em{font-style:normal;opacity:.55;font-weight:500}
+  .switcher .sep{width:1px;height:18px;background:rgba(255,255,255,.2)}
+  .switcher .ttl{font:600 11px Inter,sans-serif;text-transform:uppercase;letter-spacing:.06em;opacity:.6;padding:0 6px}
+</style>
+</head>
+<body>
+  <header class="app">
+    <div class="container hdr">
+      <div class="hdr-left">
+        <p class="brand">Fixer</p>
+        <nav class="pills" aria-label="Primary">
+          <a>Insights</a><a>Images</a><a>Identity</a><a class="on">Processing</a>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <h1 class="page-title">Settings</h1>
+    <p class="page-lead">How Fixer reads your photos, and what it writes back.</p>
+
+    <section class="block">
+      <h2 class="sec-title">Culling</h2>
+      <p class="sec-lead" id="ls-lead">Three stages, each its own module: Culling, Decision, Description.</p>
+      <div id="local-signals"></div>
+    </section>
+  </main>
+
+  <div class="switcher" id="switcher"></div>
+
+<script>
+/* ---------- the three pipeline stages, each a module ---------- */
+
+const STAGES = [
+  { id:'culling', name:'Culling', kick:'Stage 1', kind:'local',
+    where:'Neural networks on your Mac — no photos leave the machine',
+    detail:'Sets photos aside and ranks them. Its signals are per-signal modules below.' },
+  { id:'decision', name:'Decision', kick:'Stage 2', kind:'laya',
+    where:'The culling profile and the Score forecast',
+    detail:'The laya pipeline: questions answered on each photo, with a rule that can filter.' },
+  { id:'description', name:'Description', kick:'Stage 3', kind:'heavy',
+    where:'Describe and score with the heavy model',
+    detail:'Runs only on photos that passed. Writes descriptions and the AI score.' },
+];
+
+const TYPES = ['Wedding','Portrait','Sports','School','Newborn','Street','Other'];
+
+const TYPE_DEFAULTS = {
+  Other:    { sharpness:{on:true,val:10}, eyestate:{on:true,val:0.6}, facespose:{on:true,val:0.5} },
+  Wedding:  { sharpness:{on:true,val:10}, eyestate:{on:true,val:0.6}, facespose:{on:true,val:0.5} },
+  Portrait: { sharpness:{on:true,val:10}, eyestate:{on:true,val:0.6}, facespose:{on:true,val:0.5} },
+  Sports:   { sharpness:{on:true,val:8},  eyestate:{on:false,val:0.6}, facespose:{on:true,val:0.5} },
+  School:   { sharpness:{on:true,val:10}, eyestate:{on:true,val:0.6}, facespose:{on:true,val:0.5} },
+  Newborn:  { sharpness:{on:true,val:12}, eyestate:{on:false,val:0.6}, facespose:{on:true,val:0.5} },
+  Street:   { sharpness:{on:true,val:8},  eyestate:{on:false,val:0.6}, facespose:{on:false,val:0.5} },
+};
+
+// per-signal modules, all of the Culling stage
+const SIGNALS = [
+  {id:'sharpness', name:'Sharpness', role:'filter', model:'Laplacian', stage:'culling',
+   desc:'set aside when it is too soft', dir:'below', min:4, max:40, step:1, state:'computed'},
+  {id:'eyestate', name:'Eye state', role:'filter', model:'FaceAttribNet', stage:'culling',
+   desc:'set aside when the eyes are closed', dir:'above', min:0, max:1, step:0.05, state:'not_installed'},
+  {id:'facespose', name:'Faces & pose', role:'filter', model:'YuNet + MediaPipe', stage:'culling',
+   desc:'set aside when the face or pose is wrong', dir:'below', min:0, max:1, step:0.05, state:'stale'},
+  {id:'ranking', name:'Ranking', role:'prioritise', model:'local enrichment', stage:'culling',
+   desc:'orders the kept photos', blend:0.5, state:'computed'},
+  {id:'aesthetics', name:'Aesthetics / scene', role:'annotate', model:'NIMA', stage:'culling',
+   desc:'how the photo looks', pct:62, state:'computed'},
+  {id:'emotion', name:'Emotion', role:'annotate', model:'EmotiEffLib', stage:'culling',
+   desc:'what the photo conveys', pct:null, state:'not_computed'},
+  {id:'kiss', name:'Kiss', role:'annotate', model:'deferred', stage:'culling',
+   desc:'a kiss in the frame', pct:null, state:'not_installed'},
+  {id:'duplicates', name:'Duplicates & bursts', role:'annotate', model:'phash + groups', stage:'culling',
+   desc:'near-duplicates and bursts', count:'in a burst of 8', state:'computed'},
+];
+
+const ROLE_LABEL = { filter:'Sets aside', prioritise:'Orders', annotate:'Shows' };
+const ROLE_BADGE = { filter:'warn', prioritise:'accent', annotate:'' };
+
+const STATE = {
+  computed:      { label:'',               cls:'' },
+  not_installed: { label:'not installed',  cls:'muted' },
+  not_computed:  { label:'not computed',   cls:'muted' },
+  stale:         { label:'stale',          cls:'muted' },
+};
+
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+function seed(){
+  return {
+    shootType: 'Other',
+    on: { ranking:true, aesthetics:true, emotion:true, kiss:true, duplicates:true },
+    filterOverride: {},
+    selectedStage: 'culling',   // variants B/C
+  };
+}
+let S = seed();
+let variantIndex = (function(){
+  const k = new URLSearchParams(location.search).get('variant');
+  const i = ['A','B','C'].indexOf(String(k||'').toUpperCase());
+  return i === -1 ? 0 : i;
+})();
+
+function filterSetting(id){ return S.filterOverride[id] || { ...TYPE_DEFAULTS[S.shootType][id] }; }
+function signalOn(sig){
+  if (sig.role === 'filter') return filterSetting(sig.id).on;
+  return !!S.on[sig.id];
+}
+
+/* ---------- primitives ---------- */
+
+function switchHtml(id, on, disabled){
+  const cls = 'sw' + (on ? ' on' : '') + (disabled ? ' disabled' : '');
+  const action = disabled ? '' : ' data-a="toggle" data-k="' + id + '"';
+  return '<button class="' + cls + '"' + action + ' aria-label="' + esc(id) + '"><span class="track"></span><span class="knob"></span></button>';
+}
+function stateChip(sig){
+  const st = STATE[sig.state];
+  return st.label ? '<span class="badge ' + st.cls + '">' + st.label + '</span>' : '';
+}
+function roleChip(sig){
+  return '<span class="badge ' + ROLE_BADGE[sig.role] + ' dot">' + ROLE_LABEL[sig.role] + '</span>';
+}
+function stateNote(sig){
+  if (sig.state === 'not_installed') {
+    const verb = sig.model === 'deferred' ? 'Deferred — not installed yet' : 'Not installed';
+    return '<p class="stateline">' + verb + ' · <button class="link" data-a="noop">get ' + esc(sig.model) + '</button></p>';
+  }
+  if (sig.state === 'not_computed') return '<p class="stateline">Not computed on this library yet · <button class="link" data-a="noop">run now</button></p>';
+  if (sig.state === 'stale') return '<p class="warnline">Stale — shows only, cannot set aside, until recomputed.</p>';
+  return '';
+}
+function filterControl(sig){
+  const fs = filterSetting(sig.id);
+  const stale = sig.state === 'stale';
+  const overridden = sig.id in S.filterOverride;
+  const prov = overridden
+    ? '<span class="badge accent">you set this</span> <button class="link" data-a="revert" data-k="' + sig.id + '">use ' + esc(S.shootType) + ' default</button>'
+    : '<span class="badge">from ' + esc(S.shootType) + '</span>';
+  const stepper =
+    '<span class="stepper">' +
+      '<button data-a="dec" data-k="' + sig.id + '" aria-label="lower">&minus;</button>' +
+      '<span class="val">' + fs.val + '</span>' +
+      '<button data-a="inc" data-k="' + sig.id + '" aria-label="raise">+</button>' +
+    '</span>';
+  return '<div class="stack-s">' +
+    (stale ? '<p class="warnline">Can’t set aside while stale — shown as a percentile instead.</p>' : '') +
+    (sig.state === 'computed'
+      ? '<div class="row">' + stepper + '<span class="s2">' + esc(sig.desc) + '</span></div>'
+      : stateNote(sig)) +
+    '<div class="row">' + prov + '</div>' +
+  '</div>';
+}
+function annotateControl(sig){
+  let body;
+  if (sig.state === 'not_installed') body = stateNote(sig);
+  else if (sig.state === 'not_computed') body = stateNote(sig);
+  else if (sig.count) body = '<p class="s2">' + esc(sig.count) + '</p>';
+  else body = '<div class="row"><div class="pbar"><i style="width:' + sig.pct + '%"></i></div>' +
+    '<span class="s b" style="font-variant-numeric:tabular-nums">' + sig.pct + '<span class="muted">th</span></span>' +
+    '<span class="s2">percentile of this library</span></div>';
+  return '<div class="stack-s">' + body + '<p class="stateline">Never sets a photo aside — it only shows on the photo.</p></div>';
+}
+function prioritiseControl(sig){
+  const body = '<div class="row"><input type="range" min="0" max="1" step="0.05" value="' + sig.blend +
+    '" data-a="blend" data-k="' + sig.id + '" style="flex:1;min-width:120px">' +
+    '<span class="s2 b">learned ' + Math.round(sig.blend*100) + '%</span></div>';
+  return '<div class="stack-s">' + body +
+    '<p class="stateline">Orders only — never filters and never writes. Learns from your keeps and set-asides.</p></div>';
+}
+function signalControl(sig){
+  if (sig.role === 'filter') return filterControl(sig);
+  if (sig.role === 'prioritise') return prioritiseControl(sig);
+  return annotateControl(sig);
+}
+function shootSelector(){
+  return '<div class="between">' +
+    '<div><div class="s b">Shoot type</div>' +
+    '<div class="s2">Fills the starting point for the three set-aside signals; change any one.</div></div>' +
+    '<select class="field" data-a="shoot">' +
+      TYPES.map(t => '<option' + (t === S.shootType ? ' selected' : '') + '>' + t + '</option>').join('') +
+    '</select></div>';
+}
+
+/* one reusable per-signal block (a module of the Culling stage) */
+function signalBlock(sig, compact){
+  return '<div class="' + (compact ? 'inner' : '') + '">' +
+    '<div class="between">' +
+      '<div class="row" style="flex:1;min-width:0">' +
+        '<span class="s b">' + esc(sig.name) + '</span>' + roleChip(sig) + stateChip(sig) +
+      '</div>' +
+      switchHtml(sig.id, signalOn(sig), sig.state === 'not_installed') +
+    '</div>' +
+    '<div class="mt-2">' + signalControl(sig) + '</div>' +
+  '</div>';
+}
+
+/* a stage header card: what it is, where it runs */
+function stageHead(st){
+  return '<div class="between">' +
+    '<div style="flex:1;min-width:0">' +
+      '<div class="row" style="gap:10px">' +
+        '<span class="t3 b" style="text-transform:uppercase;letter-spacing:.05em">' + esc(st.kick) + '</span>' +
+        '<span class="s b" style="font-size:16px">' + esc(st.name) + '</span>' +
+        '<span class="badge">' + esc(st.kind) + '</span>' +
+      '</div>' +
+      '<div class="s2" style="margin-top:2px">' + esc(st.where) + '</div>' +
+    '</div>' +
+  '</div>';
+}
+
+/* ---------- the three variants ---------- */
+
+function VariantA(){
+  /* three stage cards stacked; the per-signal modules live inside Culling */
+  return '<div class="stack-m">' +
+    STAGES.map(st => {
+      const isCulling = st.id === 'culling';
+      return '<div class="card">' +
+        '<div class="p-4">' + stageHead(st) + '</div>' +
+        (isCulling
+          ? '<div class="divide p-4">' + shootSelector() + '</div>' +
+            SIGNALS.map(sig => '<div class="divide p-4">' + signalBlock(sig, false) + '</div>').join('')
+          : '<div class="divide p-4"><p class="s2">' + esc(st.detail) + ' · <button class="link" data-a="noop">configure</button></p></div>') +
+      '</div>';
+    }).join('') +
+  '</div>';
+}
+
+function VariantB(){
+  /* pipeline strip on top; the selected stage's modules below */
+  const sel = S.selectedStage;
+  const strip = '<div class="pipeline">' +
+    STAGES.map((st, i) => {
+      const arrow = i < STAGES.length - 1 ? '<span class="parrow">→</span>' : '';
+      return '<div class="pnode' + (st.id === sel ? ' sel' : '') + '" data-a="stage" data-k="' + st.id + '">' +
+        '<div class="pn-kick">' + esc(st.kick) + '</div>' +
+        '<div class="pn-name">' + esc(st.name) + '</div>' +
+        '<div class="pn-where">' + esc(st.kind === 'local' ? 'on your Mac' : st.kind) + '</div>' +
+      '</div>' + arrow;
+    }).join('') +
+  '</div>';
+
+  const stage = STAGES.find(st => st.id === sel);
+  let body;
+  if (sel === 'culling') {
+    body = '<div class="divide p-4">' + shootSelector() + '</div>' +
+      SIGNALS.map(sig => '<div class="divide p-4">' + signalBlock(sig, false) + '</div>').join('');
+  } else {
+    body = '<div class="divide p-4"><p class="s2">' + esc(stage.detail) + '</p>' +
+      '<p class="s2" style="margin-top:6px">This stage is configured elsewhere today; its controls are unchanged.</p></div>';
+  }
+  return '<div class="card">' + strip + body + '</div>';
+}
+
+function VariantC(){
+  /* one table: every stage is a group row, its signals are indented rows */
+  const sel = S.selectedStage;
+  const strip = '<div class="pipeline">' +
+    STAGES.map((st, i) => {
+      const arrow = i < STAGES.length - 1 ? '<span class="parrow">→</span>' : '';
+      return '<div class="pnode' + (st.id === sel ? ' sel' : '') + '" data-a="stage" data-k="' + st.id + '">' +
+        '<div class="pn-kick">' + esc(st.kick) + '</div>' +
+        '<div class="pn-name">' + esc(st.name) + '</div>' +
+      '</div>' + arrow;
+    }).join('') +
+  '</div>';
+
+  const rows = STAGES.map(st => {
+    const stageRow =
+      '<div class="between" style="padding:12px 16px;background:var(--color-surface)">' +
+        '<div class="row" style="gap:10px">' +
+          '<span class="s b" style="font-size:15px">' + esc(st.name) + '</span>' +
+          '<span class="t3">' + esc(st.where) + '</span>' +
+        '</div>' +
+        (st.id === 'culling' ? '' : '<button class="link" data-a="noop">configure</button>') +
+      '</div>';
+    const signalRows = st.id === 'culling'
+      ? SIGNALS.map(sig => {
+          let valueCell;
+          if (sig.role === 'filter') {
+            const fs = filterSetting(sig.id);
+            const overridden = sig.id in S.filterOverride;
+            valueCell = sig.state === 'computed'
+              ? '<span class="row"><span class="stepper">' +
+                  '<button data-a="dec" data-k="' + sig.id + '">&minus;</button>' +
+                  '<span class="val">' + fs.val + '</span>' +
+                  '<button data-a="inc" data-k="' + sig.id + '">+</button></span>' +
+                  '<span class="t3">' + esc(sig.dir) + '</span></span>'
+              : '<span class="stateline">' + (sig.state === 'stale' ? 'shows only' : '—') + '</span>';
+            const prov = overridden ? '<span class="badge accent">you set this</span>' : '<span class="badge">' + esc(S.shootType) + '</span>';
+            return '<div class="trow row" style="padding:10px 16px 10px 28px">' +
+              '<div style="flex:1;min-width:0"><div class="s b">' + esc(sig.name) + '</div>' +
+              '<div class="t3">' + esc(sig.model) + '</div></div>' +
+              '<div style="flex:0.8">' + roleChip(sig) + '</div>' +
+              '<div style="flex:0.8">' + stateChip(sig) + '</div>' +
+              '<div style="flex:1.4;min-width:0">' + valueCell +
+                '<div class="row" style="margin-top:4px">' + prov + '</div></div>' +
+              '<div style="width:56px;text-align:right">' + switchHtml(sig.id, signalOn(sig), sig.state === 'not_installed') + '</div>' +
+            '</div>';
+          }
+          if (sig.role === 'prioritise') {
+            valueCell = '<span class="row"><input type="range" min="0" max="1" step="0.05" value="' + sig.blend +
+              '" data-a="blend" data-k="' + sig.id + '" style="width:110px">' +
+              '<span class="s2 b">' + Math.round(sig.blend*100) + '%</span></span>';
+          } else if (sig.count) valueCell = '<span class="s2">' + esc(sig.count) + '</span>';
+          else if (sig.state === 'not_computed') valueCell = '<span class="stateline">not computed</span>';
+          else if (sig.state === 'not_installed') valueCell = '<span class="stateline">not installed</span>';
+          else valueCell = '<span class="row"><div class="pbar" style="width:110px"><i style="width:' + sig.pct + '%"></i></div>' +
+            '<span class="s b" style="font-variant-numeric:tabular-nums">' + sig.pct + '<span class="muted">th</span></span></span>';
+          return '<div class="trow row" style="padding:10px 16px 10px 28px">' +
+            '<div style="flex:1;min-width:0"><div class="s b">' + esc(sig.name) + '</div>' +
+            '<div class="t3">' + esc(sig.model) + '</div></div>' +
+            '<div style="flex:0.8">' + roleChip(sig) + '</div>' +
+            '<div style="flex:0.8">' + stateChip(sig) + '</div>' +
+            '<div style="flex:1.4;min-width:0">' + valueCell + '</div>' +
+            '<div style="width:56px;text-align:right">' + switchHtml(sig.id, signalOn(sig), sig.state === 'not_installed') + '</div>' +
+          '</div>';
+        }).join('')
+      : '<div class="trow" style="padding:10px 16px 10px 28px"><span class="stateline">' + esc(st.detail) + '</span></div>';
+    return stageRow + '<div>' + signalRows + '</div>';
+  }).join('');
+
+  const head = '<div class="row t3 b" style="padding:10px 16px;border-bottom:1px solid var(--color-border)">' +
+    '<span style="flex:1">Module</span>' +
+    '<span style="flex:0.8">Does</span>' +
+    '<span style="flex:0.8">State</span>' +
+    '<span style="flex:1.4">Value</span>' +
+    '<span style="width:56px;text-align:right">On</span></div>';
+
+  return '<div class="card">' + strip + '<div class="divide">' + head + rows + '</div>' +
+    '<div class="divide p-4">' + shootSelector() + '</div></div>';
+}
+
+const VARIANTS = {
+  A: { name: 'Stages as cards, signals inside Culling', render: VariantA },
+  B: { name: 'Pipeline strip, one stage at a time', render: VariantB },
+  C: { name: 'Table grouped by stage', render: VariantC },
+};
+
+/* ---------- render ---------- */
+
+function render(){
+  const v = ['A','B','C'][variantIndex];
+  const lead = {
+    A: 'Three stage cards stacked; each signal is a module inside the Culling stage.',
+    B: 'A pipeline strip up top; pick a stage to see its modules below.',
+    C: 'One table grouped by stage; signal rows are indented under Culling.',
+  }[v];
+  document.getElementById('ls-lead').textContent = 'Three stages, each its own module — Culling, Decision, Description. ' + lead;
+  document.getElementById('local-signals').innerHTML = VARIANTS[v].render();
+  document.getElementById('switcher').innerHTML =
+    '<span class="ttl">Prototype</span>' +
+    '<button data-a="prev" aria-label="Previous variant">&#8249;</button>' +
+    '<span class="lbl">' + v + ' <em>— ' + esc(VARIANTS[v].name) + '</em></span>' +
+    '<button data-a="next" aria-label="Next variant">&#8250;</button>' +
+    '<span class="sep"></span>' +
+    '<button data-a="theme" aria-label="Toggle dark mode">◑</button>';
+}
+
+function setVariant(i){
+  variantIndex = (i + 3) % 3;
+  const u = new URL(location.href);
+  u.searchParams.set('variant', ['A','B','C'][variantIndex]);
+  history.replaceState(null, '', u);
+  render();
+}
+
+/* ---------- interactions ---------- */
+
+document.addEventListener('keydown', e => {
+  const t = e.target;
+  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+  if (e.key === 'ArrowLeft') setVariant(variantIndex - 1);
+  if (e.key === 'ArrowRight') setVariant(variantIndex + 1);
+});
+
+document.addEventListener('change', e => {
+  const a = e.target.getAttribute && e.target.getAttribute('data-a');
+  if (a === 'shoot') { S.shootType = e.target.value; S.filterOverride = {}; }
+  if (a === 'blend') {
+    const sig = SIGNALS.find(s => s.id === e.target.getAttribute('data-k'));
+    if (sig) sig.blend = Number(e.target.value);
+  }
+  render();
+});
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]');
+  if (!b) return;
+  const a = b.getAttribute('data-a'), k = b.getAttribute('data-k');
+  if (a === 'prev') return setVariant(variantIndex - 1);
+  if (a === 'next') return setVariant(variantIndex + 1);
+  if (a === 'theme') return document.documentElement.classList.toggle('dark');
+  if (a === 'noop') return;
+  if (a === 'stage') { S.selectedStage = k; }
+  if (a === 'toggle') {
+    const sig = SIGNALS.find(s => s.id === k);
+    if (!sig) return;
+    if (sig.role === 'filter') {
+      const fs = filterSetting(sig.id);
+      S.filterOverride[sig.id] = { ...fs, on: !fs.on };
+    } else {
+      S.on[sig.id] = !S.on[sig.id];
+    }
+  }
+  if (a === 'revert') { delete S.filterOverride[k]; }
+  if (a === 'inc' || a === 'dec') {
+    const sig = SIGNALS.find(s => s.id === k);
+    if (!sig) return;
+    const fs = filterSetting(sig.id);
+    const d = a === 'inc' ? sig.step : -sig.step;
+    const val = Math.min(sig.max, Math.max(sig.min, Math.round((fs.val + d) * 100) / 100));
+    S.filterOverride[sig.id] = { ...fs, val };
+  }
+  render();
+});
+
+render();
+</script>
+</body>
+</html>
