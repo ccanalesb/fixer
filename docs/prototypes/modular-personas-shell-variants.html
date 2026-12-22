@@ -12,6 +12,13 @@
     --acc:#0075de; --acc2:#005bab; --acclight:#f2f9ff;
     --ok:#1aae39; --warn:#dd5b00; --err:#e03e3e;
   }
+  .dark {
+    --bg:#191919; --surf:#31302e; --surf2:#3d3b38;
+    --ink:#f7f6f5; --ink2:#b8b7b4; --ink3:#8a8985;
+    --bord:rgba(255,255,255,0.12); --bord2:rgba(255,255,255,0.25);
+    --acc:#4A9EFF; --acc2:#7AB8FF; --acclight:rgba(74,158,255,0.15);
+    --ok:#3db39a; --warn:#ff8c42; --err:#ff6b6b;
+  }
   *{box-sizing:border-box}
   body{margin:0;font-family:Inter,-apple-system,system-ui,'Segoe UI',sans-serif;
     background:var(--bg);color:var(--ink);font-size:15px;line-height:1.5;padding-bottom:84px}
@@ -28,6 +35,9 @@
   .libchip{margin-left:auto;display:flex;align-items:center;gap:8px;flex:none;border:1px solid var(--bord);
     border-radius:8px;padding:5px 10px;font-size:12px;color:var(--ink2)}
   .libchip .dot{width:8px;height:8px;border-radius:99px;background:var(--ok)}
+  .gtools{display:flex;align-items:center;gap:2px}
+  .gbtn{background:none;border:0;font:500 13px Inter,sans-serif;color:var(--ink2);cursor:pointer;padding:6px 10px;border-radius:8px;white-space:nowrap}
+  .gbtn:hover{background:var(--surf)}
 
   .ws{display:flex;height:calc(100vh - 56px);overflow:hidden}
   .tools{flex:none;overflow-y:auto;border-right:1px solid var(--bord);background:var(--surf);padding:14px;width:300px}
@@ -77,6 +87,9 @@
   .tile .body{padding:8px 10px}
   .tname{font-size:12px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .tmeta{font-size:11px;color:var(--ink3)}
+  .catbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--bord)}
+  .search{font:400 13px Inter,sans-serif;border:1px solid var(--bord);border-radius:8px;background:var(--bg);color:var(--ink);padding:6px 10px;min-width:180px}
+  .search::placeholder{color:var(--ink3)}
   .pill{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;padding:1px 8px;border-radius:99px;border:1px solid}
   .pill.green{background:#e8f8ec;color:var(--ok);border-color:rgba(26,174,57,.3)}
   .pill.red{background:#fdecec;color:var(--err);border-color:rgba(224,62,62,.3)}
@@ -188,8 +201,12 @@ function renderHeader() {
     return '<button class="ptab' + (S.persona === p.id ? " on" : "") + '" data-a="persona" data-k="' + p.id + '">' +
       '<span class="kick">' + p.kick + "</span>" + p.name + "</button>";
   }).join("");
+  var globals = ["Activity", "Rediscover", "AI helpers", "Settings"].map(function (g) {
+    return '<button class="gbtn" data-a="noop">' + g + "</button>";
+  }).join("");
   document.getElementById("hdr").innerHTML =
     '<div class="brand">Fixer</div><div class="ptabs">' + tabs + "</div>" +
+    '<div class="gtools">' + globals + "</div>" +
     '<div class="libchip"><span class="dot"></span>Bodas · 2026 · 12 photos</div>';
 }
 
@@ -266,12 +283,24 @@ function stars(n) { return n ? new Array(n + 1).join("★") : ""; }
 
 function renderGrid() {
   var heading = (S.drilled === null) ? "All photos" : "One photo";
+  var catbar =
+    '<div class="catbar">' +
+    '<input class="search" type="text" placeholder="Search this catalog…">' +
+    '<span class="chip">All</span>' +
+    '<span class="chip on">Passed · 9</span>' +
+    '<span class="chip">Set aside · 3</span>' +
+    '<span class="chip">Stacks · 4</span>' +
+    '<span class="chip">Similar · 6</span>' +
+    '<span style="flex:1"></span>' +
+    '<button class="btn primary" style="width:auto" data-a="noop">Review and start</button>' +
+    "</div>";
   var tiles = CATALOG.map(function (c, i) {
     return '<div class="tile' + (S.drilled === i ? " on" : "") + '" data-a="drill" data-k="' + i + '">' +
       '<div class="thumb">◪<div class="top">' + pill(c.v) + "</div></div>" +
       '<div class="body"><div class="tname">' + esc(c.n) + '</div><div class="tmeta">' + stars(c.star) + (c.sel ? " · ✓" : "") + "</div></div></div>";
   }).join("");
-  return '<div class="content"><div class="gridhead"><h2>' + heading + '</h2><span>click a photo to drill in</span></div>' +
+  return '<div class="content">' + catbar +
+    '<div class="gridhead"><h2>' + heading + '</h2><span>click a photo to drill in</span></div>' +
     '<div class="grid">' + tiles + "</div></div>";
 }
 
@@ -327,9 +356,6 @@ function render() {
     '<button data-a="next" aria-label="Next variant">›</button>' +
     '<span class="sep"></span>' +
     '<button data-a="theme" aria-label="Toggle dark mode">◑</button>';
-  document.getElementById("more").innerHTML =
-    "<b>Not yet placed (where do these go?):</b> Rediscover (Worth showing · Your style) · Activity · AI helpers / providers · " +
-    "description search · stacks & similarity · Review and start · Settings.";
 }
 
 function setVariant(i) {
@@ -357,19 +383,19 @@ document.addEventListener("click", function (e) {
   var k = b.getAttribute("data-k");
   if (a === "prev") return setVariant(variant - 1);
   if (a === "next") return setVariant(variant + 1);
-  if (a === "theme") return document.documentElement.classList.toggle("dark");
+  if (a === "theme") { document.documentElement.classList.toggle("dark"); return; }
+  // A native <select> must not re-render on click: rebuilding the DOM mid-click
+  // closes the dropdown before it opens. Its selection is handled by "change".
+  if (a === "type") return;
   if (a === "noop") return;
+  var changed = true;
   if (a === "persona") S.persona = k;
-  if (a === "drill") S.drilled = Number(k);
-  if (a === "back") S.drilled = null;
-  if (a === "sig") {
-    var sig = S.signals[k];
-    if (sig) sig.on = !sig.on;   // only real signals toggle; others are inert
-  }
-  if (a === "inc" || a === "dec") {
-    if (k === "sharpness") S.signals.sharpness.v += (a === "inc" ? 1 : -1);
-  }
-  render();
+  else if (a === "drill") S.drilled = Number(k);
+  else if (a === "back") S.drilled = null;
+  else if (a === "sig") { var sig = S.signals[k]; if (sig) sig.on = !sig.on; }
+  else if (a === "inc" || a === "dec") { if (k === "sharpness") S.signals.sharpness.v += (a === "inc" ? 1 : -1); }
+  else changed = false;
+  if (changed) render();
 });
 
 document.addEventListener("change", function (e) {
