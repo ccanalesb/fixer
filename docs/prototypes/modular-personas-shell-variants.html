@@ -334,9 +334,11 @@ const VARIANTS = {
 
 function setVariant(i){
   variant = (i + 3) % 3;
-  const u = new URL(location.href);
-  u.searchParams.set('variant', ['A','B','C'][variant]);
-  history.replaceState(null, '', u);
+  try {
+    const u = new URL(location.href);
+    u.searchParams.set('variant', ['A','B','C'][variant]);
+    history.replaceState(null, '', u);
+  } catch (e) { /* file:// blocks replaceState; keep going */ }
   render();
 }
 
