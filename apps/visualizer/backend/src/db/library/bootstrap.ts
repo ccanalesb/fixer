@@ -21,6 +21,7 @@ import { upgradeCullVerdictSignal } from './cull-verdict-signal-v23.js';
 import { upgradeFacePose } from './face-pose-v24.js';
 import { upgradeEyeState } from './eye-state-v25.js';
 import { upgradeEmotion } from './emotion-v26.js';
+import { upgradeAesthetics } from './aesthetics-v27.js';
 import { upgradeSimilaritySeededTable } from './similarity-seeded-v21.js';
 import { syncCurrentStagesAfterLibraryWrite } from './cull-sync-stages.js';
 import { seedCullingDefaults } from './cull-profiles.js';
@@ -36,7 +37,7 @@ import { libraryWrite } from './write.js';
 export { perspectivePromptsDir, perspectiveSeedDescription } from './perspective-seeds.js';
 
 /** `PRAGMA user_version` for a database created by this module. */
-export const LIBRARY_SCHEMA_VERSION = 26;
+export const LIBRARY_SCHEMA_VERSION = 27;
 
 /** The oldest version `upgradeLibrarySchema` can bring forward. */
 const OLDEST_UPGRADABLE_VERSION = 17;
@@ -449,6 +450,13 @@ CREATE TABLE IF NOT EXISTS image_emotion (
     judged_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS image_aesthetics (
+    image_key TEXT PRIMARY KEY,
+    score REAL,
+    detector_version TEXT NOT NULL,
+    judged_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE TABLE IF NOT EXISTS frame_substance_overrides (
     image_key TEXT PRIMARY KEY,
     overridden_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -638,6 +646,7 @@ export function upgradeLibrarySchema(db: Db): void {
     if (version < 24) upgradeFacePose(db);
     if (version < 25) upgradeEyeState(db);
     if (version < 26) upgradeEmotion(db);
+    if (version < 27) upgradeAesthetics(db);
     db.pragma(`user_version = ${LIBRARY_SCHEMA_VERSION}`);
     if (version < FIRST_IMPORT_META_SINCE_VERSION) backfillFirstCatalogImportMeta(db);
   }).immediate();

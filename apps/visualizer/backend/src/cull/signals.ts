@@ -63,6 +63,12 @@ export const EMOTION_VERSION = 'v1';
 /** The emotion annotation module: adds context (percentiles until calibrated), never filters. */
 export const EMOTION_MODULE: SignalModule = { id: EMOTION_ID, role: 'annotation', version: EMOTION_VERSION };
 
+export const AESTHETICS_ID = 'aesthetics';
+export const AESTHETICS_VERSION = 'v1';
+
+/** The aesthetics annotation module: adds a per-photo score (percentiles until calibrated), never filters. */
+export const AESTHETICS_MODULE: SignalModule = { id: AESTHETICS_ID, role: 'annotation', version: AESTHETICS_VERSION };
+
 export const EYE_STATE_MODULE: SignalModule = { id: EYE_STATE_ID, role: 'filter', version: EYE_STATE_VERSION };
 
 /** The identifier recorded on a verdict when the eye-state signal sets a photo aside. */
