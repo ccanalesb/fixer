@@ -48,6 +48,21 @@ export const facesPoseSignalKey = (): string => `${FACES_POSE_ID}@${FACES_POSE_V
  */
 export const FACES_POSE_YAW_DEFAULT = 30;
 
+export const EYE_STATE_ID = 'eye state';
+export const EYE_STATE_VERSION = 'v1';
+
+export const EYE_STATE_MODULE: SignalModule = { id: EYE_STATE_ID, role: 'filter', version: EYE_STATE_VERSION };
+
+/** The identifier recorded on a verdict when the eye-state signal sets a photo aside. */
+export const eyeStateSignalKey = (): string => `${EYE_STATE_ID}@${EYE_STATE_VERSION}`;
+
+/**
+ * The default eye-openness threshold for the eye-state filter: a face whose eyes are both closed below
+ * this probability is set aside. FaceAttribNet's per-eye heads are independent, so "closed" means both
+ * fall below the cut. Seeded conservatively until the held-out set calibrates it per shoot type.
+ */
+export const EYE_STATE_CLOSED_DEFAULT = 0.5;
+
 /** REA's `moderate` preset: `blurred < 10`, `soft < 25`. The blurred cut is the filter threshold. */
 export const SHARPNESS_BLURRED_DEFAULT = 10;
 export const SHARPNESS_SOFT_DEFAULT = 25;
@@ -135,6 +150,39 @@ export function decideFacesPose(readout: FacesPoseReadout, block: LocalSignalBlo
       face_count: readout.faceCount,
       max_abs_yaw: readout.maxAbsYaw,
       yaw_cut: yawCut,
+    },
+  };
+}
+
+/** The eye-state signal's readout for one photo: the per-eye open probabilities. */
+export interface EyeStateReadout {
+  state: SignalState;
+  leftEyeOpen: number | null;
+  rightEyeOpen: number | null;
+}
+
+export interface EyeStateDecision {
+  filtered: boolean;
+  detail: { state: SignalState; left_eye_open: number | null; right_eye_open: number | null; closed_cut: number };
+}
+
+/**
+ * The eye-state signal's decision: a present readout whose eyes are both closed below the cut is set
+ * aside. A photo with no face (no readout at all) is never filtered here; a stale or not-computed
+ * readout annotates only.
+ */
+export function decideEyeState(readout: EyeStateReadout, block: LocalSignalBlock): EyeStateDecision {
+  const cut = block.threshold ?? EYE_STATE_CLOSED_DEFAULT;
+  const present = readout.state === 'present';
+  const closed =
+    present && readout.leftEyeOpen !== null && readout.rightEyeOpen !== null && readout.leftEyeOpen < cut && readout.rightEyeOpen < cut;
+  return {
+    filtered: block.enabled && closed,
+    detail: {
+      state: readout.state,
+      left_eye_open: readout.leftEyeOpen,
+      right_eye_open: readout.rightEyeOpen,
+      closed_cut: cut,
     },
   };
 }
