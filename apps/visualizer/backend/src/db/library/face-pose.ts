@@ -36,6 +36,12 @@ export function getFacePoseRow(db: Db, imageKey: string): FacePoseRow | null {
   return row ?? null;
 }
 
+/** Every faces+pose row, keyed by image. */
+export function loadFacePoseMap(db: Db): Map<string, FacePoseRow> {
+  const rows = db.prepare('SELECT * FROM image_face_pose').all() as FacePoseRow[];
+  return new Map(rows.map((r) => [String(r.image_key), r]));
+}
+
 /** Whether the preview the faces+pose run judged has since been rebuilt. */
 export function isFacePoseStale(db: Db, imageKey: string, row: FacePoseRow): boolean {
   const cache = getVisionCachedImage(db, imageKey);
