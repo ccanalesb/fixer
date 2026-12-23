@@ -1,0 +1,45 @@
+{
+  "$comment": "Local vision-signal ONNX weights. Download with `node scripts/signal-models/download.mjs`. sha256 is verified on download; dest is relative to the signal_models/ data dir.",
+  "models": [
+    {
+      "id": "yunet",
+      "url": "https://huggingface.co/opencv/face_detection_yunet/resolve/main/face_detection_yunet_2023mar.onnx",
+      "dest": "yunet/face_detection_yunet_2023mar.onnx",
+      "sha256": "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4",
+      "size": 232589,
+      "license": "MIT",
+      "license_file": "licenses/yunet-mit.txt",
+      "source_note": "OpenCV Zoo face detection (face_detection_yunet), fixed 640x640 input."
+    },
+    {
+      "id": "face_landmarker",
+      "url": "https://github.com/yakhyo/mediapipe-face-mesh-onnx/releases/download/weights/face_landmarker_Nx3x256x256.onnx",
+      "dest": "face_landmarker/face_landmarker_Nx3x256x256.onnx",
+      "sha256": "111795f8703cdeb6d0c68a9f3cc966a0f23f8786bb00f4577a11f461fc4276ac",
+      "size": 4864717,
+      "license": "Apache-2.0",
+      "license_file": "licenses/apache-2.0.txt",
+      "source_note": "Third-party ONNX re-export of Google MediaPipe Face Landmarker TFLite weights (yakhyo/mediapipe-face-mesh-onnx); not an official Google release."
+    },
+    {
+      "id": "face_attrib_net",
+      "url": "https://github.com/yakhyo/face-attribute/releases/download/weights/face_attrib_net.onnx",
+      "dest": "face_attrib_net/face_attrib_net.onnx",
+      "sha256": "1bf7c6453bec2fb28e0830f3a76dceb9ffd020124f87b28da5355940a7bc6e48",
+      "size": 43296036,
+      "license": "BSD-3-Clause",
+      "license_file": "licenses/bsd-3-clause.txt",
+      "source_note": "Qualcomm FaceAttribNet (yakhyo/face-attribute), per-eye open/closed + eyeglasses/sunglasses heads."
+    },
+    {
+      "id": "emotion",
+      "url": "https://raw.githubusercontent.com/sb-ai-lab/EmotiEffLib/main/models/affectnet_emotions/onnx/enet_b0_8_best_afew.onnx",
+      "dest": "emotion/enet_b0_8_best_afew.onnx",
+      "sha256": "7aa2ea31c1311f4f8aa9d3fdb085d418dd4e7a48c4b9ed41df8c044f91d0213f",
+      "size": 16039595,
+      "license": "Apache-2.0",
+      "license_file": "licenses/apache-2.0.txt",
+      "source_note": "EmotiEffLib enet_b0_8 (sb-ai-lab), 8-class facial expression; trained on AffectNet (provenance caveat)."
+    }
+  ]
+}

@@ -33,6 +33,21 @@ export const SHARPNESS_MODULE: SignalModule = { id: SHARPNESS_ID, role: 'filter'
 /** The identifier recorded on a verdict when the sharpness signal sets a photo aside. */
 export const sharpnessSignalKey = (): string => `${SHARPNESS_ID}@${SHARPNESS_VERSION}`;
 
+export const FACES_POSE_ID = 'faces+pose';
+export const FACES_POSE_VERSION = 'v1';
+
+export const FACES_POSE_MODULE: SignalModule = { id: FACES_POSE_ID, role: 'filter', version: FACES_POSE_VERSION };
+
+/** The identifier recorded on a verdict when the faces+pose signal sets a photo aside. */
+export const facesPoseSignalKey = (): string => `${FACES_POSE_ID}@${FACES_POSE_VERSION}`;
+
+/**
+ * The default pose-acceptability cut for the faces+pose filter: a face whose yaw exceeds this (in
+ * absolute degrees) is not frontal and can be set aside. Seeded conservatively until the held-out set
+ * calibrates it per shoot type.
+ */
+export const FACES_POSE_YAW_DEFAULT = 30;
+
 /** REA's `moderate` preset: `blurred < 10`, `soft < 25`. The blurred cut is the filter threshold. */
 export const SHARPNESS_BLURRED_DEFAULT = 10;
 export const SHARPNESS_SOFT_DEFAULT = 25;
@@ -87,6 +102,39 @@ export function decideSharpness(readout: SharpnessReadout, block: LocalSignalBlo
       lap_var: readout.lapVar,
       blurred_cut: cuts.blurredCut,
       soft_cut: cuts.softCut,
+    },
+  };
+}
+
+/** The faces+pose signal's readout for one photo: how many faces, and the worst (largest) absolute yaw. */
+export interface FacesPoseReadout {
+  state: SignalState;
+  faceCount: number | null;
+  /** The largest absolute yaw (degrees) across detected faces; null when no face was judged. */
+  maxAbsYaw: number | null;
+}
+
+export interface FacesPoseDecision {
+  filtered: boolean;
+  detail: { state: SignalState; face_count: number | null; max_abs_yaw: number | null; yaw_cut: number };
+}
+
+/**
+ * The faces+pose signal's decision: a present readout whose worst face's absolute yaw exceeds the cut
+ * is non-frontal and set aside. Photos with no face are never filtered here (absence of a face is not a
+ * pose failure); a stale or not-computed readout annotates only.
+ */
+export function decideFacesPose(readout: FacesPoseReadout, block: LocalSignalBlock): FacesPoseDecision {
+  const yawCut = block.threshold ?? FACES_POSE_YAW_DEFAULT;
+  const present = readout.state === 'present';
+  const nonFrontal = present && readout.maxAbsYaw !== null && readout.maxAbsYaw > yawCut;
+  return {
+    filtered: block.enabled && nonFrontal,
+    detail: {
+      state: readout.state,
+      face_count: readout.faceCount,
+      max_abs_yaw: readout.maxAbsYaw,
+      yaw_cut: yawCut,
     },
   };
 }

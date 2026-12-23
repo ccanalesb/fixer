@@ -8,7 +8,7 @@
  */
 import { profilesCombine } from './default-pipeline.js';
 import { EXCUSAL_SUFFIX, excusalId } from './forecast-questions.js';
-import { decideSharpness, sharpnessSignalKey, SHARPNESS_ID } from './signals.js';
+import { decideSharpness, sharpnessSignalKey, SHARPNESS_ID, decideFacesPose, facesPoseSignalKey, FACES_POSE_ID } from './signals.js';
 import type {
   CullVerdict,
   LocalSignalBlock,
@@ -115,6 +115,7 @@ export interface DecideOptions {
 /** The local vision-signal layer's per-photo readout, produced after frame substance in the cull pass. */
 export interface LocalSignalInput {
   sharpness?: { state: 'not_computed' | 'stale' | 'present'; lapVar: number | null };
+  facesPose?: { state: 'not_computed' | 'stale' | 'present'; faceCount: number | null; maxAbsYaw: number | null };
 }
 
 function profileStages(stages: readonly ResolvedStage[], slug: string): ResolvedStage[] {
@@ -225,6 +226,15 @@ function walk(
     const readout = opts.localSignals?.sharpness;
     const sharpness = decideSharpness(readout ?? { state: 'not_computed', lapVar: null }, sharpnessBlock);
     if (sharpness.filtered && filteredBy === null) filteredBySignal = sharpnessSignalKey();
+  }
+  const facesPoseBlock: LocalSignalBlock | undefined = cfg.local_signals?.find((b) => b.id === FACES_POSE_ID);
+  if (facesPoseBlock) {
+    const readout = opts.localSignals?.facesPose;
+    const facesPose = decideFacesPose(
+      readout ?? { state: 'not_computed', faceCount: null, maxAbsYaw: null },
+      facesPoseBlock,
+    );
+    if (facesPose.filtered && filteredBy === null) filteredBySignal = facesPoseSignalKey();
   }
 
   const sentByHand = opts.sentByHand === true;

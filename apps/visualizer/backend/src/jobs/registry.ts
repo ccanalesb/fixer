@@ -22,6 +22,7 @@ import {
 } from './handlers/describe.js';
 import { BATCH_EMBED_IMAGE_CHECKPOINT_MISMATCH, handleBatchEmbedImage } from './handlers/embed.js';
 import { handleBatchFrameSubstance } from './handlers/frame-substance.js';
+import { handleBatchFacesPose } from './handlers/faces-pose.js';
 import { handleAppModelInstall } from './handlers/app-model-install.js';
 import { LR_WRITEBACK_JOB_TYPE, handleLrWriteback } from './handlers/lr-writeback.js';
 import { APP_MODEL_INSTALL_JOB_TYPE } from '../app-models/install.js';
@@ -132,6 +133,14 @@ export const JOB_TYPES: readonly JobType[] = [
   {
     name: 'batch_frame_substance',
     handler: handleBatchFrameSubstance,
+    // Reads only the vision cache, but the cache check before it needs the catalog.
+    requiresCatalog: true,
+    needsCatalogCache: true,
+    checkpointMismatchMessage: null,
+  },
+  {
+    name: 'batch_faces_pose',
+    handler: handleBatchFacesPose,
     // Reads only the vision cache, but the cache check before it needs the catalog.
     requiresCatalog: true,
     needsCatalogCache: true,

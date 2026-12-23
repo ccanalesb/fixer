@@ -1,12 +1,13 @@
 import { Suspense } from 'react'
 import { ModuleShell } from '../components/catalog/ModuleShell'
 import { SharpnessBlock } from '../components/cull/SharpnessBlock'
+import { FacesPoseBlock } from '../components/cull/FacesPoseBlock'
 import { NAV_CULL, CULL_PAGE_LEAD, CULL_SIGNALS_LOADING } from '../constants/strings'
 
 /**
- * Cull: the local vision-signal layer (ADR-0024). Sharpness is the first live signal — a third
- * filter source, opt-in default-off, with the culling profile and Score forecast unchanged. The
- * rest of the layer (eye state, faces, ranking) lands in later slices.
+ * Cull: the local vision-signal layer (ADR-0024). Sharpness and faces+pose are live — two filter
+ * sources, opt-in default-off, with the culling profile and Score forecast unchanged. The rest of
+ * the layer (eye state, ranking) lands in later slices.
  */
 export function CullPage() {
   return (
@@ -15,9 +16,14 @@ export function CullPage() {
         <h1 className="text-section text-text mb-2">{NAV_CULL}</h1>
         <p className="text-text-secondary">{CULL_PAGE_LEAD}</p>
       </div>
-      <Suspense fallback={<p className="text-sm text-text-secondary">{CULL_SIGNALS_LOADING}</p>}>
-        <SharpnessBlock />
-      </Suspense>
+      <div className="space-y-4">
+        <Suspense fallback={<p className="text-sm text-text-secondary">{CULL_SIGNALS_LOADING}</p>}>
+          <SharpnessBlock />
+        </Suspense>
+        <Suspense fallback={<p className="text-sm text-text-secondary">{CULL_SIGNALS_LOADING}</p>}>
+          <FacesPoseBlock />
+        </Suspense>
+      </div>
     </ModuleShell>
   )
 }
