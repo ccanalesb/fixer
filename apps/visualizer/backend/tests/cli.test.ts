@@ -127,6 +127,8 @@ describe('run', () => {
     expect(COMMANDS.map((c) => c.name).sort()).toEqual([
       'cull-check',
       'enrich-catalog',
+      'eval-evaluate',
+      'eval-sample',
       'export',
       'scan',
       'search',

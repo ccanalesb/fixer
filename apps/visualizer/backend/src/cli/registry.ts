@@ -8,6 +8,7 @@ import type { FlagSpec, ParsedArgs } from './parse.js';
 import { cmdScan, cmdSync } from './commands/catalog.js';
 import { cmdCullCheck } from './commands/cull.js';
 import { cmdEnrichCatalog } from './commands/enrich.js';
+import { cmdEvalEvaluate, cmdEvalSample } from './commands/eval.js';
 import { cmdExport, cmdSearch, cmdStats } from './commands/query.js';
 
 export interface CommandContext {
@@ -128,5 +129,36 @@ export const COMMANDS: readonly CliCommand[] = [
     help: "Check culling's stages: each endpoint and model from config.yaml, one test image",
     flags: [{ name: 'photo', kind: 'string', help: "Also answer this photo and print each stage's probabilities" }],
     handler: cmdCullCheck,
+  },
+  {
+    name: 'eval-sample',
+    help: 'Draw the frozen held-out evaluation snapshot into evaluation.db',
+    flags: [
+      DB_FLAG,
+      {
+        name: 'eval-db',
+        kind: 'string',
+        help: 'Path to the evaluation store (default: evaluation.db next to the library)',
+      },
+      { name: 'seed', kind: 'string', help: 'Sampling seed (default: fixer)' },
+      { name: 'size', kind: 'int', help: 'Target snapshot size (default: 260)' },
+    ],
+    handler: cmdEvalSample,
+  },
+  {
+    name: 'eval-evaluate',
+    help: 'Report Gates A–C and E over a snapshot, signal and model version',
+    flags: [
+      DB_FLAG,
+      {
+        name: 'eval-db',
+        kind: 'string',
+        help: 'Path to the evaluation store (default: evaluation.db next to the library)',
+      },
+      { name: 'snapshot', kind: 'string', help: 'Snapshot id to evaluate' },
+      { name: 'signal', kind: 'string', help: 'Signal id (e.g. sharpness)' },
+      { name: 'model-version', kind: 'string', help: 'Signal model version (e.g. v1)' },
+    ],
+    handler: cmdEvalEvaluate,
   },
 ];
