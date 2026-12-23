@@ -23,6 +23,9 @@ export const CULL_ROUTE = '/cull'
 export const DECIDE_ROUTE = '/decide'
 export const DESCRIBE_ROUTE = '/describe'
 export const DELIVER_ROUTE = '/deliver'
+/** Decide with the Criteria tools panel (the rehomed Criteria page) open. */
+export const DECIDE_CRITERIA_TAB = 'criteria'
+export const DECIDE_CRITERIA_ROUTE = `${DECIDE_ROUTE}?tab=${DECIDE_CRITERIA_TAB}`
 
 // Module pages (ADR-0024). Decide, Describe and Deliver are the shipped surfaces
 // relabelled as entry points; Cull is a placeholder until the local signal layer lands.
@@ -30,6 +33,8 @@ export const CULL_PAGE_LEAD =
   'The local, offline quality layer — sharpness, eye state, faces and ranking — lands here next.'
 export const DECIDE_PAGE_LEAD =
   'The System One culling: every photo is filtered, passed, or still pending, from the culling profile and the Score forecast.'
+export const DECIDE_TAB_PHOTOS = 'Photos'
+export const DECIDE_TAB_CRITERIA = 'Criteria'
 export const DESCRIBE_PAGE_LEAD =
   'Description and AI score. Each photo keeps its model and score; Review and start runs them over many at once.'
 export const DELIVER_PAGE_LEAD =
@@ -1167,8 +1172,8 @@ export const SCORE_FORECAST_SKIPPED = (names: string[]) =>
   `Not created, their scoring bands could not be read: ${names.join(', ')}.`
 export const STAGE_NO_QUESTIONS = 'no Score forecast questions yet'
 /** Criteria, opened at the Forecast. */
-export const SCORE_FORECAST_QUESTIONS_ROUTE = '/criteria#forecast'
-export const CULLING_PROFILES_ROUTE = '/criteria#culling-profiles'
+export const SCORE_FORECAST_QUESTIONS_ROUTE = `${DECIDE_CRITERIA_ROUTE}#forecast`
+export const CULLING_PROFILES_ROUTE = `${DECIDE_CRITERIA_ROUTE}#culling-profiles`
 
 // Perspectives → Score forecast questions
 export const SFQ_SECTION = 'Score forecast questions'
@@ -1389,8 +1394,8 @@ const withReturn = (route: string) => {
   return `${path}${sep}${REVIEW_AND_START_RETURN_PARAM}=${REVIEW_AND_START_RETURN_VALUE}${hash ? `#${hash}` : ''}`
 }
 export const REVIEW_AND_START_AI_HELPERS_ROUTE = withReturn(AI_HELPERS_ROUTE)
-export const REVIEW_AND_START_CULLING_CRITERIA_ROUTE = withReturn('/criteria#culling-profiles')
-export const REVIEW_AND_START_PERSPECTIVES_ROUTE = withReturn('/criteria#perspectives')
+export const REVIEW_AND_START_CULLING_CRITERIA_ROUTE = withReturn(`${DECIDE_CRITERIA_ROUTE}#culling-profiles`)
+export const REVIEW_AND_START_PERSPECTIVES_ROUTE = withReturn(`${DECIDE_CRITERIA_ROUTE}#perspectives`)
 /** Where a started run is followed: its results page in Activity. */
 export const runResultsRoute = (jobId: string) => RUN_RESULT_ROUTE(jobId)
 
@@ -1743,7 +1748,7 @@ export const RUN_WAIT_CULLING_MODEL = (model: string | null) =>
 
 // Criteria: culling profiles, the Forecast and perspectives, each saved as a version for the next run
 export const NAV_CRITERIA = 'Criteria'
-export const CRITERIA_ROUTE = '/criteria'
+export const CRITERIA_ROUTE = DECIDE_CRITERIA_ROUTE
 export const CRITERIA_TITLE = 'Criteria'
 export const CRITERIA_LEAD =
   'Starting criteria from Fixer, not learned from you. Edit them anytime; changes apply from the next run.'
@@ -1872,12 +1877,12 @@ export const RUN_CULLING_PROFILES = (p: { names: readonly string[]; combine: 'an
   (p.chosen_for_run ? ' · chosen for this run' : '')
 export const CRITERIA_REDECIDE = 'Re-decide (no AI)'
 export const CRITERIA_RUN_AGAIN = (current: string) => `Run again with ${current}`
-export const CRITERIA_ROUTE_PROFILES = '/criteria#culling-profiles'
-export const CRITERIA_ROUTE_FORECAST = '/criteria#forecast'
-export const CRITERIA_ROUTE_PERSPECTIVES = '/criteria#perspectives'
+export const CRITERIA_ROUTE_PROFILES = `${DECIDE_CRITERIA_ROUTE}#culling-profiles`
+export const CRITERIA_ROUTE_FORECAST = `${DECIDE_CRITERIA_ROUTE}#forecast`
+export const CRITERIA_ROUTE_PERSPECTIVES = `${DECIDE_CRITERIA_ROUTE}#perspectives`
 /** The Criteria page with one version of a criterion open, read only. */
 export const criterionVersionRoute = (kind: string, subject: string, version: number | null) =>
-  `/criteria?history=${encodeURIComponent(`${kind}:${subject}`)}${version === null ? '' : `&version=${version}`}`
+  `${DECIDE_ROUTE}?tab=${DECIDE_CRITERIA_TAB}&history=${encodeURIComponent(`${kind}:${subject}`)}${version === null ? '' : `&version=${version}`}`
 export const RS_REDECIDE_ONLY = 'Only decide again from stored answers (no AI)'
 export const RS_REDECIDE_COUNTS = (redecided: number, answersNeeded: number) =>
   `${redecided} re-decided from stored answers, no AI` +
