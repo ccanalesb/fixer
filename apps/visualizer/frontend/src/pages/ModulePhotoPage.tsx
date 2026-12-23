@@ -1,35 +1,34 @@
-import { Suspense } from 'react';
-import { Link } from 'react-router-dom';
-import { CatalogTab } from '../components/images/CatalogTab';
-import { SkeletonGrid } from '../components/ui/page-states';
-import { LibraryEmptyPrompt } from '../components/setup/LibraryEmptyPrompt';
-import { ErrorBoundary, ErrorState, retryCatalogImagesTab } from '../data';
-import { useFirstRunSetup } from '../hooks/useFirstRunSetup';
+import { Suspense } from 'react'
+import { Link } from 'react-router-dom'
+import { CatalogTab } from '../components/images/CatalogTab'
+import { SkeletonGrid } from '../components/ui/page-states'
+import { LibraryEmptyPrompt } from '../components/setup/LibraryEmptyPrompt'
+import { ModuleShell } from '../components/catalog/ModuleShell'
+import { ErrorBoundary, ErrorState, retryCatalogImagesTab } from '../data'
+import { useFirstRunSetup } from '../hooks/useFirstRunSetup'
 import {
   FIRST_RUN_PHOTOS_EMPTY_HINT,
   FIRST_RUN_IMPORT_STILL_RUNNING,
   FIRST_RUN_READING_CATALOG,
   FIRST_RUN_SEE_PROGRESS,
   FIRST_RUN_SETUP_ROUTE,
-  PHOTOS_TITLE,
-} from '../constants/strings';
+} from '../constants/strings'
 
-const gridSuspenseFallback = <SkeletonGrid count={12} />;
+const gridSuspenseFallback = <SkeletonGrid count={12} />
 
-/** Every photo, with its decision: Kept, Set aside or Not checked yet. */
-function PhotosPageBody() {
-  const firstRun = useFirstRunSetup();
-
-  const subtitle =
-    firstRun.catalogPhotoCount > 0
-      ? `${firstRun.catalogPhotoCount.toLocaleString('en-US')} photos`
-      : 'Browse your photos.';
+/**
+ * A pipeline module whose surface is the photo grid (Decide, Describe): the constant
+ * Library panel on the left and the catalog grid on the right, with the module's own
+ * title and lead. The grid, its decision badges and its filters are the shipped logic.
+ */
+export function ModulePhotoPage({ title, lead }: { title: string; lead: string }) {
+  const firstRun = useFirstRunSetup()
 
   return (
-    <div>
+    <ModuleShell>
       <div className="mb-6">
-        <h1 className="text-section text-text mb-2">{PHOTOS_TITLE}</h1>
-        <p className="text-text-secondary">{subtitle}</p>
+        <h1 className="text-section text-text mb-2">{title}</h1>
+        <p className="text-text-secondary">{lead}</p>
       </div>
 
       {firstRun.showImagesReadingCatalog ? (
@@ -51,8 +50,8 @@ function PhotosPageBody() {
               <ErrorState
                 error={error}
                 reset={() => {
-                  retryCatalogImagesTab();
-                  reset();
+                  retryCatalogImagesTab()
+                  reset()
                 }}
               />
             )}
@@ -63,14 +62,6 @@ function PhotosPageBody() {
           </ErrorBoundary>
         </>
       )}
-    </div>
-  );
-}
-
-export function PhotosPage() {
-  return (
-    <Suspense fallback={gridSuspenseFallback}>
-      <PhotosPageBody />
-    </Suspense>
-  );
+    </ModuleShell>
+  )
 }

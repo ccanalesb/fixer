@@ -148,13 +148,13 @@ describe('AdvisorPanel', () => {
       <MemoryRouter initialEntries={['/rediscover']}>
         <Routes>
           <Route path="/rediscover" element={<AdvisorPanel />} />
-          <Route path="/photos" element={<At />} />
+          <Route path="/decide" element={<At />} />
         </Routes>
       </MemoryRouter>,
     )
 
     fireEvent.click(await screen.findByRole('button', { name: 'Open in Photos' }))
-    expect(screen.getByTestId('at')).toHaveTextContent('/photos?worth_showing=true')
+    expect(screen.getByTestId('at')).toHaveTextContent('/decide?worth_showing=true')
   })
 
   it('takes a photo off the list when it is marked as posted, and Undo brings it back', async () => {

@@ -55,6 +55,8 @@ export interface CatalogImageFilters {
   hasRepetition?: boolean | null;
   /** `present` — on disk or in the catalog; `missing` — gone from folder or Lightroom catalog. */
   catalogPresence?: 'present' | 'missing' | null;
+  /** Only photos stored under this folder, at any depth (the run's `folder` scope). */
+  folder?: string | null;
   /**
    * Only these photos: one number of a run's results. Every one of them is listed,
    * burst members too, so the grid shows exactly the count it was opened from.
@@ -102,6 +104,13 @@ export function appendQueryCatalogImageFilters(
 
   if (f.catalogPresence === 'present') clauses.push('i.catalog_missing_since IS NULL');
   else if (f.catalogPresence === 'missing') clauses.push('i.catalog_missing_since IS NOT NULL');
+
+  if (f.folder) {
+    const sep = f.folder.includes('\\') && !f.folder.includes('/') ? '\\' : '/';
+    const prefix = `${f.folder}${sep}`;
+    clauses.push('substr(i.filepath, 1, ?) = ?');
+    bindings.push(prefix.length, prefix);
+  }
 
   if (f.posted === true) clauses.push('i.instagram_posted = 1');
   else if (f.posted === false) clauses.push('i.instagram_posted = 0');

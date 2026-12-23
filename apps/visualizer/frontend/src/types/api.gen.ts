@@ -723,6 +723,7 @@ export interface paths {
                     run_decision?: "kept" | "set_aside" | "to_do";
                     worth_showing?: "true";
                     strongest_for?: string;
+                    folder?: string;
                 };
                 header?: never;
                 path?: never;
@@ -794,6 +795,7 @@ export interface paths {
                     run_decision?: "kept" | "set_aside" | "to_do";
                     worth_showing?: "true";
                     strongest_for?: string;
+                    folder?: string;
                 };
                 header?: never;
                 path?: never;

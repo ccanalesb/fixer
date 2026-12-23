@@ -186,13 +186,13 @@ describe('MirrorPanel', () => {
       <MemoryRouter initialEntries={['/rediscover']}>
         <Routes>
           <Route path="/rediscover" element={<MirrorPanel />} />
-          <Route path="/photos" element={<At />} />
+          <Route path="/decide" element={<At />} />
         </Routes>
       </MemoryRouter>,
     )
 
     const street = (await screen.findByRole('heading', { level: 3, name: 'Street' })).closest('section')!
     fireEvent.click(within(street).getByRole('button', { name: 'Open in Photos' }))
-    expect(screen.getByTestId('at')).toHaveTextContent('/photos?strongest_for=street')
+    expect(screen.getByTestId('at')).toHaveTextContent('/decide?strongest_for=street')
   })
 })

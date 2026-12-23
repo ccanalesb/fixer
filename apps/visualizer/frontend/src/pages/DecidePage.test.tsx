@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { Suspense } from 'react'
-import { PhotosPage } from './PhotosPage'
+import { DecidePage } from './DecidePage'
 import { deleteMatching } from '../data/cache'
 import { ConfigAPI, SystemAPI } from '../services/api'
 import {
@@ -25,13 +25,13 @@ function renderPhotos() {
   return render(
     <MemoryRouter>
       <Suspense fallback={null}>
-        <PhotosPage />
+        <DecidePage />
       </Suspense>
     </MemoryRouter>,
   )
 }
 
-describe('PhotosPage first-run states', () => {
+describe('DecidePage first-run states', () => {
   beforeEach(() => {
     deleteMatching(() => true)
     vi.spyOn(ConfigAPI, 'getCatalog').mockResolvedValue({

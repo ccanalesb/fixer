@@ -106,6 +106,8 @@ export const CatalogListQuery = z
     run_decision: z.enum(['kept', 'set_aside', 'to_do']).optional(),
     worth_showing: z.enum(['true']).optional(),
     strongest_for: z.string().optional(),
+    /** Only photos under this folder, at any depth. */
+    folder: z.string().optional(),
   })
   .passthrough()
   .openapi('CatalogListQuery');
