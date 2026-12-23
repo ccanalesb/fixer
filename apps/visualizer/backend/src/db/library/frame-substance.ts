@@ -211,6 +211,21 @@ export function isFrameSubstanceVerdictStale(
 }
 
 /**
+ * The sharpness signal's readout for one photo, from frame substance's `lap_var` (no new pixel work):
+ * `present` when there is a value, `stale` when the preview was rebuilt since it was judged, and
+ * `not_computed` when there is no `lap_var` at all. A stale or not-computed readout never filters.
+ */
+export function sharpnessReadout(db: Db, imageKey: string): {
+  state: 'not_computed' | 'stale' | 'present';
+  lapVar: number | null;
+} {
+  const row = getFrameSubstanceVerdict(db, imageKey);
+  if (row === null || row.lap_var === null || row.lap_var === undefined) return { state: 'not_computed', lapVar: null };
+  if (isFrameSubstanceVerdictStale(db, imageKey, { verdictRow: row })) return { state: 'stale', lapVar: row.lap_var };
+  return { state: 'present', lapVar: row.lap_var };
+}
+
+/**
  * True when every *active optional* perspective scored `not_attempted`.
  *
  * This is the "excusal channel" hint: the scorer declining every excusable

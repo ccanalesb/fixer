@@ -1218,6 +1218,15 @@ export const CullingProfilesAPI = {
     cullingChanged()
     return result
   },
+  saveLocalSignal: async (body: { id: string; enabled?: boolean; threshold?: number }) => {
+    const result = await request<PipelineChangeResponse>('/culling-profiles/pipeline/local-signals', {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    })
+    cullingProfilesChanged()
+    cullingChanged()
+    return result
+  },
 }
 
 export type AppModel = components['schemas']['AppModel']

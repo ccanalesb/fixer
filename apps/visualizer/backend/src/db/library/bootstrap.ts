@@ -17,6 +17,7 @@ import { upgradeDefaultProfileSlug } from './cull-default-profile-v18.js';
 import { upgradeFolderCatalogSyncColumns } from './folder-catalog-v19.js';
 import { upgradeFolderCatalogSidecarSigColumn } from './folder-catalog-v20.js';
 import { CULL_USER_ACTIONS_TABLE_SQL, upgradeCullUserActionsSetAside } from './cull-user-actions-v22.js';
+import { upgradeCullVerdictSignal } from './cull-verdict-signal-v23.js';
 import { upgradeSimilaritySeededTable } from './similarity-seeded-v21.js';
 import { syncCurrentStagesAfterLibraryWrite } from './cull-sync-stages.js';
 import { seedCullingDefaults } from './cull-profiles.js';
@@ -32,7 +33,7 @@ import { libraryWrite } from './write.js';
 export { perspectivePromptsDir, perspectiveSeedDescription } from './perspective-seeds.js';
 
 /** `PRAGMA user_version` for a database created by this module. */
-export const LIBRARY_SCHEMA_VERSION = 22;
+export const LIBRARY_SCHEMA_VERSION = 23;
 
 /** The oldest version `upgradeLibrarySchema` can bring forward. */
 const OLDEST_UPGRADABLE_VERSION = 17;
@@ -155,6 +156,8 @@ CREATE TABLE IF NOT EXISTS cull_verdicts (
     verdict TEXT NOT NULL CHECK (verdict IN ('filtered','passed','pending')),
     filtered_by TEXT CHECK (filtered_by IN ('culling_profile','score_forecast')),
     filtered_by_stage_key TEXT,
+    -- The local vision signal that set the photo aside (id@version), when a filter signal decided it.
+    filtered_by_signal TEXT,
     sent_by_hand INTEGER NOT NULL DEFAULT 0,
     pending_stages TEXT NOT NULL DEFAULT '[]',
     pending_reason TEXT NOT NULL DEFAULT '',
@@ -592,6 +595,7 @@ export function upgradeLibrarySchema(db: Db): void {
     if (version < 20) upgradeFolderCatalogSidecarSigColumn(db);
     if (version < 21) upgradeSimilaritySeededTable(db);
     if (version < 22) upgradeCullUserActionsSetAside(db);
+    if (version < 23) upgradeCullVerdictSignal(db);
     db.pragma(`user_version = ${LIBRARY_SCHEMA_VERSION}`);
     if (version < FIRST_IMPORT_META_SINCE_VERSION) backfillFirstCatalogImportMeta(db);
   }).immediate();

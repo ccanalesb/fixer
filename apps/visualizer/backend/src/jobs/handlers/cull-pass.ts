@@ -18,7 +18,8 @@ import type { Db } from '../../db/connection.js';
 import { seedCullingDefaults } from '../../db/library/cull-profiles.js';
 import { loadCurrentStageAnswers, readStoredStageModelIds } from '../../db/library/cull-stages.js';
 import { listSentByHandKeys, listSetAsideByHandKeys } from '../../db/library/sent-by-hand.js';
-import { finishCullRun, getCullVerdict, insertCullRun, listCullRunIdsForJob } from '../../db/library/cull-verdicts.js';
+import { getCullVerdict, listCullRunIdsForJob, insertCullRun, finishCullRun } from '../../db/library/cull-verdicts.js';
+import { sharpnessReadout } from '../../db/library/frame-substance.js';
 import { libraryWrite } from '../../db/library/write.js';
 import { createEventLoopYieldState, pollCancelAndYield } from '../../utils/yield.js';
 import {
@@ -198,6 +199,7 @@ export async function runCullPass(
       sentByHand: byHand,
       setAsideByHand: setAsideByHand.has(key),
       scoreForecastAvailable: cullCtx.scoreForecastAvailable,
+      localSignals: { sharpness: sharpnessReadout(db, key) },
     });
     tally(key, d);
   }

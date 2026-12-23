@@ -92,6 +92,7 @@ export async function redecideAllPhotos(
         if (
           before?.verdict !== decision.verdict ||
           before?.filtered_by !== decision.filteredBy ||
+          (before?.filtered_by_signal ?? null) !== decision.filteredBySignal ||
           before?.pipeline_setting_version !== pipeline.version
         ) {
           counts.changed += 1;

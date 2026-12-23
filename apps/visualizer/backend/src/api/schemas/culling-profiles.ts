@@ -61,6 +61,14 @@ export const ScoreForecastSettingSchema = z
   })
   .strict();
 
+export const LocalSignalBlockSchema = z
+  .object({
+    id: z.string(),
+    enabled: z.boolean(),
+    threshold: z.number().optional(),
+  })
+  .strict();
+
 export const PipelineSettingResponse = z
   .object({
     version: z.number().int(),
@@ -74,6 +82,7 @@ export const PipelineSettingResponse = z
         }),
       ),
       score_forecast: ScoreForecastSettingSchema,
+      local_signals: z.array(LocalSignalBlockSchema).optional(),
     }),
   })
   .strict()
