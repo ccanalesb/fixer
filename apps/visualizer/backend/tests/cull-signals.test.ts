@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   blurTier,
+  decideEyeState,
   decideFacesPose,
   decideSharpness,
   sharpnessCuts,
@@ -99,5 +100,35 @@ describe('decide faces+pose', () => {
   it('never filters a stale or not-computed readout', () => {
     expect(decideFacesPose({ state: 'stale', faceCount: 1, maxAbsYaw: 45 }, fpBlock(true)).filtered).toBe(false);
     expect(decideFacesPose({ state: 'not_computed', faceCount: null, maxAbsYaw: null }, fpBlock(true)).filtered).toBe(false);
+  });
+});
+
+describe('decide eye state', () => {
+  const esBlock = (enabled: boolean, threshold?: number): LocalSignalBlock => ({
+    id: 'eye state',
+    enabled,
+    threshold,
+  });
+
+  it('filters a present readout with both eyes closed below the cut, only when enabled', () => {
+    const readout = { state: 'present' as const, leftEyeOpen: 0.2, rightEyeOpen: 0.3 };
+    expect(decideEyeState(readout, esBlock(true)).filtered).toBe(true);
+    expect(decideEyeState(readout, esBlock(false)).filtered).toBe(false);
+  });
+
+  it('does not filter when either eye is open at or above the cut', () => {
+    const readout = { state: 'present' as const, leftEyeOpen: 0.6, rightEyeOpen: 0.1 };
+    expect(decideEyeState(readout, esBlock(true)).filtered).toBe(false);
+  });
+
+  it('uses the configured threshold', () => {
+    const readout = { state: 'present' as const, leftEyeOpen: 0.4, rightEyeOpen: 0.4 };
+    expect(decideEyeState(readout, esBlock(true, 0.3)).filtered).toBe(false);
+    expect(decideEyeState(readout, esBlock(true, 0.5)).filtered).toBe(true);
+  });
+
+  it('never filters a stale or not-computed readout', () => {
+    expect(decideEyeState({ state: 'stale', leftEyeOpen: 0.2, rightEyeOpen: 0.3 }, esBlock(true)).filtered).toBe(false);
+    expect(decideEyeState({ state: 'not_computed', leftEyeOpen: null, rightEyeOpen: null }, esBlock(true)).filtered).toBe(false);
   });
 });

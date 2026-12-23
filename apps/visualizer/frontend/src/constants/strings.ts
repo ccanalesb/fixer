@@ -27,7 +27,7 @@ export const DELIVER_ROUTE = '/deliver'
 // Module pages (ADR-0024). Decide, Describe and Deliver are the shipped surfaces
 // relabelled as entry points; Cull is a placeholder until the local signal layer lands.
 export const CULL_PAGE_LEAD =
-  'The local, offline quality layer. Sharpness and faces+pose are live; eye state and ranking land next.'
+  'The local, offline quality layer. Sharpness, faces+pose and eye state are live; ranking lands next.'
 export const CULL_SIGNALS_LOADING = 'Loading signals…'
 export const CULL_SHARPNESS_TITLE = 'Sharpness'
 export const CULL_SHARPNESS_HELP =
@@ -45,6 +45,14 @@ export const CULL_FACES_POSE_OFF = 'Off: faces & pose annotates only, never filt
 export const CULL_FACES_POSE_THRESHOLD_LABEL = 'Yaw cut (degrees)'
 export const CULL_FACES_POSE_THRESHOLD_HELP =
   'A face turned more than this from camera, in degrees, is set aside.'
+export const CULL_EYE_STATE_TITLE = 'Eye state'
+export const CULL_EYE_STATE_HELP =
+  'Set aside photos where the eyes are closed. Eye state crops the face already found and runs a per-eye open/closed model.'
+export const CULL_EYE_STATE_ON = 'Set aside closed eyes'
+export const CULL_EYE_STATE_OFF = 'Off: eye state annotates only, never filters.'
+export const CULL_EYE_STATE_THRESHOLD_LABEL = 'Open threshold'
+export const CULL_EYE_STATE_THRESHOLD_HELP =
+  'A face is closed when both eyes score below this; the photo is set aside.'
 export const DECIDE_PAGE_LEAD =
   'The System One culling: every photo is filtered, passed, or still pending, from the culling profile and the Score forecast.'
 export const DESCRIBE_PAGE_LEAD =

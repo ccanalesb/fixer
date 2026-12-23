@@ -8,7 +8,7 @@
  */
 import { profilesCombine } from './default-pipeline.js';
 import { EXCUSAL_SUFFIX, excusalId } from './forecast-questions.js';
-import { decideSharpness, sharpnessSignalKey, SHARPNESS_ID, decideFacesPose, facesPoseSignalKey, FACES_POSE_ID } from './signals.js';
+import { decideSharpness, sharpnessSignalKey, SHARPNESS_ID, decideFacesPose, facesPoseSignalKey, FACES_POSE_ID, decideEyeState, eyeStateSignalKey, EYE_STATE_ID } from './signals.js';
 import type {
   CullVerdict,
   LocalSignalBlock,
@@ -116,6 +116,7 @@ export interface DecideOptions {
 export interface LocalSignalInput {
   sharpness?: { state: 'not_computed' | 'stale' | 'present'; lapVar: number | null };
   facesPose?: { state: 'not_computed' | 'stale' | 'present'; faceCount: number | null; maxAbsYaw: number | null };
+  eyeState?: { state: 'not_computed' | 'stale' | 'present'; leftEyeOpen: number | null; rightEyeOpen: number | null };
 }
 
 function profileStages(stages: readonly ResolvedStage[], slug: string): ResolvedStage[] {
@@ -235,6 +236,15 @@ function walk(
       facesPoseBlock,
     );
     if (facesPose.filtered && filteredBy === null) filteredBySignal = facesPoseSignalKey();
+  }
+  const eyeStateBlock: LocalSignalBlock | undefined = cfg.local_signals?.find((b) => b.id === EYE_STATE_ID);
+  if (eyeStateBlock) {
+    const readout = opts.localSignals?.eyeState;
+    const eyeState = decideEyeState(
+      readout ?? { state: 'not_computed', leftEyeOpen: null, rightEyeOpen: null },
+      eyeStateBlock,
+    );
+    if (eyeState.filtered && filteredBy === null) filteredBySignal = eyeStateSignalKey();
   }
 
   const sentByHand = opts.sentByHand === true;

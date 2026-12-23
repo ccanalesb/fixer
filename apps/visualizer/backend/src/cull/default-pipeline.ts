@@ -6,7 +6,7 @@
  * turning the culling profile on filters with its rule.
  */
 import type { PipelineSettingConfig, ProfileRule, ProfilesCombine, ScoreForecastSetting } from './types.js';
-import { SHARPNESS_BLURRED_DEFAULT, SHARPNESS_ID, FACES_POSE_ID, FACES_POSE_YAW_DEFAULT } from './signals.js';
+import { SHARPNESS_BLURRED_DEFAULT, SHARPNESS_ID, FACES_POSE_ID, FACES_POSE_YAW_DEFAULT, EYE_STATE_ID, EYE_STATE_CLOSED_DEFAULT } from './signals.js';
 
 export const DEFAULT_SCORE_FORECAST: ScoreForecastSetting = {
   enabled: false,
@@ -24,6 +24,7 @@ export function defaultPipelineSetting(profileSlug: string, rule: ProfileRule): 
     local_signals: [
       { id: SHARPNESS_ID, enabled: false, threshold: SHARPNESS_BLURRED_DEFAULT },
       { id: FACES_POSE_ID, enabled: false, threshold: FACES_POSE_YAW_DEFAULT },
+      { id: EYE_STATE_ID, enabled: false, threshold: EYE_STATE_CLOSED_DEFAULT },
     ],
   };
 }
