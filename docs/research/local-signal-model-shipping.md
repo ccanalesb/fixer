@@ -31,7 +31,7 @@ signal_models/
 | MediaPipe Face Landmarker 478 | `face_landmarker/face_landmarker_Nx3x256x256.onnx` | https://github.com/yakhyo/mediapipe-face-mesh-onnx/releases/download/weights/face_landmarker_Nx3x256x256.onnx | Apache-2.0 | 4.86 MB | Third-party ONNX re-export of Google TFLite weights; not an official Google release |
 | FaceAttribNet | `face_attrib_net/face_attrib_net.onnx` | https://github.com/yakhyo/face-attribute/releases/download/weights/face_attrib_net.onnx | BSD-3-Clause (Qualcomm/yakhyo face-attribute) | 43.3 MB | Preserve upstream copyright/attribution |
 | EmotiEffLib emotion | `emotiefflib/enet_b0_8_best_afew.onnx` | https://raw.githubusercontent.com/sb-ai-lab/EmotiEffLib/main/models/affectnet_emotions/onnx/enet_b0_8_best_afew.onnx | Apache-2.0 | 16 MB | AffectNet training provenance; dataset terms need review |
-| NIMA aesthetics | `nima/...` | Owner-pinned URL required | Apache-2.0 | Owner-pinned size required | Source URL/checksum not specified in current brief |
+| LAION aesthetics head | `aesthetics/aesthetics_predictor.onnx` | https://huggingface.co/vargr/aesthetics-onnx/resolve/main/output.onnx | Apache-2.0 | 3.7 MB | `AestheticsPredictorV2Linear` (768→1024→128→64→16→1) over CLIP ViT-L/14 embeddings; the vision tower (`Xenova/clip-vit-large-patch14`) loads through transformers.js, not this file |
 
 ### Install mechanism
 
@@ -51,12 +51,12 @@ signal_models/
 - **MediaPipe Face Landmarker 478**: `yakhyo/mediapipe-face-mesh-onnx`; Apache-2.0 licence text; attribution to the re-export project; explicit caveat that it is a third-party ONNX re-export of Google TFLite weights and not an official Google release.
 - **FaceAttribNet**: Qualcomm/yakhyo face-attribute; BSD-3-Clause licence text including upstream copyright notice and disclaimer; attribution to the upstream project.
 - **EmotiEffLib enet_b0_8 emotion**: `sb-ai-lab/EmotiEffLib`; Apache-2.0 licence text; attribution; caveat that the model has AffectNet provenance and AffectNet terms should be reviewed for downstream use.
-- **NIMA aesthetics**: Apache-2.0 licence text and attribution once the owner supplies the canonical artifact URL and attribution text.
+- **LAION aesthetics head**: Apache-2.0 licence text and attribution; the head is a community re-export whose architecture matches the canonical `improved-aesthetic-predictor` (`AestheticsPredictorV2Linear`), verified against the upstream config.
 
 ## Needs Owner Decision
 
 - **Model set and size budget**: include all five models (~64 MB+ before NIMA) by default, or adopt a small default (YuNet + Face Landmarker, ~5.1 MB) with the larger models optional.
-- **NIMA source**: supply the canonical NIMA ONNX URL, expected size, filename, SHA-256, and attribution text.
+- **NIMA source**: supply the canonical NIMA ONNX URL, expected size, filename, SHA-256, and attribution text. (Resolved: aesthetics uses the LAION head + CLIP ViT-L/14 tower instead of NIMA.)
 - **MediaPipe re-export and AffectNet caveats**: confirm acceptance of the third-party re-export and AffectNet provenance risks for redistribution/commercial use, or replace these models with cleaner sources.
 - **Pose and eye-state coverage**: the brief names pose and eye-state capabilities but provides no separate pose/eye ONNX URL or checksum; confirm whether they map to the listed models or require additional artifacts.
 - **Invocation in setup/packaging**: decide whether `download.mjs` is manual developer setup only, part of CI/setup scripts, or a first-run/installer download for packaged desktop builds. The recommendation here is an explicit pre-run install step, not runtime fetching.
