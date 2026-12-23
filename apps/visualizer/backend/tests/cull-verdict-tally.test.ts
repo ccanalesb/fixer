@@ -23,6 +23,7 @@ function decision(overrides: Partial<PhotoDecision>): PhotoDecision {
     verdict: 'passed',
     filteredBy: null,
     filteredByStageKey: null,
+    filteredBySignal: null,
     pendingStages: [],
     scoreForecastP8: null,
     sentByHandOverride: false,
@@ -229,6 +230,7 @@ describe('verdict tally in jobs', () => {
         'failed',
         'filtered_by_culling_profile',
         'filtered_by_score_forecast',
+        'filtered_by_signal',
         'models_started',
         'passed',
         'pending',
@@ -249,6 +251,7 @@ describe('verdict tally in jobs', () => {
         'durations_s',
         'filtered_by_culling_profile',
         'filtered_by_score_forecast',
+        'filtered_by_signal',
         'passed',
         'pending',
         'pipeline_setting_version',
@@ -264,6 +267,7 @@ describe('verdict tally in jobs', () => {
         'failed',
         'filtered_by_culling_profile',
         'filtered_by_score_forecast',
+        'filtered_by_signal',
         'models_started',
         'passed',
         'pending',
@@ -276,7 +280,7 @@ describe('verdict tally in jobs', () => {
       ].sort(),
     );
     expect(Object.keys(describe.held_back ?? {}).sort()).toEqual(
-      ['filtered_by_culling_profile', 'filtered_by_score_forecast', 'no_verdict', 'pending', 'sent_by_hand_passed', 'void'].sort(),
+      ['filtered_by_culling_profile', 'filtered_by_score_forecast', 'filtered_by_signal', 'no_verdict', 'pending', 'sent_by_hand_passed', 'void'].sort(),
     );
   });
 });

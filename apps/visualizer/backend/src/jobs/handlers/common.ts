@@ -226,7 +226,7 @@ export function filterVoidSubstanceFromScoringSelection(
 /** Photos of a selection not sent to kimi because of their cull verdict, by reason. */
 export type CullHeldBack = Pick<
   VerdictTally,
-  'filtered_by_culling_profile' | 'filtered_by_score_forecast' | 'pending'
+  'filtered_by_culling_profile' | 'filtered_by_score_forecast' | 'filtered_by_signal' | 'pending'
 > & {
   /** Never culled: only when the culling step could not reach the photo. */
   no_verdict: number;
@@ -250,10 +250,13 @@ export function dropFilteredPhotosFromDescribeAndScoringSelection<T extends read
     const v = verdicts.get(pair[0]);
     if (v?.sentByHand || v?.verdict === 'passed') kept.push(pair);
     else if (v === undefined) noVerdict += 1;
-    else addDecision(tally, { verdict: v.verdict, filteredBy: v.filteredBy, sentByHandOverride: false });
+    else addDecision(tally, { verdict: v.verdict, filteredBy: v.filteredBy, filteredBySignal: v.filteredBySignal, sentByHandOverride: false });
   }
-  const { filtered_by_culling_profile, filtered_by_score_forecast, pending } = tally;
-  return { kept, heldBack: { filtered_by_culling_profile, filtered_by_score_forecast, pending, no_verdict: noVerdict } };
+  const { filtered_by_culling_profile, filtered_by_score_forecast, filtered_by_signal, pending } = tally;
+  return {
+    kept,
+    heldBack: { filtered_by_culling_profile, filtered_by_score_forecast, filtered_by_signal, pending, no_verdict: noVerdict },
+  };
 }
 
 /**

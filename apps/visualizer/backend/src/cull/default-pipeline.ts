@@ -6,6 +6,7 @@
  * turning the culling profile on filters with its rule.
  */
 import type { PipelineSettingConfig, ProfileRule, ProfilesCombine, ScoreForecastSetting } from './types.js';
+import { SHARPNESS_BLURRED_DEFAULT, SHARPNESS_ID } from './signals.js';
 
 export const DEFAULT_SCORE_FORECAST: ScoreForecastSetting = {
   enabled: false,
@@ -20,6 +21,7 @@ export function defaultPipelineSetting(profileSlug: string, rule: ProfileRule): 
     culling_profiles_filter_enabled: true,
     culling_profiles: [{ profile_slug: profileSlug, rule }],
     score_forecast: { ...DEFAULT_SCORE_FORECAST },
+    local_signals: [{ id: SHARPNESS_ID, enabled: false, threshold: SHARPNESS_BLURRED_DEFAULT }],
   };
 }
 
@@ -56,6 +58,17 @@ export function parsePipelineSetting(raw: unknown): PipelineSettingConfig {
   }
   if (raw.profiles_combine !== undefined && raw.profiles_combine !== 'any' && raw.profiles_combine !== 'all') {
     throw new Error("cull pipeline setting: profiles_combine must be 'any' or 'all'");
+  }
+  if (raw.local_signals !== undefined) {
+    if (!Array.isArray(raw.local_signals)) throw new Error('cull pipeline setting: local_signals must be an array');
+    for (const b of raw.local_signals) {
+      if (!isObject(b) || typeof b.id !== 'string' || typeof b.enabled !== 'boolean') {
+        throw new Error('cull pipeline setting: every local signal needs an id and enabled');
+      }
+      if (b.threshold !== undefined && typeof b.threshold !== 'number') {
+        throw new Error('cull pipeline setting: a local signal threshold must be a number');
+      }
+    }
   }
   return raw as unknown as PipelineSettingConfig;
 }

@@ -27,7 +27,16 @@ export const DELIVER_ROUTE = '/deliver'
 // Module pages (ADR-0024). Decide, Describe and Deliver are the shipped surfaces
 // relabelled as entry points; Cull is a placeholder until the local signal layer lands.
 export const CULL_PAGE_LEAD =
-  'The local, offline quality layer — sharpness, eye state, faces and ranking — lands here next.'
+  'The local, offline quality layer. Sharpness is live; eye state, faces and ranking land next.'
+export const CULL_SIGNALS_LOADING = 'Loading signals…'
+export const CULL_SHARPNESS_TITLE = 'Sharpness'
+export const CULL_SHARPNESS_HELP =
+  'Set aside photos that are visibly soft. Sharpness reads the frame substance already computed, so it runs with no model and no extra pass.'
+export const CULL_SHARPNESS_ON = 'Set aside soft photos'
+export const CULL_SHARPNESS_OFF = 'Off: sharpness annotates only, never filters.'
+export const CULL_SHARPNESS_THRESHOLD_LABEL = 'Blur threshold'
+export const CULL_SHARPNESS_THRESHOLD_HELP =
+  'A photo below this sharpness is set aside. Soft sits between this and 2.5× it; above that is sharp.'
 export const DECIDE_PAGE_LEAD =
   'The System One culling: every photo is filtered, passed, or still pending, from the culling profile and the Score forecast.'
 export const DESCRIBE_PAGE_LEAD =

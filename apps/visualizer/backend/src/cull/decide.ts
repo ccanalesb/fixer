@@ -8,8 +8,10 @@
  */
 import { profilesCombine } from './default-pipeline.js';
 import { EXCUSAL_SUFFIX, excusalId } from './forecast-questions.js';
+import { decideSharpness, sharpnessSignalKey, SHARPNESS_ID } from './signals.js';
 import type {
   CullVerdict,
+  LocalSignalBlock,
   PhotoDecision,
   PipelineProfile,
   PipelineSettingConfig,
@@ -106,6 +108,13 @@ export interface DecideOptions {
   setAsideByHand?: boolean;
   /** False when the Score forecast has no model identity: the stage is off. */
   scoreForecastAvailable?: boolean;
+  /** The local vision signals' per-photo readouts, by module id (from frame substance for sharpness). */
+  localSignals?: LocalSignalInput;
+}
+
+/** The local vision-signal layer's per-photo readout, produced after frame substance in the cull pass. */
+export interface LocalSignalInput {
+  sharpness?: { state: 'not_computed' | 'stale' | 'present'; lapVar: number | null };
 }
 
 function profileStages(stages: readonly ResolvedStage[], slug: string): ResolvedStage[] {
@@ -206,19 +215,32 @@ function walk(
   const unanswered = (s: ResolvedStage) => !answers[s.stageKey];
   const pendingStages = required.filter(unanswered).map((s) => s.stageKey);
   const undecided = deciding.some(unanswered);
+
+  // The local vision-signal layer is a third filter source, OR'd in: it filters only when its signal's
+  // block is enabled (opt-in, default off) and the readout is present — a stale or not-computed readout
+  // annotates only. Sent-by-hand photos are never filtered by it.
+  let filteredBySignal: string | null = null;
+  const sharpnessBlock: LocalSignalBlock | undefined = cfg.local_signals?.find((b) => b.id === SHARPNESS_ID);
+  if (sharpnessBlock) {
+    const readout = opts.localSignals?.sharpness;
+    const sharpness = decideSharpness(readout ?? { state: 'not_computed', lapVar: null }, sharpnessBlock);
+    if (sharpness.filtered && filteredBy === null) filteredBySignal = sharpnessSignalKey();
+  }
+
   const sentByHand = opts.sentByHand === true;
   const setAsideByHand = !sentByHand && opts.setAsideByHand === true;
   const byHand = sentByHand || setAsideByHand;
   const decision: PhotoDecision = {
     verdict: sentByHand
       ? 'passed'
-      : setAsideByHand || filteredBy !== null
+      : setAsideByHand || filteredBy !== null || filteredBySignal !== null
         ? 'filtered'
         : undecided
           ? 'pending'
           : 'passed',
     filteredBy: byHand ? null : filteredBy,
     filteredByStageKey: byHand ? null : filteredByStageKey,
+    filteredBySignal: byHand ? null : filteredBySignal,
     pendingStages,
     scoreForecastP8,
     sentByHandOverride: sentByHand && filteredBy !== null,
