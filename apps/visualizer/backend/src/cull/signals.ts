@@ -57,6 +57,12 @@ export const RANKING_VERSION = 'v1';
 /** The learned ranking module: a `priority` signal that orders keepers, never filters and never writes. */
 export const RANKING_MODULE: SignalModule = { id: RANKING_ID, role: 'priority', version: RANKING_VERSION };
 
+export const EMOTION_ID = 'emotion';
+export const EMOTION_VERSION = 'v1';
+
+/** The emotion annotation module: adds context (percentiles until calibrated), never filters. */
+export const EMOTION_MODULE: SignalModule = { id: EMOTION_ID, role: 'annotation', version: EMOTION_VERSION };
+
 export const EYE_STATE_MODULE: SignalModule = { id: EYE_STATE_ID, role: 'filter', version: EYE_STATE_VERSION };
 
 /** The identifier recorded on a verdict when the eye-state signal sets a photo aside. */
