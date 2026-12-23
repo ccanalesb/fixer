@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
-import { IdentityRedirect, ImagesRedirect, ProcessingRoute } from '../legacyRedirects'
+import { CriteriaRedirect, IdentityRedirect, ImagesRedirect, ProcessingRoute } from '../legacyRedirects'
 
 function PhotosProbe() {
   const { pathname, search, hash } = useLocation()
@@ -15,13 +15,13 @@ function visit(path: string) {
       <Routes>
         <Route path="/images" element={<ImagesRedirect />} />
         <Route path="/processing" element={<ProcessingRoute />} />
+        <Route path="/criteria" element={<CriteriaRedirect />} />
         <Route path="/photos" element={<PhotosProbe />} />
         <Route path="/decide" element={<PhotosProbe />} />
         <Route path="/review-and-start" element={<PhotosProbe />} />
         <Route path="/identity" element={<IdentityRedirect />} />
         <Route path="/rediscover" element={<PhotosProbe />} />
         <Route path="/ai-helpers" element={<PhotosProbe />} />
-        <Route path="/criteria" element={<PhotosProbe />} />
         <Route path="/settings" element={<PhotosProbe />} />
         <Route path="/activity" element={<PhotosProbe />} />
       </Routes>
@@ -51,9 +51,11 @@ describe('old links into Photos', () => {
     expect(visit('/processing?tab=settings#stage-score_forecast')).toBe('/ai-helpers#stage-score_forecast')
   })
 
-  it('Processing opens Criteria, keeping the way back to Review and start', () => {
-    expect(visit('/processing')).toBe('/criteria')
-    expect(visit('/processing?tab=perspectives&return=review-and-start')).toBe('/criteria?return=review-and-start')
+  it('Processing opens Criteria inside Decide, keeping the way back to Review and start', () => {
+    expect(visit('/processing')).toBe('/decide?tab=criteria')
+    expect(visit('/processing?tab=perspectives&return=review-and-start')).toBe(
+      '/decide?return=review-and-start&tab=criteria',
+    )
   })
 
   it('Processing → Settings and Catalog cache open Settings', () => {
@@ -75,5 +77,10 @@ describe('old links into Photos', () => {
 
   it('an Identity link opens Rediscover', () => {
     expect(visit('/identity')).toBe('/rediscover')
+  })
+
+  it('a Criteria link opens its tools panel inside Decide, keeping the section', () => {
+    expect(visit('/criteria')).toBe('/decide?tab=criteria')
+    expect(visit('/criteria#forecast')).toBe('/decide?tab=criteria#forecast')
   })
 })

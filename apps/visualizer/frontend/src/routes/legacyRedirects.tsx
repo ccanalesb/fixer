@@ -3,11 +3,11 @@ import {
   ACTIVITY_ROUTE,
   AI_HELPERS_ROUTE,
   CATALOG_CACHE_SECTION_ID,
-  CRITERIA_ROUTE,
+  DECIDE_CRITERIA_TAB,
+  DECIDE_ROUTE,
   REDISCOVER_ROUTE,
   REVIEW_AND_START_ROUTE,
   SETTINGS_ROUTE,
-  DECIDE_ROUTE,
 } from '../constants/strings'
 import { photosSearchForImagesLink } from './photosLink'
 
@@ -28,11 +28,20 @@ export function IdentityRedirect() {
   return <Navigate to={{ pathname: REDISCOVER_ROUTE, search }} replace />
 }
 
+/** Criteria became the Decide module's tools panel (ADR-0024); any section or history is kept. */
+export function CriteriaRedirect() {
+  const { search, hash } = useLocation()
+  const params = new URLSearchParams(search)
+  params.set('tab', DECIDE_CRITERIA_TAB)
+  const q = params.toString()
+  return <Navigate to={{ pathname: DECIDE_ROUTE, search: q ? `?${q}` : '', hash }} replace />
+}
+
 /**
- * Processing is gone: its criteria are on Criteria, providers and culling models on AI helpers,
- * the rest in Settings. Culling listed the photos Fixer set aside, which are Photos with the Set
- * aside filter; Analyze is Review and start; the job list is Activity. The rest of the link (a
- * return to Review and start, the section it pointed at) is kept.
+ * Processing is gone: its criteria live in Decide's Criteria tools panel, providers and culling
+ * models on AI helpers, the rest in Settings. Culling listed the photos Fixer set aside, which are
+ * Photos with the Set aside filter; Analyze is Review and start; the job list is Activity. The rest
+ * of the link (a return to Review and start, the section it pointed at) is kept.
  */
 export function ProcessingRoute() {
   const { search, hash } = useLocation()
@@ -52,5 +61,8 @@ export function ProcessingRoute() {
   if (tab === 'cache') {
     return <Navigate to={{ pathname: SETTINGS_ROUTE, search: rest, hash: hash || `#${CATALOG_CACHE_SECTION_ID}` }} replace />
   }
-  return <Navigate to={{ pathname: CRITERIA_ROUTE, search: rest, hash }} replace />
+  // Criteria is now the Decide module's tools panel.
+  params.set('tab', DECIDE_CRITERIA_TAB)
+  const criteriaSearch = params.toString()
+  return <Navigate to={{ pathname: DECIDE_ROUTE, search: criteriaSearch ? `?${criteriaSearch}` : '', hash }} replace />
 }
