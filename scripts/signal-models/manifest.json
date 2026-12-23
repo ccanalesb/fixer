@@ -40,6 +40,16 @@
       "license": "Apache-2.0",
       "license_file": "licenses/apache-2.0.txt",
       "source_note": "EmotiEffLib enet_b0_8 (sb-ai-lab), 8-class facial expression; trained on AffectNet (provenance caveat)."
+    },
+    {
+      "id": "aesthetics",
+      "url": "https://huggingface.co/vargr/aesthetics-onnx/resolve/main/output.onnx",
+      "dest": "aesthetics/aesthetics_predictor.onnx",
+      "sha256": "269f52aff7b87f61969e72bc456c70a53a354bc0b38b5060223b298c7c1536df",
+      "size": 3713083,
+      "license": "Apache-2.0",
+      "license_file": "licenses/apache-2.0.txt",
+      "source_note": "LAION AestheticsPredictorV2Linear head (768->1024->128->64->16->1) over CLIP ViT-L/14 embeddings; the vision tower (Xenova/clip-vit-large-patch14) loads through transformers.js, not this file. Head provenance is a community re-export (architecture verified against the canonical improved-aesthetic-predictor)."
     }
   ]
 }
