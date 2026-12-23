@@ -532,6 +532,8 @@ export type CatalogListQueryParams = {
   run_decision?: RunDecision
   /** Only the Worth showing list. */
   worth_showing?: boolean
+  /** Only photos under this folder, at any depth. */
+  folder?: string
   /** Only the photos this perspective carries in Your style. */
   strongest_for?: string
 } & Pick<CatalogListQueryFromOpenApi, 'catalog_presence' | 'decision' | 'why'>
@@ -583,6 +585,7 @@ function appendCatalogListSearchParams(
   if (params.run_decision) searchParams.set('run_decision', params.run_decision)
   if (params.worth_showing === true) searchParams.set('worth_showing', 'true')
   if (params.strongest_for) searchParams.set('strongest_for', params.strongest_for)
+  if (params.folder) searchParams.set('folder', params.folder)
 }
 
 export const SystemAPI = {

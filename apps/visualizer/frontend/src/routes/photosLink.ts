@@ -11,12 +11,12 @@ export function photosSearchForImagesLink(search: string): string {
   return next ? `?${next}` : ''
 }
 
-/** Photos showing only the Worth showing list. */
-export const WORTH_SHOWING_PHOTOS_LINK = '/photos?worth_showing=true'
+/** Photos showing only the Worth showing list (now opened in the Decide module). */
+export const WORTH_SHOWING_PHOTOS_LINK = '/decide?worth_showing=true'
 
 /** Photos showing only the photos a perspective carries in Your style. */
 export function strongestForPhotosLink(perspectiveSlug: string): string {
-  return `/photos?strongest_for=${encodeURIComponent(perspectiveSlug)}`
+  return `/decide?strongest_for=${encodeURIComponent(perspectiveSlug)}`
 }
 
 /** The Rediscover list a Photos link asks for, or null for every photo. */

@@ -97,4 +97,28 @@ describe('folder catalog list filters after sync', () => {
     );
     expect(detail.pick).toBe(-1);
   });
+
+  it('narrows to one folder and everything below it with the folder filter', async () => {
+    const sub = join(root, 'shoot');
+    mkdirSync(sub, { recursive: true });
+    writeFileSync(join(sub, 'nested.jpg'), 'fake4');
+    const db = initLibraryDb(dbPath);
+    try {
+      await syncFolderCatalog(root, db, {});
+    } finally {
+      db.close();
+    }
+
+    interface ListBody {
+      total: number;
+      images: { key: string }[];
+    }
+
+    // The root folder holds star.jpg and plain.jpg; shoot/ holds nested.jpg.
+    const scoped = await json<ListBody>(await app.request(`/api/images/catalog?folder=${encodeURIComponent(sub)}`));
+    expect(scoped.images.map((i) => i.key)).toEqual([expect.stringMatching(/nested/)]);
+
+    const whole = await json<ListBody>(await app.request('/api/images/catalog'));
+    expect(whole.total).toBe(3);
+  });
 });
