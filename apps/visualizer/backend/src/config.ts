@@ -163,6 +163,8 @@ export interface LibraryConfig {
   stackBurstDeltaMs: number;
   /** The models installed in this app, one directory each, written by `scripts/app-models/export_onnx.py`. */
   appModelsDir: string;
+  /** The local vision-signal ONNX weights, downloaded by `scripts/signal-models/download.mjs`. */
+  signalModelsDir: string;
   /** The System One endpoint and model each culling stage calls (`culling_models`). */
   cullingModels: CullingModelsConfig;
   /**
@@ -221,6 +223,7 @@ const CONFIG_DEFAULTS = {
   visionCacheEnabled: true,
   ollamaHost: 'http://localhost:11434',
   appModelsDir: 'models',
+  signalModelsDir: 'signal_models',
 } as const;
 
 /**
@@ -263,6 +266,9 @@ export function loadLibraryConfig(configPath = defaultConfigYamlPath()): Library
     appModelsDir:
       pathField('app_models_dir') ??
       resolveDataPath(CONFIG_DEFAULTS.appModelsDir, CONFIG_DEFAULTS.appModelsDir),
+    signalModelsDir:
+      pathField('signal_models_dir') ??
+      resolveDataPath(CONFIG_DEFAULTS.signalModelsDir, CONFIG_DEFAULTS.signalModelsDir),
     cullingModels: cullingModelsField(raw.culling_models),
     offerLayaBase: raw.offer_laya_base === true,
   };
