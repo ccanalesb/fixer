@@ -11,6 +11,8 @@ export interface CullVerdictInput {
   verdict: CullSummaryVerdict;
   filteredBy: StageKind | null;
   filteredByStageKey: string | null;
+  /** The local vision signal that set the photo aside (`id@version`), when one did. */
+  filteredBySignal?: string | null;
   cullingProfileVerdict: CullVerdict | null;
   sentByHand: boolean;
   pendingStages: string[];
@@ -27,6 +29,7 @@ export interface CullVerdictRow {
   verdict: CullSummaryVerdict;
   filtered_by: StageKind | null;
   filtered_by_stage_key: string | null;
+  filtered_by_signal: string | null;
   /** What the culling profiles' rules say, whether or not they filter: Lightroom reject follows it. */
   culling_profile_verdict: CullVerdict | null;
   sent_by_hand: boolean;
@@ -44,12 +47,13 @@ export function upsertCullVerdict(db: Db, v: CullVerdictInput): void {
   // `sent_by_hand` column is written but not read; use `sent-by-hand.ts` for readers.
   db.prepare(
     `INSERT INTO cull_verdicts
-       (image_key, verdict, filtered_by, filtered_by_stage_key, sent_by_hand, pending_stages, pending_reason,
+       (image_key, verdict, filtered_by, filtered_by_stage_key, filtered_by_signal, sent_by_hand, pending_stages, pending_reason,
         score_forecast_off, score_forecast_p8, pipeline_setting_version, stage_version_ids, run_id, decided_at,
         culling_profile_verdict)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (image_key) DO UPDATE SET
        verdict = excluded.verdict, filtered_by = excluded.filtered_by, filtered_by_stage_key = excluded.filtered_by_stage_key,
+       filtered_by_signal = excluded.filtered_by_signal,
        culling_profile_verdict = excluded.culling_profile_verdict,
        sent_by_hand = excluded.sent_by_hand, pending_stages = excluded.pending_stages,
        pending_reason = excluded.pending_reason, score_forecast_off = excluded.score_forecast_off,
@@ -61,6 +65,7 @@ export function upsertCullVerdict(db: Db, v: CullVerdictInput): void {
     v.verdict,
     v.filteredBy,
     v.filteredByStageKey,
+    v.filteredBySignal ?? null,
     v.sentByHand ? 1 : 0,
     JSON.stringify(v.pendingStages),
     v.pendingReason,
@@ -176,6 +181,8 @@ export function isPhotoFilteredAndNotSentByHand(db: Db, imageKey: string): boole
 export interface CullVerdictBrief {
   verdict: CullSummaryVerdict;
   filteredBy: StageKind | null;
+  /** The local vision signal that set the photo aside, `id@version`, when one did. */
+  filteredBySignal: string | null;
   /** From the user's actions. */
   sentByHand: boolean;
 }
@@ -187,11 +194,24 @@ export function loadCullVerdictsForKeys(db: Db, imageKeys: readonly string[]): M
     const chunk = imageKeys.slice(i, i + KEYS_PER_QUERY);
     const rows = db
       .prepare(
-        `SELECT v.image_key, v.verdict, v.filtered_by, ${sentByHandSql('v')} AS by_hand FROM cull_verdicts v
+        `SELECT v.image_key, v.verdict, v.filtered_by, v.filtered_by_signal, ${sentByHandSql('v')} AS by_hand FROM cull_verdicts v
          WHERE v.image_key IN (${chunk.map(() => '?').join(',')})`,
       )
-      .all(...chunk) as { image_key: string; verdict: CullSummaryVerdict; filtered_by: StageKind | null; by_hand: number }[];
-    for (const r of rows) out.set(r.image_key, { verdict: r.verdict, filteredBy: r.filtered_by, sentByHand: r.by_hand === 1 });
+      .all(...chunk) as {
+      image_key: string;
+      verdict: CullSummaryVerdict;
+      filtered_by: StageKind | null;
+      filtered_by_signal: string | null;
+      by_hand: number;
+    }[];
+    for (const r of rows) {
+      out.set(r.image_key, {
+        verdict: r.verdict,
+        filteredBy: r.filtered_by,
+        filteredBySignal: r.filtered_by_signal,
+        sentByHand: r.by_hand === 1,
+      });
+    }
   }
   return out;
 }

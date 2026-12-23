@@ -77,7 +77,8 @@ function shapeReviewRow(
     image_key: string;
     filename: string;
     date_taken: string | null;
-    filtered_by: import('../cull/types.js').StageKind;
+    filtered_by: import('../cull/types.js').StageKind | null;
+    filtered_by_signal: string | null;
     filtered_by_stage_key: string | null;
     score_forecast_p8: number | null;
   },
@@ -93,7 +94,8 @@ function shapeReviewRow(
     image_key: row.image_key,
     filename: row.filename,
     date_taken: row.date_taken,
-    filtered_by: row.filtered_by as 'culling_profile' | 'score_forecast',
+    filtered_by: row.filtered_by as 'culling_profile' | 'score_forecast' | null,
+    filtered_by_signal: row.filtered_by_signal,
     score_forecast_p8: row.score_forecast_p8,
     profile: profileBlock,
     completion: completionByKey.get(row.image_key) ?? 'none',

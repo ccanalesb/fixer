@@ -195,6 +195,44 @@ cullingProfilesRoutes.openapi(cullingProfilesSwitchRoute, (c) => {
   return c.json(savePipelineChange(db, next, 'culling profile switches changed'), 200);
 });
 
+const localSignalsRoute = createRoute({
+  method: 'put',
+  path: '/culling-profiles/pipeline/local-signals',
+  tags: ['culling-profiles'],
+  request: {
+    body: {
+      content: jsonBody(
+        z
+          .object({
+            id: z.string(),
+            enabled: z.boolean().optional(),
+            threshold: z.number().optional(),
+          })
+          .strict()
+          .refine(notEmpty, { message: 'nothing to change' }),
+      ),
+    },
+  },
+  responses: withValidationError({
+    200: { description: 'Updated', content: jsonBody(PipelineChangeResponse) },
+  }),
+});
+
+cullingProfilesRoutes.openapi(localSignalsRoute, (c) => {
+  const db = c.get('libraryDb');
+  const { id, ...patch } = c.req.valid('json');
+  const { config: pipeConfig } = getCurrentPipelineSetting(db);
+  const localSignals = [...(pipeConfig.local_signals ?? [])];
+  const idx = localSignals.findIndex((b) => b.id === id);
+  if (idx === -1) {
+    localSignals.push({ id, enabled: patch.enabled ?? false, ...(patch.threshold !== undefined ? { threshold: patch.threshold } : {}) });
+  } else {
+    localSignals[idx] = { ...localSignals[idx]!, ...patch };
+  }
+  const next = { ...pipeConfig, local_signals: localSignals };
+  return c.json(savePipelineChange(db, next, `${id} local signal changed`), 200);
+});
+
 const detailRoute = createRoute({
   method: 'get',
   path: '/culling-profiles/{slug}',

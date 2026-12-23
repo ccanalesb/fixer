@@ -221,6 +221,30 @@ describe('initLibraryDb', () => {
       db.close();
     }
   });
+
+  it('adds the filtered-by-signal column to a version 22 library, keeping every verdict', () => {
+    const path = join(dir, 'library.db');
+    const db = initLibraryDb(path);
+    db.prepare(
+      `INSERT INTO cull_verdicts (image_key, verdict, filtered_by, filtered_by_stage_key, pending_stages, pipeline_setting_version, decided_at)
+       VALUES ('a', 'filtered', 'culling_profile', 'culling_profile:default:7', '[]', 1, 't')`,
+    ).run();
+    db.exec('ALTER TABLE cull_verdicts DROP COLUMN filtered_by_signal');
+    db.pragma('user_version = 22');
+    db.close();
+
+    upgradeLibraryDb(path);
+
+    const reopened = openLibraryDb(path);
+    try {
+      expect(reopened.pragma('user_version', { simple: true })).toBe(LIBRARY_SCHEMA_VERSION);
+      expect(
+        reopened.prepare('SELECT image_key, verdict, filtered_by_signal FROM cull_verdicts').all(),
+      ).toEqual([{ image_key: 'a', verdict: 'filtered', filtered_by_signal: null }]);
+    } finally {
+      reopened.close();
+    }
+  });
 });
 
 /**

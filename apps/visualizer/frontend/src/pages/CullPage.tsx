@@ -1,9 +1,12 @@
+import { Suspense } from 'react'
 import { ModuleShell } from '../components/catalog/ModuleShell'
-import { NAV_CULL, CULL_PAGE_LEAD } from '../constants/strings'
+import { SharpnessBlock } from '../components/cull/SharpnessBlock'
+import { NAV_CULL, CULL_PAGE_LEAD, CULL_SIGNALS_LOADING } from '../constants/strings'
 
 /**
- * Cull is a placeholder in this slice (ADR-0024 / #649): a module with an empty tools
- * panel. The local vision-signal layer that fills it is the next slice.
+ * Cull: the local vision-signal layer (ADR-0024). Sharpness is the first live signal — a third
+ * filter source, opt-in default-off, with the culling profile and Score forecast unchanged. The
+ * rest of the layer (eye state, faces, ranking) lands in later slices.
  */
 export function CullPage() {
   return (
@@ -12,9 +15,9 @@ export function CullPage() {
         <h1 className="text-section text-text mb-2">{NAV_CULL}</h1>
         <p className="text-text-secondary">{CULL_PAGE_LEAD}</p>
       </div>
-      <div className="rounded-card border border-border bg-surface p-8 text-center text-sm text-text-secondary">
-        {CULL_PAGE_LEAD}
-      </div>
+      <Suspense fallback={<p className="text-sm text-text-secondary">{CULL_SIGNALS_LOADING}</p>}>
+        <SharpnessBlock />
+      </Suspense>
     </ModuleShell>
   )
 }

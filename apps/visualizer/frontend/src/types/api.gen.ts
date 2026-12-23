@@ -3734,6 +3734,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/culling-profiles/pipeline/local-signals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        id: string;
+                        enabled?: boolean;
+                        threshold?: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Updated */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            version: number;
+                            redecide_job_id: string | null;
+                        };
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/culling-profiles/{slug}": {
         parameters: {
             query?: never;
@@ -8663,8 +8718,9 @@ export interface components {
             image_key: string;
             filename: string;
             date_taken: string | null;
-            /** @enum {string} */
-            filtered_by: "culling_profile" | "score_forecast";
+            /** @enum {string|null} */
+            filtered_by: "culling_profile" | "score_forecast" | null;
+            filtered_by_signal: string | null;
             score_forecast_p8: number | null;
             profile: {
                 slug: string;
@@ -8800,6 +8856,11 @@ export interface components {
                     high_from_level: number;
                     excused_at: number;
                 };
+                local_signals?: {
+                    id: string;
+                    enabled: boolean;
+                    threshold?: number;
+                }[];
             };
         };
         CullProfileDetail: {

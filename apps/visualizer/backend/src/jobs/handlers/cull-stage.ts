@@ -25,7 +25,7 @@ export const CULL_STEP_LABEL = 'Culling';
 
 export type CullHeldBackCounts = Pick<
   VerdictTally,
-  'filtered_by_culling_profile' | 'filtered_by_score_forecast' | 'pending' | 'sent_by_hand_passed'
+  'filtered_by_culling_profile' | 'filtered_by_score_forecast' | 'filtered_by_signal' | 'pending' | 'sent_by_hand_passed'
 > & {
   void: number;
   no_verdict: number;
@@ -156,6 +156,7 @@ export async function runCullStageBeforeDescribeAndScore(
     void: voidHeldFinal,
     filtered_by_culling_profile: culled.heldBack.filtered_by_culling_profile,
     filtered_by_score_forecast: culled.heldBack.filtered_by_score_forecast,
+    filtered_by_signal: culled.heldBack.filtered_by_signal,
     pending: culled.heldBack.pending,
     no_verdict: culled.heldBack.no_verdict,
     sent_by_hand_passed: [...keep].filter((k) => passedOnlyByHand.has(k)).length,

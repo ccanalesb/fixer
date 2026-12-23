@@ -58,6 +58,18 @@ export interface ScoreForecastSetting {
 }
 
 /**
+ * One local vision signal's module block in the pipeline setting's "Local signals" section: the one
+ * reusable per-signal shape for config and UI (`{id, on/off, threshold}`), from ADR-0024 / #645.
+ * Only `filter` signals take a `threshold`; the block stays `{id, enabled}` for priority and
+ * annotation signals.
+ */
+export interface LocalSignalBlock {
+  id: string;
+  enabled: boolean;
+  threshold?: number;
+}
+
+/**
  * Stored, versioned, in `cull_pipeline_settings`. Every stage that is on is answered on every photo, so
  * a switch change re-decides from stored answers.
  */
@@ -70,6 +82,11 @@ export interface PipelineSettingConfig {
   /** With several culling profiles: set a photo aside when any of them says so, or only when all do. Absent is "any". */
   profiles_combine?: ProfilesCombine;
   score_forecast: ScoreForecastSetting;
+  /**
+   * The local vision-signal layer's module blocks. Each is opt-in and default-off; a `filter` signal
+   * filters only when its block is enabled. Absent on a setting saved before the layer existed.
+   */
+  local_signals?: LocalSignalBlock[];
 }
 
 export type ProfilesCombine = 'any' | 'all';
@@ -104,6 +121,8 @@ export interface PhotoDecision {
   verdict: CullSummaryVerdict;
   filteredBy: StageKind | null;
   filteredByStageKey: string | null;
+  /** The local vision signal that set the photo aside, as `id@version`, when a filter signal decided it. */
+  filteredBySignal: string | null;
   /** Stages this photo still needs answered. */
   pendingStages: string[];
   /** Highest P(≥ 8) over the Score forecast questions; null without a forecast answer. */

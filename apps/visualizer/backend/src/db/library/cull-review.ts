@@ -50,7 +50,8 @@ export interface CullReviewListRow {
   image_key: string;
   filename: string;
   date_taken: string | null;
-  filtered_by: StageKind;
+  filtered_by: StageKind | null;
+  filtered_by_signal: string | null;
   filtered_by_stage_key: string | null;
   score_forecast_p8: number | null;
 }
@@ -70,7 +71,7 @@ export function listCullReviewPhotos(
 
   const rows = db
     .prepare(
-      `SELECT v.image_key, i.filename, i.date_taken, v.filtered_by, v.filtered_by_stage_key, v.score_forecast_p8
+      `SELECT v.image_key, i.filename, i.date_taken, v.filtered_by, v.filtered_by_signal, v.filtered_by_stage_key, v.score_forecast_p8
        FROM cull_verdicts v
        JOIN images i ON i.key = v.image_key
        WHERE ${baseWhere}

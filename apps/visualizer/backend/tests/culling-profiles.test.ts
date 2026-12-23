@@ -318,6 +318,39 @@ describe('PUT /api/culling-profiles/pipeline/culling-profiles', () => {
   });
 });
 
+describe('PUT /api/culling-profiles/pipeline/local-signals', () => {
+  const put = (body: unknown) =>
+    app.request('/api/culling-profiles/pipeline/local-signals', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+  it('turns a signal on and sets its threshold, as a new version that is re-decided', async () => {
+    const before = fx.withDb((db) => getCurrentPipelineSetting(db).version);
+    const res = await put({ id: 'sharpness', enabled: true, threshold: 20 });
+    expect(res.status).toBe(200);
+    const body = await json<{ version: number; redecide_job_id: string | null }>(res);
+    expect(body.version).toBeGreaterThan(before);
+    expect(body.redecide_job_id).toBeTruthy();
+    expect(fx.withDb((db) => getCurrentPipelineSetting(db).config.local_signals)).toEqual([
+      { id: 'sharpness', enabled: true, threshold: 20 },
+    ]);
+  });
+
+  it('changes only what it is given', async () => {
+    expect((await put({ id: 'sharpness', threshold: 30 })).status).toBe(200);
+    expect(fx.withDb((db) => getCurrentPipelineSetting(db).config.local_signals)).toEqual([
+      { id: 'sharpness', enabled: false, threshold: 30 },
+    ]);
+  });
+
+  it('refuses an empty body and unknown keys', async () => {
+    expect((await put({})).status).toBe(422);
+    expect((await put({ id: 'sharpness', enabled: true, nope: true })).status).toBe(422);
+  });
+});
+
 describe('PATCH /api/culling-profiles/{slug}', () => {
   const patchProfile = (body: object) =>
     app.request('/api/culling-profiles/default', {

@@ -285,3 +285,56 @@ describe('the switches: culling profile, its filter, Score forecast', () => {
     expect(d).toMatchObject({ verdict: 'passed', sentByHandOverride: true, cullingProfileVerdict: 'filtered' });
   });
 });
+
+describe('the local sharpness signal', () => {
+  const pass7a = profile(7, [5, 5, 5, 5]);
+  const pass10a = profile(10, [5, 5, 5, 5]);
+  const cut7a = profile(7, [5, 5, 2, 3]);
+  const cut10a = profile(10, [5, 5, 3, 4]);
+  const passAnswers = { [S7.stageKey]: pass7a, [S10.stageKey]: pass10a, score_forecast: PASSING_FORECAST };
+  const cutAnswers = { [S7.stageKey]: cut7a, [S10.stageKey]: cut10a, score_forecast: PASSING_FORECAST };
+  const withSharpness = (enabled: boolean, threshold = 10): PipelineSettingConfig => ({
+    ...PIPELINE,
+    local_signals: [{ id: 'sharpness', enabled, threshold }],
+  });
+  const sharp = { state: 'present' as const, lapVar: 5 };
+
+  it('is default off: a photo below the threshold passes with the block absent or disabled', () => {
+    expect(decidePhoto(PIPELINE, STAGES, passAnswers, { localSignals: { sharpness: sharp } })).toMatchObject({
+      verdict: 'passed',
+      filteredBy: null,
+      filteredBySignal: null,
+    });
+    expect(decidePhoto(withSharpness(false), STAGES, passAnswers, { localSignals: { sharpness: sharp } })).toMatchObject({
+      verdict: 'passed',
+      filteredBy: null,
+      filteredBySignal: null,
+    });
+  });
+
+  it('ORs in as a third filter source, naming the signal id@version', () => {
+    const d = decidePhoto(withSharpness(true), STAGES, passAnswers, { localSignals: { sharpness: sharp } });
+    expect(d).toMatchObject({ verdict: 'filtered', filteredBy: null, filteredBySignal: 'sharpness@v1' });
+  });
+
+  it('does not override the System One filtered_by when both filter', () => {
+    const d = decidePhoto(withSharpness(true), STAGES, cutAnswers, { localSignals: { sharpness: sharp } });
+    expect(d).toMatchObject({ verdict: 'filtered', filteredBy: 'culling_profile', filteredBySignal: null });
+  });
+
+  it('never filters a photo sent by hand', () => {
+    const d = decidePhoto(withSharpness(true), STAGES, passAnswers, { sentByHand: true, localSignals: { sharpness: sharp } });
+    expect(d).toMatchObject({ verdict: 'passed', filteredBy: null, filteredBySignal: null });
+  });
+
+  it('a stale or not-computed readout annotates only, never filtering', () => {
+    expect(decidePhoto(withSharpness(true), STAGES, passAnswers, { localSignals: { sharpness: { state: 'stale', lapVar: 5 } } })).toMatchObject({
+      verdict: 'passed',
+      filteredBySignal: null,
+    });
+    expect(decidePhoto(withSharpness(true), STAGES, passAnswers, { localSignals: { sharpness: { state: 'not_computed', lapVar: null } } })).toMatchObject({
+      verdict: 'passed',
+      filteredBySignal: null,
+    });
+  });
+});

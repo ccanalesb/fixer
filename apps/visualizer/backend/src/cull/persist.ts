@@ -13,6 +13,7 @@ import { isSetAsideByHand } from '../db/library/sent-by-hand.js';
 import { libraryWrite } from '../db/library/write.js';
 import { decidePhoto } from './decide.js';
 import type { PhotoDecision, ResolvedStage, StageAnswers } from './types.js';
+import { sharpnessReadout } from '../db/library/frame-substance.js';
 
 /**
  * Pending reason of a photo a stage's endpoint stopped answering on. Kept whatever the verdict (a photo
@@ -65,6 +66,7 @@ export function decideAndStorePhoto(db: Db, ctx: CullContext, args: StorePhotoAr
     sentByHand: args.sentByHand,
     setAsideByHand: args.setAsideByHand ?? isSetAsideByHand(db, args.imageKey),
     scoreForecastAvailable: ctx.scoreForecastAvailable,
+    localSignals: { sharpness: sharpnessReadout(db, args.imageKey) },
   });
   libraryWrite(db, () => {
     for (const stage of ctx.stages) {
@@ -95,6 +97,7 @@ export function decideAndStorePhoto(db: Db, ctx: CullContext, args: StorePhotoAr
       verdict: decision.verdict,
       filteredBy: decision.filteredBy,
       filteredByStageKey: decision.filteredByStageKey,
+      filteredBySignal: decision.filteredBySignal,
       cullingProfileVerdict: decision.cullingProfileVerdict,
       sentByHand: args.sentByHand,
       pendingStages: decision.pendingStages,
