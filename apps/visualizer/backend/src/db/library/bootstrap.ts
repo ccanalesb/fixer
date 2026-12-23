@@ -18,6 +18,7 @@ import { upgradeFolderCatalogSyncColumns } from './folder-catalog-v19.js';
 import { upgradeFolderCatalogSidecarSigColumn } from './folder-catalog-v20.js';
 import { CULL_USER_ACTIONS_TABLE_SQL, upgradeCullUserActionsSetAside } from './cull-user-actions-v22.js';
 import { upgradeCullVerdictSignal } from './cull-verdict-signal-v23.js';
+import { upgradeFacePose } from './face-pose-v24.js';
 import { upgradeSimilaritySeededTable } from './similarity-seeded-v21.js';
 import { syncCurrentStagesAfterLibraryWrite } from './cull-sync-stages.js';
 import { seedCullingDefaults } from './cull-profiles.js';
@@ -33,7 +34,7 @@ import { libraryWrite } from './write.js';
 export { perspectivePromptsDir, perspectiveSeedDescription } from './perspective-seeds.js';
 
 /** `PRAGMA user_version` for a database created by this module. */
-export const LIBRARY_SCHEMA_VERSION = 23;
+export const LIBRARY_SCHEMA_VERSION = 24;
 
 /** The oldest version `upgradeLibrarySchema` can bring forward. */
 const OLDEST_UPGRADABLE_VERSION = 17;
@@ -410,6 +411,18 @@ CREATE TABLE IF NOT EXISTS image_frame_substance (
     run_id INTEGER NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS image_face_pose (
+    image_key TEXT PRIMARY KEY,
+    face_count INTEGER,
+    max_abs_yaw REAL,
+    face_x REAL,
+    face_y REAL,
+    face_w REAL,
+    face_h REAL,
+    detector_version TEXT NOT NULL,
+    judged_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE TABLE IF NOT EXISTS frame_substance_overrides (
     image_key TEXT PRIMARY KEY,
     overridden_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -596,6 +609,7 @@ export function upgradeLibrarySchema(db: Db): void {
     if (version < 21) upgradeSimilaritySeededTable(db);
     if (version < 22) upgradeCullUserActionsSetAside(db);
     if (version < 23) upgradeCullVerdictSignal(db);
+    if (version < 24) upgradeFacePose(db);
     db.pragma(`user_version = ${LIBRARY_SCHEMA_VERSION}`);
     if (version < FIRST_IMPORT_META_SINCE_VERSION) backfillFirstCatalogImportMeta(db);
   }).immediate();

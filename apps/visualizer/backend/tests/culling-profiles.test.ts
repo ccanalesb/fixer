@@ -335,6 +335,7 @@ describe('PUT /api/culling-profiles/pipeline/local-signals', () => {
     expect(body.redecide_job_id).toBeTruthy();
     expect(fx.withDb((db) => getCurrentPipelineSetting(db).config.local_signals)).toEqual([
       { id: 'sharpness', enabled: true, threshold: 20 },
+      { id: 'faces+pose', enabled: false, threshold: 30 },
     ]);
   });
 
@@ -342,6 +343,7 @@ describe('PUT /api/culling-profiles/pipeline/local-signals', () => {
     expect((await put({ id: 'sharpness', threshold: 30 })).status).toBe(200);
     expect(fx.withDb((db) => getCurrentPipelineSetting(db).config.local_signals)).toEqual([
       { id: 'sharpness', enabled: false, threshold: 30 },
+      { id: 'faces+pose', enabled: false, threshold: 30 },
     ]);
   });
 

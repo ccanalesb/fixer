@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   blurTier,
+  decideFacesPose,
   decideSharpness,
   sharpnessCuts,
   SHARPNESS_ADAPTIVE_MAX,
@@ -68,5 +69,35 @@ describe('decide sharpness', () => {
     expect(SHARPNESS_ADAPTIVE_MAX).toBe(36);
     expect(SHARPNESS_ADAPTIVE_RATIO).toBe(0.42);
     expect(SHARPNESS_SOFT_DEFAULT).toBe(25);
+  });
+});
+
+describe('decide faces+pose', () => {
+  const fpBlock = (enabled: boolean, threshold?: number): LocalSignalBlock => ({
+    id: 'faces+pose',
+    enabled,
+    threshold,
+  });
+
+  it('filters a present readout whose worst yaw exceeds the cut, only when enabled', () => {
+    const readout = { state: 'present' as const, faceCount: 1, maxAbsYaw: 45 };
+    expect(decideFacesPose(readout, fpBlock(true)).filtered).toBe(true);
+    expect(decideFacesPose(readout, fpBlock(false)).filtered).toBe(false);
+  });
+
+  it('uses the configured threshold over the default', () => {
+    const readout = { state: 'present' as const, faceCount: 1, maxAbsYaw: 20 };
+    expect(decideFacesPose(readout, fpBlock(true, 15)).filtered).toBe(true);
+    expect(decideFacesPose(readout, fpBlock(true, 30)).filtered).toBe(false);
+  });
+
+  it('never filters a photo with no face, whatever the yaw', () => {
+    const readout = { state: 'present' as const, faceCount: 0, maxAbsYaw: null };
+    expect(decideFacesPose(readout, fpBlock(true)).filtered).toBe(false);
+  });
+
+  it('never filters a stale or not-computed readout', () => {
+    expect(decideFacesPose({ state: 'stale', faceCount: 1, maxAbsYaw: 45 }, fpBlock(true)).filtered).toBe(false);
+    expect(decideFacesPose({ state: 'not_computed', faceCount: null, maxAbsYaw: null }, fpBlock(true)).filtered).toBe(false);
   });
 });
