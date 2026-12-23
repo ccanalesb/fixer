@@ -24,6 +24,7 @@ import { BATCH_EMBED_IMAGE_CHECKPOINT_MISMATCH, handleBatchEmbedImage } from './
 import { handleBatchFrameSubstance } from './handlers/frame-substance.js';
 import { handleBatchFacesPose } from './handlers/faces-pose.js';
 import { handleBatchEyeState } from './handlers/eye-state.js';
+import { handleBatchEmotion } from './handlers/emotion.js';
 import { handleAppModelInstall } from './handlers/app-model-install.js';
 import { LR_WRITEBACK_JOB_TYPE, handleLrWriteback } from './handlers/lr-writeback.js';
 import { APP_MODEL_INSTALL_JOB_TYPE } from '../app-models/install.js';
@@ -150,6 +151,14 @@ export const JOB_TYPES: readonly JobType[] = [
   {
     name: 'batch_eye_state',
     handler: handleBatchEyeState,
+    // Depends on faces+pose's dominant box, so it needs the catalog cache and the face-pose rows.
+    requiresCatalog: true,
+    needsCatalogCache: true,
+    checkpointMismatchMessage: null,
+  },
+  {
+    name: 'batch_emotion',
+    handler: handleBatchEmotion,
     // Depends on faces+pose's dominant box, so it needs the catalog cache and the face-pose rows.
     requiresCatalog: true,
     needsCatalogCache: true,
