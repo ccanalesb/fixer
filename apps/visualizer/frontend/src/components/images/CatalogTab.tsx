@@ -87,7 +87,7 @@ import {
   REDISCOVER_BACK,
   REDISCOVER_ROUTE,
   REDISCOVER_SHOW_ALL_PHOTOS,
-  PHOTOS_ROUTE,
+  DECIDE_ROUTE,
 } from '../../constants/strings';
 import { rediscoverListFromSearch } from '../../routes/photosLink';
 import { CullAPI } from '../../services/api';
@@ -160,6 +160,11 @@ export function CatalogTab({ onPostedFilterChange }: CatalogTabProps = {}) {
 
   const rediscoverList = useMemo(() => rediscoverListFromSearch(location.search), [location.search]);
   const inRediscoverList = rediscoverList !== null;
+  // A Library panel folder selection filters the grid to that folder and below it.
+  const folderFromUrl = useMemo(() => {
+    const raw = new URLSearchParams(location.search).get('folder') ?? '';
+    return raw.trim() || null;
+  }, [location.search]);
 
   const catalogSchema = useMemo<FilterSchema>(() => {
     const missingLabel =
@@ -425,10 +430,11 @@ export function CatalogTab({ onPostedFilterChange }: CatalogTabProps = {}) {
       ...(rediscoverList?.kind === 'strongest_for'
         ? { strongest_for: rediscoverList.perspectiveSlug }
         : {}),
+      ...(folderFromUrl ? { folder: folderFromUrl } : {}),
       limit: LIMIT,
       offset: (page - 1) * LIMIT,
     }),
-    [page, toQueryParams, rediscoverList],
+    [page, toQueryParams, rediscoverList, folderFromUrl],
   );
 
   const listQueryKey = useMemo(
@@ -477,6 +483,7 @@ export function CatalogTab({ onPostedFilterChange }: CatalogTabProps = {}) {
     filterValues.sortByScore,
     filterValues.sortByDate,
     rediscoverList,
+    folderFromUrl,
   ]);
   const prevFilterSignature = useRef(filterSignature);
   useEffect(() => {
@@ -570,7 +577,7 @@ export function CatalogTab({ onPostedFilterChange }: CatalogTabProps = {}) {
             <Link to={REDISCOVER_ROUTE} className="text-accent hover:underline">
               ‹ {REDISCOVER_BACK}
             </Link>
-            <Link to={PHOTOS_ROUTE} className="text-accent hover:underline">
+            <Link to={DECIDE_ROUTE} className="text-accent hover:underline">
               {REDISCOVER_SHOW_ALL_PHOTOS}
             </Link>
           </div>

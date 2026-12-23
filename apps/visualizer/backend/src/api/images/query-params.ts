@@ -109,6 +109,7 @@ function commonFilters(q: QuerySource): {
       analyzed: boolTriState(q.query('analyzed')),
       descriptionSearch: descriptionSearch(q.query('description_search')),
       catalogPresence: catalogPresence(q.query('catalog_presence')),
+      folder: (q.query('folder') ?? '').trim() || null,
     },
     scorePerspectiveRaw: (q.query('score_perspective') ?? '').trim(),
   };

@@ -42,6 +42,7 @@ export const keys = {
     scopes: () => ['onboarding', 'scopes'] as const,
   },
   newShoot: () => ['review-and-start.new-shoot'] as const,
+  folders: () => ['review-and-start.folders'] as const,
   identity: {
     mirror: () => ['identity', 'mirror'] as const,
     postNextAll: () => ['identity', 'post-next'] as const,

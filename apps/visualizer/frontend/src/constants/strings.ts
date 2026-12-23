@@ -13,6 +13,28 @@ export const REDISCOVER_ROUTE = '/rediscover'
 export const NAV_SETTINGS = 'Settings'
 export const NAV_AI_HELPERS = 'AI helpers'
 
+// Module navigation (ADR-0024): four pipeline modules over a constant Library.
+export const NAV_CULL = 'Cull'
+export const NAV_DECIDE = 'Decide'
+export const NAV_DESCRIBE = 'Describe'
+export const NAV_DELIVER = 'Deliver'
+export const NAV_LIBRARY = 'Library'
+export const CULL_ROUTE = '/cull'
+export const DECIDE_ROUTE = '/decide'
+export const DESCRIBE_ROUTE = '/describe'
+export const DELIVER_ROUTE = '/deliver'
+
+// Module pages (ADR-0024). Decide, Describe and Deliver are the shipped surfaces
+// relabelled as entry points; Cull is a placeholder until the local signal layer lands.
+export const CULL_PAGE_LEAD =
+  'The local, offline quality layer — sharpness, eye state, faces and ranking — lands here next.'
+export const DECIDE_PAGE_LEAD =
+  'The System One culling: every photo is filtered, passed, or still pending, from the culling profile and the Score forecast.'
+export const DESCRIBE_PAGE_LEAD =
+  'Description and AI score. Each photo keeps its model and score; Review and start runs them over many at once.'
+export const DELIVER_PAGE_LEAD =
+  'Write stars and the reject to Lightroom Classic — always after a preview, never on its own.'
+
 // Tab labels
 export const TAB_CATALOG = 'Catalog'
 export const TAB_PERSPECTIVES = 'Perspectives'
@@ -292,10 +314,10 @@ export const CLIP_CONFIRM_JOB_NEEDS_INTERNET = 'That step needs an internet conn
 export const INSIGHTS_ACTION_FINISH_PASS = 'Not scored yet'
 export const INSIGHTS_ACTION_FINISH_PASS_DESC = 'Photos with no score yet, described or not. Score them from Review and start.'
 export const INSIGHTS_COVERAGE_INACTIVE = 'Inactive'
-export const INSIGHTS_LINK_CATALOG = '/photos'
-export const INSIGHTS_LINK_SCORING_9_PLUS = '/photos?min_score_on_active=9'
-export const INSIGHTS_LINK_BURST_STACKS = '/photos?burst_stack=true'
-export const INSIGHTS_LINK_FRAME_SUBSTANCE_FLAGGED = '/photos?flagged=true'
+export const INSIGHTS_LINK_CATALOG = '/decide'
+export const INSIGHTS_LINK_SCORING_9_PLUS = '/decide?min_score_on_active=9'
+export const INSIGHTS_LINK_BURST_STACKS = '/decide?burst_stack=true'
+export const INSIGHTS_LINK_FRAME_SUBSTANCE_FLAGGED = '/decide?flagged=true'
 export const INSIGHTS_LINK_SCORE_JOB = '/review-and-start'
 
 // Actions

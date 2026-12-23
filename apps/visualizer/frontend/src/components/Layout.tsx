@@ -7,24 +7,29 @@ import { useBackendSocket } from '../hooks/useBackendSocket';
 import {
   AI_HELPERS_ROUTE,
   APP_TITLE,
-  CRITERIA_ROUTE,
   NAV_AI_HELPERS,
-  NAV_CRITERIA,
-  NAV_HOME,
-  NAV_PHOTOS,
+  NAV_CULL,
+  NAV_DECIDE,
+  NAV_DESCRIBE,
+  NAV_DELIVER,
   NAV_REDISCOVER,
   REDISCOVER_ROUTE,
   NAV_SETTINGS,
   SETTINGS_ROUTE,
+  CULL_ROUTE,
+  DECIDE_ROUTE,
+  DESCRIBE_ROUTE,
+  DELIVER_ROUTE,
 } from '../constants/strings';
 
 export function Layout() {
   useBackendSocket();
+  // ADR-0024: four pipeline modules in order, over a constant Library.
   const navItems = [
-    { to: '/', label: NAV_HOME, exact: true },
-    { to: '/photos', label: NAV_PHOTOS },
-    { to: CRITERIA_ROUTE, label: NAV_CRITERIA },
-    { to: REDISCOVER_ROUTE, label: NAV_REDISCOVER },
+    { to: CULL_ROUTE, label: NAV_CULL },
+    { to: DECIDE_ROUTE, label: NAV_DECIDE },
+    { to: DESCRIBE_ROUTE, label: NAV_DESCRIBE },
+    { to: DELIVER_ROUTE, label: NAV_DELIVER },
   ];
 
   return (
@@ -41,7 +46,7 @@ export function Layout() {
                   <NavLink
                     key={item.to}
                     to={item.to}
-                    end={item.exact}
+                    end
                     className={({ isActive }) =>
                       `px-3 py-1.5 rounded-base text-sm font-medium transition-all duration-150
                       ${isActive
@@ -60,6 +65,15 @@ export function Layout() {
 
             <div className="flex items-center gap-3">
               <ActivityIndicator />
+              <NavLink
+                to={REDISCOVER_ROUTE}
+                className={({ isActive }) =>
+                  `px-3 py-1.5 rounded-base text-sm font-medium transition-all duration-150
+                  ${isActive ? 'bg-accent-light text-accent font-semibold' : 'text-text-secondary hover:bg-surface hover:text-text'}`
+                }
+              >
+                {NAV_REDISCOVER}
+              </NavLink>
               <NavLink
                 to={AI_HELPERS_ROUTE}
                 className={({ isActive }) =>
@@ -90,7 +104,7 @@ export function Layout() {
               <NavLink
                 key={item.to}
                 to={item.to}
-                end={item.exact}
+                end
                 className={({ isActive }) =>
                   `px-3 py-1.5 rounded-base text-sm font-medium whitespace-nowrap transition-all
                   ${isActive

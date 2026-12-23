@@ -16,6 +16,7 @@ function visit(path: string) {
         <Route path="/images" element={<ImagesRedirect />} />
         <Route path="/processing" element={<ProcessingRoute />} />
         <Route path="/photos" element={<PhotosProbe />} />
+        <Route path="/decide" element={<PhotosProbe />} />
         <Route path="/review-and-start" element={<PhotosProbe />} />
         <Route path="/identity" element={<IdentityRedirect />} />
         <Route path="/rediscover" element={<PhotosProbe />} />
@@ -33,7 +34,7 @@ describe('old links into Photos', () => {
   afterEach(cleanup)
 
   it('Processing → Culling opens Photos with the Set aside filter', () => {
-    expect(visit('/processing?tab=cull')).toBe('/photos?decision=set_aside')
+    expect(visit('/processing?tab=cull')).toBe('/decide?decision=set_aside')
   })
 
   it('Processing → Analyze opens Review and start', () => {
@@ -65,11 +66,11 @@ describe('old links into Photos', () => {
   })
 
   it('the Culling catalog opens Photos with the Kept filter', () => {
-    expect(visit('/images?tab=cull-catalog')).toBe('/photos?decision=kept')
+    expect(visit('/images?tab=cull-catalog')).toBe('/decide?decision=kept')
   })
 
   it('an Images link keeps its filters', () => {
-    expect(visit('/images?tab=catalog&burst_stack=true')).toBe('/photos?burst_stack=true')
+    expect(visit('/images?tab=catalog&burst_stack=true')).toBe('/decide?burst_stack=true')
   })
 
   it('an Identity link opens Rediscover', () => {
