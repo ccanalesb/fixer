@@ -21,6 +21,7 @@ import { listSentByHandKeys, listSetAsideByHandKeys } from '../../db/library/sen
 import { getCullVerdict, listCullRunIdsForJob, insertCullRun, finishCullRun } from '../../db/library/cull-verdicts.js';
 import { sharpnessReadout } from '../../db/library/frame-substance.js';
 import { facesPoseReadout } from '../../db/library/face-pose.js';
+import { eyeStateReadout } from '../../db/library/eye-state.js';
 import { libraryWrite } from '../../db/library/write.js';
 import { createEventLoopYieldState, pollCancelAndYield } from '../../utils/yield.js';
 import {
@@ -200,7 +201,7 @@ export async function runCullPass(
       sentByHand: byHand,
       setAsideByHand: setAsideByHand.has(key),
       scoreForecastAvailable: cullCtx.scoreForecastAvailable,
-      localSignals: { sharpness: sharpnessReadout(db, key), facesPose: facesPoseReadout(db, key) },
+      localSignals: { sharpness: sharpnessReadout(db, key), facesPose: facesPoseReadout(db, key), eyeState: eyeStateReadout(db, key) },
     });
     tally(key, d);
   }

@@ -336,6 +336,7 @@ describe('PUT /api/culling-profiles/pipeline/local-signals', () => {
     expect(fx.withDb((db) => getCurrentPipelineSetting(db).config.local_signals)).toEqual([
       { id: 'sharpness', enabled: true, threshold: 20 },
       { id: 'faces+pose', enabled: false, threshold: 30 },
+      { id: 'eye state', enabled: false, threshold: 0.5 },
     ]);
   });
 
@@ -344,6 +345,7 @@ describe('PUT /api/culling-profiles/pipeline/local-signals', () => {
     expect(fx.withDb((db) => getCurrentPipelineSetting(db).config.local_signals)).toEqual([
       { id: 'sharpness', enabled: false, threshold: 30 },
       { id: 'faces+pose', enabled: false, threshold: 30 },
+      { id: 'eye state', enabled: false, threshold: 0.5 },
     ]);
   });
 
