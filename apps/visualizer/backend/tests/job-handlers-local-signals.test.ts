@@ -89,6 +89,7 @@ describe('batch_cull_local_signals', () => {
 
     expect(job.status).toBe('completed');
     expect(job.result).toMatchObject({ total: 1, measured: { frame_substance: true } });
+    expect(job.result).toMatchObject({ quality: { total: 1, skipped: 0, counts: { blurred: 1 } } });
     expect(fx.query("SELECT verdict, filtered_by_signal FROM cull_verdicts WHERE image_key = 'flat'")[0]).toEqual({
       verdict: 'filtered',
       filtered_by_signal: 'sharpness@v1',
@@ -121,6 +122,39 @@ describe('batch_cull_local_signals', () => {
     // A selection-scoped run prepares its own photos' previews; the processor must not embed the
     // whole catalog for it.
     expect(JOB_TYPES_BY_NAME.get(BATCH_CULL_LOCAL_SIGNALS_JOB_TYPE)?.needsCatalogCache).toBe(false);
+  });
+
+  it('stores the quality pass outcome for the selection and reports it in the result', async () => {
+    setSharpness(false);
+    await seedImage('flat', await writeFlatJpeg('flat.jpg'));
+    const sharpPath = join(dir, 'vision', 'stripes.jpg');
+    const width = 64;
+    const height = 64;
+    const raw = Buffer.alloc(width * height * 3);
+    for (let i = 0; i < width * height; i++) {
+      const v = i % 2 === 0 ? 30 : 220;
+      raw[i * 3] = v;
+      raw[i * 3 + 1] = v;
+      raw[i * 3 + 2] = v;
+    }
+    await sharp(raw, { raw: { width, height, channels: 3 } }).jpeg({ quality: 95 }).toFile(sharpPath);
+    fx.addImage({ key: 'stripes' });
+    fx.addVisionCache('stripes', sharpPath);
+
+    const job = await runLocalSignals(['stripes', 'flat']);
+
+    expect(job.status).toBe('completed');
+    const quality = (job.result as { quality: { total: number; selected_count: number; counts: Record<string, number> } }).quality;
+    expect(quality.total).toBe(2);
+    expect(quality.counts.blurred).toBe(1);
+    const rows = fx.query<{ image_key: string; bucket: string }>(
+      'SELECT image_key, bucket FROM cull_quality_results ORDER BY image_key',
+    );
+    expect(rows).toEqual([
+      { image_key: 'flat', bucket: 'blurred' },
+      { image_key: 'stripes', bucket: 'selected' },
+    ]);
+    expect(fx.query('SELECT COUNT(*) AS n FROM cull_quality_runs')[0]?.n).toBe(1);
   });
 
   it('still completes when a selected photo has no preview to measure', async () => {

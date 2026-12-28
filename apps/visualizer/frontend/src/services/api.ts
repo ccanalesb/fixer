@@ -338,6 +338,10 @@ export const CULLING_JOB_TYPE = 'batch_cull_photos_before_scoring' as const
 
 /** The Cull module's run: measures the enabled local signals over a selection and decides it, no model. */
 export const CULL_LOCAL_SIGNALS_JOB_TYPE = 'batch_cull_local_signals' as const
+/** The buckets the Cull quality pass assigns. */
+export type QualityBucket = NonNullable<components['schemas']['QualityOutcomeResponse']>['bucket']
+export type QualityOutcome = components['schemas']['QualityOutcomeResponse']
+export type CullQualitySummary = components['schemas']['CullQualitySummaryResponse']
 
 /** Runs: what Fixer is doing and has done. Stop and Resume are `JobsAPI.cancel` and `JobsAPI.retry`. */
 export const RunsAPI = {
@@ -543,6 +547,12 @@ export type CatalogListQueryParams = {
   include_signals?: boolean
   /** Order photos by the Cull entry order (never-culled first, then set aside, then kept). */
   sort_by_signal?: 'cull'
+  /** Attach the Cull quality pass outcome to each row (the Cull gallery). */
+  include_quality?: boolean
+  /** Only photos the quality pass put in this bucket. */
+  cull_bucket?: QualityBucket
+  /** Order photos by their quality score, highest first. */
+  sort_by_quality?: boolean
 } & Pick<CatalogListQueryFromOpenApi, 'catalog_presence' | 'decision' | 'why'>
 
 function appendCatalogListSearchParams(
@@ -595,6 +605,9 @@ function appendCatalogListSearchParams(
   if (params.folder) searchParams.set('folder', params.folder)
   if (params.include_signals === true) searchParams.set('include_signals', 'true')
   if (params.sort_by_signal === 'cull') searchParams.set('sort_by_signal', 'cull')
+  if (params.include_quality === true) searchParams.set('include_quality', 'true')
+  if (params.cull_bucket) searchParams.set('cull_bucket', params.cull_bucket)
+  if (params.sort_by_quality === true) searchParams.set('sort_by_quality', 'true')
 }
 
 export const SystemAPI = {
@@ -1090,6 +1103,7 @@ export type PipelineChangeResponse = { version: number; redecide_job_id: string 
 
 export const CullAPI = {
   summary: () => request<CullReviewSummary>('/cull/summary'),
+  qualitySummary: () => request<CullQualitySummary>('/cull/quality'),
   listPhotos: (params?: { tab?: string; limit?: number; offset?: number }) => {
     const sp = new URLSearchParams()
     if (params?.tab) sp.set('tab', params.tab)

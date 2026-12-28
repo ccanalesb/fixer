@@ -7,6 +7,7 @@ export function prefixOf<T extends readonly unknown[]>(key: T, length: number): 
 export const keys = {
   cull: {
     summary: () => ['cull.summary'] as const,
+    qualitySummary: () => ['cull.quality-summary'] as const,
     photosAll: () => ['cull.photos'] as const,
     photos: (tab: string, page: number) => ['cull.photos', tab, page] as const,
     detail: (imageKey: string) => ['cull.detail', imageKey] as const,
@@ -214,6 +215,7 @@ export function imageDetailChanged(imageKey: string): void {
 
 const CULLING_CHANGED_PREFIXES: readonly (readonly unknown[])[] = [
   keys.cull.summary(),
+  keys.cull.qualitySummary(),
   keys.cull.photosAll(),
   prefixOf(keys.cull.detail(''), 1),
   prefixOf(keys.images.catalogMonths(), 1),

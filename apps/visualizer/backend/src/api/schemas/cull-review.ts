@@ -80,6 +80,41 @@ export const CullReviewSummaryResponse = z
   .strict()
   .openapi('CullReviewSummaryResponse');
 
+export const QualityBucketCounts = z
+  .object({
+    selected: z.number().int(),
+    highlights: z.number().int(),
+    duplicates: z.number().int(),
+    blurred: z.number().int(),
+    closed_eyes: z.number().int(),
+    maybe: z.number().int(),
+    unrated: z.number().int(),
+  })
+  .strict()
+  .openapi('QualityBucketCounts');
+
+export const CullQualitySummaryResponse = z
+  .object({
+    last_run: z
+      .object({
+        run_id: z.number().int(),
+        job_id: z.string().nullable(),
+        finished_at: z.string().nullable(),
+        total: z.number().int(),
+        skipped: z.number().int(),
+        median_lap: z.number().nullable(),
+        blur_cut: z.number().nullable(),
+        soft_cut: z.number().nullable(),
+        duplicate_groups: z.number().int(),
+        selected_count: z.number().int(),
+      })
+      .strict()
+      .nullable(),
+    counts: QualityBucketCounts,
+  })
+  .strict()
+  .openapi('CullQualitySummaryResponse');
+
 export const ForecastByQuestion = z
   .object({
     name: z.string().openapi({ description: "The question's perspective's name, else the question's own" }),

@@ -726,6 +726,9 @@ export interface paths {
                     folder?: string;
                     include_signals?: "true";
                     sort_by_signal?: "cull";
+                    include_quality?: "true";
+                    cull_bucket?: "selected" | "highlights" | "duplicates" | "blurred" | "closed_eyes" | "maybe" | "unrated";
+                    sort_by_quality?: "true";
                 };
                 header?: never;
                 path?: never;
@@ -800,6 +803,9 @@ export interface paths {
                     folder?: string;
                     include_signals?: "true";
                     sort_by_signal?: "cull";
+                    include_quality?: "true";
+                    cull_bucket?: "selected" | "highlights" | "duplicates" | "blurred" | "closed_eyes" | "maybe" | "unrated";
+                    sort_by_quality?: "true";
                 };
                 header?: never;
                 path?: never;
@@ -3107,6 +3113,50 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["CullReviewSummaryResponse"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cull/quality": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The latest Cull quality run and the bucket counts of the current outcomes */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CullQualitySummaryResponse"];
                     };
                 };
                 /** @description Unprocessable Content */
@@ -8248,6 +8298,7 @@ export interface components {
             decided_by_signal_threshold?: number | null;
             catalog_missing_since?: string | null;
             signals?: components["schemas"]["SignalReadoutResponse"];
+            quality?: components["schemas"]["QualityOutcomeResponse"];
         };
         CatalogPick: -1 | 0 | 1 | null;
         SignalReadoutResponse: {
@@ -8285,6 +8336,29 @@ export interface components {
                 dominant_prob?: number | null;
             };
             rank?: number | null;
+        } | null;
+        QualityOutcomeResponse: {
+            image_key: string;
+            /** @enum {string} */
+            bucket: "selected" | "highlights" | "duplicates" | "blurred" | "closed_eyes" | "maybe" | "unrated";
+            score: number;
+            rating: number;
+            label: string | null;
+            keywords: string[];
+            flags: {
+                blurred: boolean;
+                soft: boolean;
+                highlights: boolean;
+                closedEyes: boolean;
+            };
+            /** @enum {string} */
+            sharpness: "blur" | "soft" | "sharp";
+            duplicate_group_id: string | null;
+            duplicate_rank: number | null;
+            duplicate_best: boolean;
+            duplicate_group_size: number | null;
+            reasons: string[];
+            computed_at: string;
         } | null;
         CatalogSimilarResponse: {
             images: components["schemas"]["CatalogImage"][];
@@ -8794,6 +8868,30 @@ export interface components {
                 score_forecast: number;
             };
             last_checked_at: string | null;
+        };
+        CullQualitySummaryResponse: {
+            last_run: {
+                run_id: number;
+                job_id: string | null;
+                finished_at: string | null;
+                total: number;
+                skipped: number;
+                median_lap: number | null;
+                blur_cut: number | null;
+                soft_cut: number | null;
+                duplicate_groups: number;
+                selected_count: number;
+            } | null;
+            counts: components["schemas"]["QualityBucketCounts"];
+        };
+        QualityBucketCounts: {
+            selected: number;
+            highlights: number;
+            duplicates: number;
+            blurred: number;
+            closed_eyes: number;
+            maybe: number;
+            unrated: number;
         };
         CullReviewListResponse: {
             data: components["schemas"]["CullReviewRow"][];

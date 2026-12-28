@@ -24,6 +24,8 @@ import { getBestCurrentCatalogScore } from '../../db/library/catalog-best-score.
 import { getImageDescription } from '../../db/library/descriptions.js';
 import { getCurrentScoresForImage } from '../../db/library/scores.js';
 import { loadSignalReadouts } from '../../db/library/signal-readouts.js';
+import { loadQualityResults } from '../../db/library/cull-quality.js';
+import { qualityOutcomeApiShape } from '../quality-shape.js';
 import {
   getCatalogSimilarityGroupsPaginated,
   getSimilarityCandidatesForGroup,
@@ -171,6 +173,8 @@ function listCatalogImages(c: Parameters<Parameters<typeof catalogRoutes.openapi
     strongestForRaw,
     includeSignals,
     sortBySignal,
+    includeQuality,
+    sortByQuality,
     limitRaw,
     offsetRaw,
     runId,
@@ -217,6 +221,7 @@ function listCatalogImages(c: Parameters<Parameters<typeof catalogRoutes.openapi
       keysIn,
       orderByKeys: keysIn,
       sortByCull: sortBySignal === 'cull',
+      sortByQuality,
       scorePerspective: sp.slug,
       sortByScore,
       sortByDate,
@@ -227,12 +232,17 @@ function listCatalogImages(c: Parameters<Parameters<typeof catalogRoutes.openapi
     const manualKeys = batchCullManuallySent(db, rowKeys);
     const decisions = loadPhotoDecisions(db, rowKeys);
     const signals = includeSignals ? loadSignalReadouts(db, rowKeys) : null;
-    const images = rowsToCatalogApiImages(rows).map((img) => ({
-      ...img,
-      cull_manually_sent: manualKeys.has(img.key),
-      ...decisions.get(img.key),
-      ...(signals ? { signals: signals.get(img.key) ?? null } : {}),
-    }));
+    const quality = includeQuality ? loadQualityResults(db, rowKeys) : null;
+    const images = rowsToCatalogApiImages(rows).map((img) => {
+      const q = quality?.get(img.key);
+      return {
+        ...img,
+        cull_manually_sent: manualKeys.has(img.key),
+        ...decisions.get(img.key),
+        ...(signals ? { signals: signals.get(img.key) ?? null } : {}),
+        ...(quality ? { quality: q ? qualityOutcomeApiShape(q) : null } : {}),
+      };
+    });
     return c.json({ total, images }, 200);
   } catch (e) {
     // Only the caller-error case is caught; anything else reaches the app's 500

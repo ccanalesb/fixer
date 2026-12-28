@@ -15,6 +15,7 @@ import { readCurrentStages } from '../cull/stages.js';
 import { getCurrentPipelineSetting } from '../db/library/cull-pipeline.js';
 import { getCullVerdict } from '../db/library/cull-verdicts.js';
 import { getCullReviewSummary, listCullReviewPhotos } from '../db/library/cull-review.js';
+import { countQualityByBucket, getLatestQualityRun } from '../db/library/cull-quality.js';
 import { loadCurrentStageAnswers, loadStageAnswersAt } from '../db/library/cull-stages.js';
 import { getForecastQuestions } from '../db/library/score-forecast-questions.js';
 import { listPerspectives } from '../db/library/scores.js';
@@ -47,6 +48,7 @@ import { createOpenApiApp } from './openapi.js';
 import { jsonBody, redirectToTrailingSlash, withValidationError } from './route-helpers.js';
 import { ErrorBody } from './schemas/errors.js';
 import {
+  CullQualitySummaryResponse,
   CullReviewDetail,
   CullReviewListResponse,
   CullReviewSummaryResponse,
@@ -116,6 +118,40 @@ const summaryRoute = createRoute({
 cullReviewRoutes.openapi(summaryRoute, (c) => {
   const db = c.get('libraryDb');
   return c.json(getCullReviewSummary(db), 200);
+});
+
+const qualitySummaryRoute = createRoute({
+  method: 'get',
+  path: '/cull/quality',
+  tags: ['cull'],
+  responses: withValidationError({
+    200: { description: 'The latest Cull quality run and the bucket counts of the current outcomes', content: jsonBody(CullQualitySummaryResponse) },
+  }),
+});
+
+cullReviewRoutes.openapi(qualitySummaryRoute, (c) => {
+  const db = c.get('libraryDb');
+  const run = getLatestQualityRun(db);
+  return c.json(
+    {
+      last_run: run
+        ? {
+            run_id: run.run_id,
+            job_id: run.job_id,
+            finished_at: run.finished_at,
+            total: run.total,
+            skipped: run.skipped,
+            median_lap: run.median_lap,
+            blur_cut: run.blur_cut,
+            soft_cut: run.soft_cut,
+            duplicate_groups: run.duplicate_groups,
+            selected_count: run.selected_count,
+          }
+        : null,
+      counts: countQualityByBucket(db),
+    },
+    200,
+  );
 });
 
 const listRoute = createRoute({

@@ -24,28 +24,31 @@ export const DECIDE_ROUTE = '/decide'
 export const DESCRIBE_ROUTE = '/describe'
 export const DELIVER_ROUTE = '/deliver'
 
-// Module pages (ADR-0024). Decide, Describe and Deliver are the shipped surfaces
-// relabelled as entry points; Cull is a placeholder until the local signal layer lands.
+// Module pages (ADR-0024): one entry per pipeline module.
 export const CULL_PAGE_LEAD =
-  'The local, offline quality layer. Sharpness, faces+pose and eye state are live; ranking lands next.'
+  'The local, offline quality layer. Select photos and run Cull to score them, cut blurred shots, group duplicates and pick the keepers.'
 
-// Cull module — shoot type and per-signal controls (ADR-0024 module shell).
-export const CULL_SHOOT_TYPE_LABEL = 'Shoot type'
-export const CULL_SHOOT_TYPE_HELP = 'Fills the starting point for the three set-aside signals; change any one.'
-export const CULL_SIGNALS_HEADING = 'Signals (local, on this Mac)'
-export const CULL_RUN_ACTION = (n: number) => `Run Cull on ${n.toLocaleString('en-US')}`
-export const CULL_RUN_SELECT_FIRST = 'Select photos to run Cull'
-export const CULL_RUN_QUEUED = 'Run queued — watch Activity.'
-
-// Cull gallery — the per-photo signal tags (ADR-0024): each tile shows the signal that
-// matters to culling, not the generic decision. Ranking annotates keepers; the filter
-// signals annotate only their failure edge (a sharp, frontal, open-eyed photo is unmarked).
-export const CULL_SIGNAL_RANK = (n: number) => `#${n}`
-export const CULL_SIGNAL_BLURRED = 'Blurred'
-export const CULL_SIGNAL_SOFT = 'Soft'
-export const CULL_SIGNAL_CLOSED_EYES = 'Closed eyes'
-export const CULL_SIGNAL_FACE_TURNED = 'Face turned'
-export const CULL_SIGNAL_AESTHETICS = (score: number) => score.toFixed(1)
+// Cull quality pass — buckets, the gallery's filter/badges and the run panel (ADR-0024 Cull module).
+export const CULL_FILTER_BUCKET = 'Cull pick'
+export const CULL_BUCKET_ALL = 'Any'
+export const CULL_BUCKET_SELECTED = 'Selected'
+export const CULL_BUCKET_HIGHLIGHTS = 'Highlights'
+export const CULL_BUCKET_MAYBE = 'Maybe'
+export const CULL_BUCKET_DUPLICATES = 'Duplicates'
+export const CULL_BUCKET_BLURRED = 'Blurred'
+export const CULL_BUCKET_CLOSED_EYES = 'Closed eyes'
+export const CULL_BUCKET_UNRATED = 'Unrated'
+export const CULL_BUCKET_SOFT = 'Soft'
+export const CULL_BUCKET_DUPLICATE_RANK = (rank: number, size: number) => `#${rank} of ${size}`
+export const CULL_BUCKET_SCORE = (score: number) => `${score.toFixed(1)}`
+export const CULL_QUALITY_PANEL = 'Cull picks'
+export const CULL_QUALITY_RUN_ACTION = (n: number) => `Cull ${n.toLocaleString('en-US')} selected`
+export const CULL_QUALITY_RUN_SELECT_FIRST = 'Select photos to cull'
+export const CULL_QUALITY_RUN_QUEUED = 'Cull queued — watch Activity.'
+export const CULL_QUALITY_NO_RUN = 'No Cull run yet. Select photos and run Cull.'
+export const CULL_QUALITY_LAST_RUN = (total: number) => `Last run: ${total.toLocaleString('en-US')} photos`
+export const CULL_QUALITY_CUTS = (blur: number, soft: number) => `Blur under ${blur.toFixed(1)} · soft under ${soft.toFixed(1)}`
+export const CULL_QUALITY_DUPLICATES = (groups: number) => `Duplicate groups: ${groups}`
 
 // Decide module — the culling controls the prototype puts in the left panel (ADR-0024).
 export const DECIDE_PANEL_PROFILE = 'Decide profile'

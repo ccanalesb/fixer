@@ -59,6 +59,31 @@ export const SignalReadoutResponse = z
   })
   .openapi('SignalReadoutResponse');
 
+/** Per-photo outcome of the Cull quality pass, attached to a catalog row only when the list asked for it. */
+export const QualityOutcomeResponse = z
+  .object({
+    image_key: z.string(),
+    bucket: z.enum(['selected', 'highlights', 'duplicates', 'blurred', 'closed_eyes', 'maybe', 'unrated']),
+    score: z.number(),
+    rating: z.int(),
+    label: z.string().nullable(),
+    keywords: z.array(z.string()),
+    flags: z.object({
+      blurred: z.boolean(),
+      soft: z.boolean(),
+      highlights: z.boolean(),
+      closedEyes: z.boolean(),
+    }),
+    sharpness: z.enum(['blur', 'soft', 'sharp']),
+    duplicate_group_id: z.string().nullable(),
+    duplicate_rank: z.int().nullable(),
+    duplicate_best: z.boolean(),
+    duplicate_group_size: z.int().nullable(),
+    reasons: z.array(z.string()),
+    computed_at: z.string(),
+  })
+  .openapi('QualityOutcomeResponse');
+
 /** Catalog list / search row shape (`queryCatalogImages` plus API transforms). */
 export const CatalogImage = z
   .object({
@@ -120,6 +145,8 @@ export const CatalogImage = z
     catalog_missing_since: z.string().nullish(),
     /** Local-signal readouts; present only when the list asked for `include_signals`. */
     signals: SignalReadoutResponse.nullish(),
+    /** The Cull quality pass outcome; present only when the list asked for `include_quality`. */
+    quality: QualityOutcomeResponse.nullish(),
   })
   .strict()
   .openapi('CatalogImage');
@@ -152,6 +179,12 @@ export const CatalogListQuery = z
     include_signals: z.enum(['true']).optional(),
     /** Order photos by the Cull entry order (never-culled first, then set aside, then kept). */
     sort_by_signal: z.enum(['cull']).optional(),
+    /** Attach the Cull quality pass outcome to each row (the Cull gallery). */
+    include_quality: z.enum(['true']).optional(),
+    /** Only photos the quality pass put in this bucket. */
+    cull_bucket: z.enum(['selected', 'highlights', 'duplicates', 'blurred', 'closed_eyes', 'maybe', 'unrated']).optional(),
+    /** Order photos by their quality score, highest first. */
+    sort_by_quality: z.enum(['true']).optional(),
   })
   .passthrough()
   .openapi('CatalogListQuery');

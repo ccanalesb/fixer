@@ -1,0 +1,364 @@
+/**
+ * The deterministic quality cull: adaptive blur/soft cuts from the album's own focus median, a composite
+ * technical score (sharpness, exposure, colour, contrast, with a clipping penalty), duplicate grouping on
+ * difference hash + appearance descriptor + capture time, and the bucket assignment that follows from
+ * them (duplicates, closed eyes, blurred, highlights, selected, maybe, unrated) with its star/colour-label/
+ * keyword mapping.
+ *
+ * Pure: takes analysed assets in album order and returns the per-photo outcome and the run's summary.
+ * Album order is part of the input — ties in a score or in a duplicate group keep that order.
+ */
+import { scoreExposure, SHARPNESS, type QualityAnalysis, type SharpnessScore } from './analysis.js';
+
+export type Bucket = 'selected' | 'highlights' | 'duplicates' | 'blurred' | 'closed_eyes' | 'maybe' | 'unrated';
+export type ColorLabel = 'Red' | 'Yellow' | 'Green' | 'Blue' | 'Purple' | null;
+
+export type ThresholdOptout = 'extreme' | 'few' | 'standard' | 'more';
+
+export interface BucketMapping {
+  stars: number;
+  label: ColorLabel;
+  keyword: string | null;
+  should_run: boolean;
+}
+
+export type StarColorMapping = Record<Bucket, BucketMapping>;
+
+export interface CullPreferences {
+  category: string;
+  ai_threshold: ThresholdOptout;
+  /** Target share (1..99) of eligible frames to select. */
+  ai_threshold_c2t: number;
+  star_color_mapping: StarColorMapping;
+}
+
+export const AUTO_CULL_C2T_DEFAULTS = { DEFAULT: 25, MIN: 1, MAX: 99 } as const;
+
+export function defaultStarColorMapping(): StarColorMapping {
+  return {
+    selected: { stars: 5, label: 'Green', keyword: 'selected', should_run: true },
+    highlights: { stars: 5, label: 'Blue', keyword: 'highlights', should_run: true },
+    duplicates: { stars: 3, label: 'Yellow', keyword: 'duplicates', should_run: true },
+    blurred: { stars: 2, label: 'Red', keyword: 'blurred', should_run: true },
+    closed_eyes: { stars: 1, label: 'Purple', keyword: 'closed_eyes', should_run: true },
+    unrated: { stars: 0, label: null, keyword: 'unrated', should_run: true },
+    maybe: { stars: 4, label: 'Blue', keyword: 'maybe', should_run: true },
+  };
+}
+
+export function defaultCullPreferences(): CullPreferences {
+  return {
+    category: 'none',
+    ai_threshold: 'standard',
+    ai_threshold_c2t: AUTO_CULL_C2T_DEFAULTS.DEFAULT,
+    star_color_mapping: defaultStarColorMapping(),
+  };
+}
+
+const clamp = (v: number, a = 0, b = 1): number => Math.min(b, Math.max(a, v));
+
+export interface CullAsset {
+  key: string;
+  analysis: QualityAnalysis;
+  /** EXIF `DateTimeOriginal` of the capture (`YYYY:MM:DD HH:MM:SS`), or null when unknown. */
+  dateTimeOriginal: string | null;
+  closedEyes: boolean;
+}
+
+export interface AssetOutcome {
+  key: string;
+  rating: number;
+  label: ColorLabel;
+  keywords: string[];
+  selected: boolean;
+  flags: { blurred: boolean; soft: boolean; highlights: boolean; closedEyes: boolean };
+  sharpnessScore: SharpnessScore;
+  score: number;
+  duplicateGroupId: string | null;
+  duplicateRank: number | null;
+  duplicateBest: boolean;
+  duplicateGroupSize: number | null;
+  bucket: Bucket;
+  reasons: string[];
+}
+
+export interface CullThresholds {
+  blur: number;
+  soft: number;
+}
+
+export interface CullOutcome {
+  prefs: CullPreferences;
+  thresholds: CullThresholds;
+  duplicateGroupCount: number;
+  selectedCount: number;
+  assets: AssetOutcome[];
+}
+
+function hamming(aHex: string, bHex: string): number {
+  let x = BigInt('0x' + aHex) ^ BigInt('0x' + bHex);
+  let c = 0;
+  while (x) {
+    x &= x - 1n;
+    c++;
+  }
+  return c;
+}
+
+function cosine(a: readonly number[], b: readonly number[]): number {
+  if (!a || !b || a.length !== b.length) return 0;
+  let dot = 0;
+  let na = 0;
+  let nb = 0;
+  for (let i = 0; i < a.length; i++) {
+    dot += a[i]! * b[i]!;
+    na += a[i]! * a[i]!;
+    nb += b[i]! * b[i]!;
+  }
+  return na && nb ? dot / (Math.sqrt(na) * Math.sqrt(nb)) : 0;
+}
+
+/** Per-shoot-category weights of the composite technical score. */
+function categoryWeights(category: string): { sharpness: number; exposure: number; color: number; contrast: number } {
+  switch (category) {
+    case 'sports_photography':
+      return { sharpness: 0.62, exposure: 0.22, color: 0.06, contrast: 0.1 };
+    case 'portrait_headshots':
+    case 'school_portraits':
+    case 'boudoir_photography':
+    case 'newborn_photography':
+      return { sharpness: 0.46, exposure: 0.34, color: 0.08, contrast: 0.12 };
+    case 'weddings':
+    case 'engagements':
+    case 'family_portraits':
+    case 'school_events':
+      return { sharpness: 0.48, exposure: 0.32, color: 0.1, contrast: 0.1 };
+    default:
+      return { sharpness: 0.5, exposure: 0.3, color: 0.1, contrast: 0.1 };
+  }
+}
+
+/**
+ * Adaptive blur and soft cuts from the album's Laplacian median: the upper median (no interpolation),
+ * scaled and clamped so a sharp album does not flag normal photos and a soft album still flags its worst.
+ */
+export function computeBlurThresholds(analyses: readonly { laplacian: number }[]): CullThresholds {
+  const laps = analyses
+    .map((a) => a.laplacian ?? 0)
+    .filter((v) => Number.isFinite(v))
+    .sort((x, y) => x - y);
+  if (!laps.length) return { blur: 20, soft: 45 };
+  const median = laps[Math.floor(laps.length / 2)]!;
+  const blur = clamp(median * 0.42, 10, 36);
+  const soft = clamp(median * 0.68, 26, 62);
+  return { blur, soft };
+}
+
+/** 0..100 composite technical score; highlight clipping also costs a little. */
+export function scoreAsset(analysis: QualityAnalysis, category = 'none'): number {
+  const w = categoryWeights(category);
+  const sharpNorm = clamp((analysis.sharpness ?? 0) / 100);
+  const expNorm = clamp((scoreExposure(analysis) ?? 0) / 100);
+  const colorNorm = clamp((analysis.colorfulness ?? 0) / 70);
+  const contrastNorm = clamp((analysis.stdLuma ?? 0) / 70);
+  let score = 100 * (w.sharpness * sharpNorm + w.exposure * expNorm + w.color * colorNorm + w.contrast * contrastNorm);
+  score -= Math.min(10, (analysis.highlightClip ?? 0) * 200);
+  return Math.round(clamp(score, 0, 100) * 10) / 10;
+}
+
+/** Whether a photo's highlight clipping marks it as blown highlights. */
+export function isHighlightClipped(a: Pick<QualityAnalysis, 'highlightClip' | 'p95'>): boolean {
+  return a.highlightClip >= 0.02 || (a.highlightClip >= 0.006 && (a.p95 ?? 0) >= 250);
+}
+
+/** Epoch milliseconds of a `YYYY:MM:DD HH:MM:SS` capture time, or null. */
+function captureTimeMs(exifDateTime: string | null): number | null {
+  if (!exifDateTime) return null;
+  return Date.parse(exifDateTime.replace(/^(\d{4}):(\d{2}):(\d{2})/, '$1-$2-$3'));
+}
+
+const DUP_HAMMING_MAX = 10;
+const DUP_COSINE_MIN = 0.9;
+const DUP_TIME_WINDOW_MS = 20_000;
+
+/**
+ * Run the quality cull over `assets` in album order. Returns the thresholds, the duplicate group count,
+ * the selected count, and each asset's outcome in the same order.
+ */
+export function runQualityCull(assets: readonly CullAsset[], prefsInput: Partial<CullPreferences> = {}): CullOutcome {
+  const prefs: CullPreferences = {
+    ...defaultCullPreferences(),
+    ...prefsInput,
+    star_color_mapping: { ...defaultStarColorMapping(), ...(prefsInput.star_color_mapping ?? {}) },
+  };
+  const mapping = { ...defaultStarColorMapping(), ...(prefsInput.star_color_mapping ?? {}) };
+  const category = prefs.category || 'none';
+  const thresholds = computeBlurThresholds(assets.map((a) => a.analysis));
+
+  // 1. Per-asset flags, sharpness class and composite score.
+  const out: AssetOutcome[] = assets.map((asset) => {
+    const a = asset.analysis;
+    const lap = a.laplacian ?? 0;
+    const blurred = lap < thresholds.blur;
+    const soft = !blurred && lap < thresholds.soft;
+    const sharpnessScore: SharpnessScore = blurred ? SHARPNESS.BLUR : soft ? SHARPNESS.SOFT : SHARPNESS.SHARP;
+    const highlightClip = a.highlightClip ?? 0;
+    const highlights = isHighlightClipped(a);
+    const closedEyes = Boolean(asset.closedEyes);
+    const score = scoreAsset(a, category);
+    const reasons: string[] = [];
+    if (blurred) {
+      reasons.push(
+        `blur: Laplacian ${lap.toFixed(1)} < ${thresholds.blur.toFixed(1)} (album median ${thresholds.blur / 0.42 >= 10 && thresholds.blur / 0.42 <= 36 ? thresholds.blur / 0.42 : 'clamped'})`,
+      );
+    }
+    if (soft) reasons.push(`soft focus: Laplacian ${lap.toFixed(1)} < ${thresholds.soft.toFixed(1)}`);
+    if (highlights) reasons.push(`highlights: ${(highlightClip * 100).toFixed(2)}% clipped whites`);
+    reasons.push(`score ${score}: sharpness ${a.sharpness ?? 0}, exposure ${scoreExposure(a)}, color ${a.colorfulness?.toFixed?.(1) ?? 0}`);
+    return {
+      key: asset.key,
+      rating: 0,
+      label: null,
+      keywords: [],
+      selected: false,
+      flags: { blurred, soft, highlights, closedEyes },
+      sharpnessScore,
+      score,
+      duplicateGroupId: null,
+      duplicateRank: null,
+      duplicateBest: false,
+      duplicateGroupSize: null,
+      bucket: 'unrated',
+      reasons,
+    };
+  });
+
+  // 2. Duplicate grouping: union-find over close appearance, capture time narrowing the looser match.
+  const parent = assets.map((_, i) => i);
+  const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i]!)));
+  const union = (i: number, j: number): void => {
+    const a = find(i);
+    const b = find(j);
+    if (a !== b) parent[b] = a;
+  };
+  const times = assets.map((a) => captureTimeMs(a.dateTimeOriginal));
+  for (let i = 0; i < assets.length; i++) {
+    for (let j = i + 1; j < assets.length; j++) {
+      const da = assets[i]!.analysis;
+      const db = assets[j]!.analysis;
+      if (!da || !db) continue;
+      if (da.workingWidth && db.workingWidth && da.workingWidth !== db.workingWidth) {
+        // Different aspect ratios are rarely true duplicate frames.
+        const arA = da.workingWidth / da.workingHeight;
+        const arB = db.workingWidth / db.workingHeight;
+        if (Math.abs(arA - arB) > 0.08) continue;
+      }
+      const hd = hamming(da.dhash, db.dhash);
+      const sim = cosine(da.descriptor, db.descriptor);
+      const tA = times[i]!;
+      const tB = times[j]!;
+      const timeOk = tA && tB ? Math.abs(tA - tB) <= DUP_TIME_WINDOW_MS : true;
+      const veryCloseAppearance = hd <= 6 && sim >= 0.96;
+      const closeAppearance = hd <= DUP_HAMMING_MAX && sim >= DUP_COSINE_MIN;
+      if ((timeOk && closeAppearance) || veryCloseAppearance) union(i, j);
+    }
+  }
+  const groups = new Map<number, number[]>();
+  assets.forEach((_, i) => {
+    const root = find(i);
+    if (!groups.has(root)) groups.set(root, []);
+    groups.get(root)!.push(i);
+  });
+  let groupCounter = 0;
+  for (const memberIdx of groups.values()) {
+    if (memberIdx.length < 2) continue;
+    groupCounter++;
+    const gid = `dup-${groupCounter}`;
+    const rankedIdx = [...memberIdx].sort((x, y) => out[y]!.score - out[x]!.score);
+    rankedIdx.forEach((idx, rank) => {
+      const c = out[idx]!;
+      c.duplicateGroupId = gid;
+      c.duplicateRank = rank + 1;
+      c.duplicateBest = rank === 0;
+      c.duplicateGroupSize = memberIdx.length;
+      if (rank === 0) c.reasons.push(`duplicate group ${gid}: best of ${memberIdx.length} (rank 1)`);
+      else c.reasons.push(`duplicate group ${gid}: ranked ${rank + 1} of ${memberIdx.length}`);
+    });
+  }
+
+  // 3. Buckets + automated selection.
+  const applyBucket = (asset: AssetOutcome, bucket: Bucket): void => {
+    const m = mapping[bucket];
+    if (!m) return;
+    if (m.should_run !== false) {
+      if (typeof m.stars === 'number') asset.rating = m.stars;
+      if (m.label !== undefined) asset.label = m.label;
+      if (m.keyword && !asset.keywords.includes(m.keyword)) asset.keywords.push(m.keyword);
+    }
+    asset.bucket = bucket;
+  };
+
+  for (const c of out) {
+    if (c.duplicateGroupId) {
+      applyBucket(c, 'duplicates');
+      if (!c.duplicateBest && mapping.duplicates.label) c.label = mapping.duplicates.label;
+      c.reasons.push('bucket: duplicates');
+    }
+    if (c.flags.closedEyes) {
+      applyBucket(c, 'closed_eyes');
+      c.reasons.push('bucket: closed_eyes');
+    }
+    if (c.flags.blurred) {
+      applyBucket(c, 'blurred');
+      c.reasons.push('bucket: blurred');
+    } else if (c.flags.highlights) {
+      applyBucket(c, 'highlights');
+      c.reasons.push('bucket: highlights');
+    }
+  }
+
+  const pct = clamp(
+    Number(prefs.ai_threshold_c2t) || AUTO_CULL_C2T_DEFAULTS.DEFAULT,
+    AUTO_CULL_C2T_DEFAULTS.MIN,
+    AUTO_CULL_C2T_DEFAULTS.MAX,
+  );
+  const optout = (prefs.ai_threshold || 'standard').toLowerCase();
+  const multiplier = ({ extreme: 0.5, few: 0.75, standard: 1, more: 1.35 } as Record<string, number>)[optout] ?? 1;
+  const effectivePct = clamp(pct * multiplier, 1, 99);
+
+  const eligibleIdx = out
+    .map((_, i) => i)
+    .filter((i) => {
+      const c = out[i]!;
+      return !c.flags.blurred && !c.flags.closedEyes && !(c.duplicateGroupId && !c.duplicateBest);
+    });
+  const rankedIdx = [...eligibleIdx].sort((a, b) => out[b]!.score - out[a]!.score);
+  const target = Math.max(eligibleIdx.length ? 1 : 0, Math.round((rankedIdx.length * effectivePct) / 100));
+
+  rankedIdx.forEach((idx, rank) => {
+    const c = out[idx]!;
+    if (rank < target) {
+      c.selected = true;
+      c.reasons.push(
+        `selected: rank ${rank + 1}/${rankedIdx.length}, top ${effectivePct.toFixed(1)}% target (${target} of ${rankedIdx.length} eligible)`,
+      );
+      applyBucket(c, 'selected');
+    } else if (optout === 'extreme' && rank < target + Math.max(1, Math.round(rankedIdx.length * 0.15))) {
+      applyBucket(c, 'maybe');
+      c.reasons.push('bucket: maybe (borderline, extreme threshold)');
+    }
+  });
+
+  // Photos no earlier bucket claimed are unrated.
+  for (const c of out) {
+    if (!c.selected && c.bucket === 'unrated') {
+      if (mapping.unrated.should_run !== false) {
+        c.rating = mapping.unrated.stars ?? 0;
+        c.label = mapping.unrated.label ?? null;
+        c.reasons.push('bucket: unrated');
+      }
+    }
+  }
+
+  return { prefs, thresholds, duplicateGroupCount: groupCounter, selectedCount: target, assets: out };
+}

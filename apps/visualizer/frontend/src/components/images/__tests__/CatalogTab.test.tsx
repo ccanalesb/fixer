@@ -284,6 +284,62 @@ describe('CatalogTab', () => {
     expect(params).not.toHaveProperty('keyword')
   })
 
+  it('requests quality outcomes sorted by score and filters by cull pick when asked', async () => {
+    apiMocks.listCatalogMock.mockImplementation(async (params: Record<string, unknown> = {}) => {
+      if (params.limit === 0) return { images: [], total: 0 }
+      return {
+        images: [
+          {
+            ...catalogRow('picked', 1),
+            quality: {
+              image_key: 'picked',
+              bucket: 'selected',
+              score: 91.5,
+              rating: 5,
+              label: 'Green',
+              keywords: ['selected'],
+              flags: { blurred: false, soft: false, highlights: false, closedEyes: false },
+              sharpness: 'sharp',
+              duplicate_group_id: null,
+              duplicate_rank: null,
+              duplicate_best: false,
+              duplicate_group_size: null,
+              reasons: [],
+              computed_at: '2026-01-01T00:00:00+00:00',
+            },
+          },
+        ],
+        total: 1,
+      }
+    })
+
+    render(
+      <MemoryRouter>
+        <Suspense fallback={null}>
+          <CatalogTab
+            includeQuality
+            sortByQuality
+            filterKeys={['cullBucket']}
+            overlayRenderer={(image) =>
+              image.quality ? <span data-testid="quality-badge">{image.quality.bucket}</span> : null
+            }
+          />
+        </Suspense>
+      </MemoryRouter>,
+    )
+
+    await waitFor(() => {
+      expect(screen.getByTestId('quality-badge')).toHaveTextContent('selected')
+    })
+    const pageCall = apiMocks.listCatalogMock.mock.calls.find(
+      (call) => (call[0] as { limit?: number }).limit === 50,
+    )
+    expect(pageCall?.[0]).toMatchObject({ include_quality: true, sort_by_quality: true })
+    // Only the Cull pick filter shows in the Cull module's bar.
+    expect(screen.getByLabelText('Cull pick')).toBeInTheDocument()
+    expect(screen.queryByText(CATALOG_FILTER_LABEL_KEYWORD)).toBeNull()
+  })
+
   it('sends description_search in listCatalog after debounce when description search is committed', async () => {
     render(
       <MemoryRouter>

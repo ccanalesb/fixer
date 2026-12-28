@@ -80,6 +80,15 @@ import {
   PHOTOS_FILTER_DECISION,
   PHOTOS_FILTER_KEPT_BY_YOU,
   PHOTOS_FILTER_WHY,
+  CULL_FILTER_BUCKET,
+  CULL_BUCKET_ALL,
+  CULL_BUCKET_SELECTED,
+  CULL_BUCKET_HIGHLIGHTS,
+  CULL_BUCKET_MAYBE,
+  CULL_BUCKET_DUPLICATES,
+  CULL_BUCKET_BLURRED,
+  CULL_BUCKET_CLOSED_EYES,
+  CULL_BUCKET_UNRATED,
   PHOTOS_WHY_FORECAST,
   PHOTOS_WHY_PROFILE,
   PHOTOS_WHY_SIGNAL,
@@ -116,6 +125,10 @@ type CatalogTabProps = {
   includeSignals?: boolean;
   /** Order by the Cull entry order — never-culled first, then set aside, then kept. */
   sortByCull?: boolean;
+  /** Request the Cull quality pass outcome for the gallery's quality badges (the Cull gallery). */
+  includeQuality?: boolean;
+  /** Order by the Cull quality score, highest first. */
+  sortByQuality?: boolean;
   /** Restrict the filter bar to these descriptors; every module shows only its own filters. */
   filterKeys?: readonly string[];
   /** In-memory persist key for the filter state; each module keeps its own. */
@@ -138,10 +151,15 @@ const URL_FILTERS: { param: string; key: string; values?: readonly string[] }[] 
   { param: 'min_score_on_active', key: 'minScoreOnActive' },
   { param: 'burst_stack', key: 'burstStack', values: ['true'] },
   { param: 'flagged', key: 'flagged', values: ['true'] },
+  {
+    param: 'cull_bucket',
+    key: 'cullBucket',
+    values: ['selected', 'highlights', 'maybe', 'duplicates', 'blurred', 'closed_eyes', 'unrated'],
+  },
 ];
 
 /** The photo grid: every photo with its decision, the filters, and Keep / Set aside on a selection. */
-export function CatalogTab({ onPostedFilterChange, includeSignals, sortByCull, filterKeys, persistKey, overlayRenderer, footerRenderer, onSelectionChange, hideDecisionBar }: CatalogTabProps = {}) {
+export function CatalogTab({ onPostedFilterChange, includeSignals, sortByCull, includeQuality, sortByQuality, filterKeys, persistKey, overlayRenderer, footerRenderer, onSelectionChange, hideDecisionBar }: CatalogTabProps = {}) {
   const location = useLocation();
   const navigate = useNavigate();
   const page = usePageUiStore((s) => s.photosPage);
@@ -397,6 +415,22 @@ export function CatalogTab({ onPostedFilterChange, includeSignals, sortByCull, f
         ],
       },
       {
+        type: 'select',
+        key: 'cullBucket',
+        paramName: 'cull_bucket',
+        label: CULL_FILTER_BUCKET,
+        options: [
+          { value: '', label: CULL_BUCKET_ALL },
+          { value: 'selected', label: CULL_BUCKET_SELECTED },
+          { value: 'highlights', label: CULL_BUCKET_HIGHLIGHTS },
+          { value: 'maybe', label: CULL_BUCKET_MAYBE },
+          { value: 'duplicates', label: CULL_BUCKET_DUPLICATES },
+          { value: 'blurred', label: CULL_BUCKET_BLURRED },
+          { value: 'closed_eyes', label: CULL_BUCKET_CLOSED_EYES },
+          { value: 'unrated', label: CULL_BUCKET_UNRATED },
+        ],
+      },
+      {
         type: 'toggle',
         key: 'flagged',
         label: CATALOG_FILTER_LABEL_FRAME_SUBSTANCE,
@@ -461,10 +495,12 @@ export function CatalogTab({ onPostedFilterChange, includeSignals, sortByCull, f
       ...(folderFromUrl ? { folder: folderFromUrl } : {}),
       ...(includeSignals ? { include_signals: true } : {}),
       ...(sortByCull ? { sort_by_signal: 'cull' as const } : {}),
+      ...(includeQuality ? { include_quality: true } : {}),
+      ...(sortByQuality ? { sort_by_quality: true } : {}),
       limit: LIMIT,
       offset: (page - 1) * LIMIT,
     }),
-    [page, toQueryParams, rediscoverList, folderFromUrl, includeSignals, sortByCull],
+    [page, toQueryParams, rediscoverList, folderFromUrl, includeSignals, sortByCull, includeQuality, sortByQuality],
   );
 
   const listQueryKey = useMemo(
@@ -510,6 +546,7 @@ export function CatalogTab({ onPostedFilterChange, includeSignals, sortByCull, f
     filterValues.minScoreOnActive,
     filterValues.burstStack,
     filterValues.flagged,
+    filterValues.cullBucket,
     filterValues.sortByScore,
     filterValues.sortByDate,
     rediscoverList,

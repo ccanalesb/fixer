@@ -64,6 +64,8 @@ export interface CatalogImageFilters {
   onlyKeys?: readonly string[] | null;
   /** Only these photos: a named list such as Worth showing, resolved to its keys. */
   keysIn?: readonly string[] | null;
+  /** Only photos the Cull quality pass put in this bucket. */
+  cullBucket?: string | null;
 }
 
 /**
@@ -95,6 +97,10 @@ export function appendQueryCatalogImageFilters(
     bindings.push(f.decision);
   }
   if (f.why) clauses.push(decisionWhySql('i.key', f.why));
+  if (f.cullBucket) {
+    clauses.push('EXISTS (SELECT 1 FROM cull_quality_results cq WHERE cq.image_key = i.key AND cq.bucket = ?)');
+    bindings.push(f.cullBucket);
+  }
   if (f.keptByYou === true) clauses.push(keptByYouSql('i.key'));
   else if (f.keptByYou === false) clauses.push(`NOT ${keptByYouSql('i.key')}`);
   if (f.onlyKeys) {

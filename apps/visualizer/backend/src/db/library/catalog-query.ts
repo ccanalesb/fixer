@@ -85,6 +85,8 @@ export interface QueryCatalogImagesOptions extends CatalogImageFilters {
   orderByKeys?: readonly string[] | null;
   /** The Cull entry order: never-culled first, then set aside, then kept. */
   sortByCull?: boolean | null;
+  /** Highest quality score first; photos with no quality outcome sort last. */
+  sortByQuality?: boolean | null;
   limit?: number;
   offset?: number;
 }
@@ -180,7 +182,11 @@ export function queryCatalogImages(
   let orderSql: string;
   const orderBindings: Binding[] = [];
   const rankKeys = opts.orderByKeys ?? [];
-  if (opts.sortByCull === true) {
+  if (opts.sortByQuality === true) {
+    orderSql =
+      'ORDER BY (NOT EXISTS (SELECT 1 FROM cull_quality_results cq WHERE cq.image_key = i.key)) ASC, ' +
+      '(SELECT cq.score FROM cull_quality_results cq WHERE cq.image_key = i.key) DESC, ' + dateTiebreaker;
+  } else if (opts.sortByCull === true) {
     // The Cull entry order: never-culled first, then set aside, then kept — the photos the
     // photographer still has to judge come to the top. Date is the tiebreaker within each group.
     const decision = photoDecisionSql('i.key');

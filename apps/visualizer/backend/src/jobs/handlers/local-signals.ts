@@ -34,6 +34,7 @@ import {
 } from './common.js';
 import { noteRunPhotos } from './run-scope.js';
 import { classifyPath } from './path-diagnostics.js';
+import { runQualityCullOverKeys } from '../../cull/quality/run.js';
 
 export interface LocalSignalDetectionResult {
   frame_substance: boolean;
@@ -150,8 +151,8 @@ const PREPARED_PROGRESS_EVERY = 25;
  * A selection-scoped run works on a handful of photos the photographer just picked, so it prepares
  * those previews itself instead of asking the processor for the whole catalog's cache. A photo whose
  * preview cannot be built is logged and left for the detectors to skip, the way a path that is down
- * is skipped elsewhere; it does not fail the whole run. Returns how many of the keys now have a
- * preview; the detectors read the same `vision_cache` rows afterward.
+ * is skipped elsewhere; it does not fail the whole run. Returns the keys that now have a preview and
+ * where it is; the detectors read the same `vision_cache` rows afterward.
  */
 async function ensureSelectedPreviews(
   db: Db,
@@ -159,15 +160,15 @@ async function ensureSelectedPreviews(
   log: (message: string, level: 'info' | 'warning') => void,
   onProgress: (done: number, total: number) => void,
   isCancelled: () => boolean,
-): Promise<number> {
-  let ready = 0;
+): Promise<Map<string, string>> {
+  const previews = new Map<string, string>();
   let failed = 0;
   const total = keys.length;
   for (const [i, key] of keys.entries()) {
-    if (isCancelled()) return ready;
+    if (isCancelled()) return previews;
     try {
       const { path } = await classifyPath(db, key);
-      if (path !== null) ready += 1;
+      if (path !== null) previews.set(key, path);
       else failed += 1;
     } catch (e) {
       failed += 1;
@@ -179,7 +180,7 @@ async function ensureSelectedPreviews(
   if (failed > 0) {
     log(`[local-signals] ${failed}/${total} previews could not be built; those photos are measured without one`, 'warning');
   }
-  return ready;
+  return previews;
 }
 
 export const BATCH_CULL_LOCAL_SIGNALS_JOB_TYPE = 'batch_cull_local_signals';
@@ -253,9 +254,10 @@ async function redecideLocalSignals(
 }
 
 /**
- * `batch_cull_local_signals` — the Cull module's run: measure the enabled filter signals over the selected
- * photos, then decide those photos from the fresh signal rows and their stored stage answers. No System One
- * model, no endpoint; the three filter signals are the only things this job measures or reads as new.
+ * `batch_cull_local_signals` — the Cull module's run: prepare the selected photos' previews, run the
+ * deterministic quality cull over them (adaptive blur cuts, composite score, duplicate groups, buckets),
+ * then measure the enabled filter signals and decide those photos from the fresh signal rows and their
+ * stored stage answers. No System One model, no endpoint.
  */
 export async function handleBatchCullLocalSignals(
   runner: JobRunner,
@@ -273,6 +275,7 @@ export async function handleBatchCullLocalSignals(
           total: 0,
           measured: { frame_substance: false, faces_pose: false, eye_state: false },
           ...emptyVerdictTally(),
+          quality: null,
         });
         return;
       }
@@ -289,7 +292,7 @@ export async function handleBatchCullLocalSignals(
       // The selection is a handful of photos, so prepare their previews here instead of asking the
       // processor for the whole catalog's cache (which would embed thousands of unrelated photos).
       runner.updateProgress(jobId, 1, 'Preparing your photos');
-      await ensureSelectedPreviews(
+      const previews = await ensureSelectedPreviews(
         db,
         keys,
         (message, level) => runner.log(jobId, level, message),
@@ -303,12 +306,36 @@ export async function handleBatchCullLocalSignals(
         return;
       }
 
+      const quality = await runQualityCullOverKeys(db, keys, {
+        jobId,
+        previewPath: (key) => previews.get(key) ?? null,
+        progress: (pct, message) => runner.updateProgress(jobId, 3 + Math.trunc((pct * 57) / 100), message),
+        isCancelled: () => runner.isCancelled(jobId),
+      });
+      if (quality === null) {
+        runner.finalizeCancelled(jobId);
+        return;
+      }
+
       const measured = await runLocalSignalDetection(runner, jobId, db, keys, enabledFilterIds);
       if (measured === null) return; // cancelled; the handler has already finalised.
 
       const counts = await redecideLocalSignals(db, runner, jobId, keys);
       runner.clearCheckpoint(jobId);
-      runner.completeJob(jobId, { total: keys.length, measured, ...counts });
+      runner.completeJob(jobId, {
+        total: keys.length,
+        measured,
+        ...counts,
+        quality: {
+          run_id: quality.run_id,
+          total: quality.total,
+          skipped: quality.skipped,
+          thresholds: quality.thresholds,
+          duplicate_groups: quality.duplicate_groups,
+          selected_count: quality.selected_count,
+          counts: quality.counts,
+        },
+      });
     });
   } catch (e) {
     if (e instanceof LocalSignalRunCancelled) {
