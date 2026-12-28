@@ -196,7 +196,7 @@ describe('GET /api/providers/{id}/address-change-impact', () => {
       expect(res.status).toBe(200);
       const body = await json<{ photos: number; stages: { name: string }[] }>(res);
       expect(body.photos).toBe(3);
-      expect(body.stages.map((s) => s.name)).toEqual(['Culling profile']);
+      expect(body.stages.map((s) => s.name)).toEqual(['Decide profile']);
     } finally {
       delete process.env.LIBRARY_DB;
       fx.cleanup();

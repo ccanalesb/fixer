@@ -4,9 +4,10 @@ import {
   useRef,
   useState,
   useTransition,
+  type ReactNode,
 } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ImagesAPI, PerspectivesAPI } from '../../services/api';
+import { ImagesAPI, PerspectivesAPI, type CatalogImage } from '../../services/api';
 import { ImageDetailModal, ImageTile, fromCatalogListRow, modalPropsFor, useHistoryListNav } from '../image-view';
 import { Pagination } from '../ui/Pagination';
 import { TileGrid } from '../ui/TileGrid';
@@ -81,6 +82,7 @@ import {
   PHOTOS_FILTER_WHY,
   PHOTOS_WHY_FORECAST,
   PHOTOS_WHY_PROFILE,
+  PHOTOS_WHY_SIGNAL,
   PHOTOS_WHY_YOU,
   PHOTOS_LIST_STRONGEST_FOR,
   PHOTOS_LIST_WORTH_SHOWING,
@@ -110,12 +112,28 @@ const RANKED_SORT = 'ranked';
 type CatalogTabProps = {
   /** Fires when the posted / not-posted filter changes (for parent UI, e.g. Analytics cross-link). */
   onPostedFilterChange?: (posted: boolean | undefined) => void;
+  /** Request the local-signal readouts for the gallery's signal badges (the Cull gallery). */
+  includeSignals?: boolean;
+  /** Order by the Cull entry order — never-culled first, then set aside, then kept. */
+  sortByCull?: boolean;
+  /** Restrict the filter bar to these descriptors; every module shows only its own filters. */
+  filterKeys?: readonly string[];
+  /** In-memory persist key for the filter state; each module keeps its own. */
+  persistKey?: string;
+  /** Override the top-right overlay badges (default: the decision badge). */
+  overlayRenderer?: (image: CatalogImage) => ReactNode;
+  /** Override the footer line under the metadata (default: the decision reason). */
+  footerRenderer?: (image: CatalogImage) => ReactNode;
+  /** Reports the grid selection up, so a module can run over it (the Cull module's run). */
+  onSelectionChange?: (keys: readonly string[]) => void;
+  /** Hide the Keep / Set aside bar; the parent owns the selection action (the Cull module). */
+  hideDecisionBar?: boolean;
 };
 
 /** Filters a link can set in the URL, by the parameter that carries them. */
 const URL_FILTERS: { param: string; key: string; values?: readonly string[] }[] = [
   { param: 'decision', key: 'decision', values: ['kept', 'set_aside', 'not_checked'] },
-  { param: 'why', key: 'why', values: ['you', 'culling_profile', 'score_forecast'] },
+  { param: 'why', key: 'why', values: ['you', 'culling_profile', 'score_forecast', 'signal'] },
   { param: 'kept_by_you', key: 'keptByYou', values: ['true'] },
   { param: 'min_score_on_active', key: 'minScoreOnActive' },
   { param: 'burst_stack', key: 'burstStack', values: ['true'] },
@@ -123,7 +141,7 @@ const URL_FILTERS: { param: string; key: string; values?: readonly string[] }[] 
 ];
 
 /** The photo grid: every photo with its decision, the filters, and Keep / Set aside on a selection. */
-export function CatalogTab({ onPostedFilterChange }: CatalogTabProps = {}) {
+export function CatalogTab({ onPostedFilterChange, includeSignals, sortByCull, filterKeys, persistKey, overlayRenderer, footerRenderer, onSelectionChange, hideDecisionBar }: CatalogTabProps = {}) {
   const location = useLocation();
   const navigate = useNavigate();
   const page = usePageUiStore((s) => s.photosPage);
@@ -192,6 +210,7 @@ export function CatalogTab({ onPostedFilterChange }: CatalogTabProps = {}) {
           { value: 'you', label: PHOTOS_WHY_YOU },
           { value: 'culling_profile', label: PHOTOS_WHY_PROFILE },
           { value: 'score_forecast', label: PHOTOS_WHY_FORECAST },
+          { value: 'signal', label: PHOTOS_WHY_SIGNAL },
         ],
       },
       {
@@ -389,7 +408,16 @@ export function CatalogTab({ onPostedFilterChange }: CatalogTabProps = {}) {
     ];
   }, [availableMonths, scorePerspectives, catalogKind, missingCount, inRediscoverList]);
 
-  const filters = useFilters(catalogSchema, { persistKey: FILTER_PERSIST_KEYS.imagesCatalog });
+  // Each module shows only its own filters; the full schema stays the Photos/Decide baseline.
+  const visibleSchema = useMemo<FilterSchema>(() => {
+    if (!filterKeys) return catalogSchema
+    const keep = new Set(filterKeys)
+    return catalogSchema.filter((d) => keep.has(d.key))
+  }, [catalogSchema, filterKeys]);
+
+  const filters = useFilters(visibleSchema, {
+    persistKey: persistKey ?? FILTER_PERSIST_KEYS.imagesCatalog,
+  });
   const { values: filterValues, rawValues: filterRawValues, toQueryParams, activeCount, setValues } = filters;
 
   useEffect(() => {
@@ -431,10 +459,12 @@ export function CatalogTab({ onPostedFilterChange }: CatalogTabProps = {}) {
         ? { strongest_for: rediscoverList.perspectiveSlug }
         : {}),
       ...(folderFromUrl ? { folder: folderFromUrl } : {}),
+      ...(includeSignals ? { include_signals: true } : {}),
+      ...(sortByCull ? { sort_by_signal: 'cull' as const } : {}),
       limit: LIMIT,
       offset: (page - 1) * LIMIT,
     }),
-    [page, toQueryParams, rediscoverList, folderFromUrl],
+    [page, toQueryParams, rediscoverList, folderFromUrl, includeSignals, sortByCull],
   );
 
   const listQueryKey = useMemo(
@@ -544,6 +574,11 @@ export function CatalogTab({ onPostedFilterChange }: CatalogTabProps = {}) {
       return next;
     });
 
+  // A module that runs over the selection reads it here; selection changes on filters/page resets too.
+  useEffect(() => {
+    onSelectionChange?.([...selected]);
+  }, [selected, onSelectionChange]);
+
   const decide = async (to: 'keep' | 'set_aside') => {
     const keys = [...selected];
     if (keys.length === 0) return;
@@ -585,7 +620,7 @@ export function CatalogTab({ onPostedFilterChange }: CatalogTabProps = {}) {
       ) : null}
 
       <FilterBar
-        schema={catalogSchema}
+        schema={visibleSchema}
         filters={filters}
         summary={<p className="text-sm text-text-secondary">{summaryText}</p>}
         disabled={false}
@@ -675,11 +710,17 @@ export function CatalogTab({ onPostedFilterChange }: CatalogTabProps = {}) {
                     variant="grid"
                     primaryScoreSource="catalog"
                     catalogKind={catalogKind}
-                    overlayBadges={<DecisionBadge decision={image} />}
+                    overlayBadges={
+                      overlayRenderer ? overlayRenderer(image) : <DecisionBadge decision={image} />
+                    }
                     footer={
-                      <p className="truncate text-xs text-text-secondary" title={decisionReason(image)}>
-                        {decisionReason(image)}
-                      </p>
+                      footerRenderer ? (
+                        footerRenderer(image)
+                      ) : (
+                        <p className="truncate text-xs text-text-secondary" title={decisionReason(image)}>
+                          {decisionReason(image)}
+                        </p>
+                      )
                     }
                     onClick={() => openPhoto(image.key)}
                   />
@@ -712,7 +753,7 @@ export function CatalogTab({ onPostedFilterChange }: CatalogTabProps = {}) {
         />
       )}
 
-      {selected.size > 0 && (
+      {!hideDecisionBar && selected.size > 0 && (
         <div className="fixed bottom-0 left-0 right-0 z-30 border-t border-border bg-bg p-4 shadow-lg">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-2">
             <span className="text-sm text-text">{DECISION_SELECTED(selected.size)}</span>

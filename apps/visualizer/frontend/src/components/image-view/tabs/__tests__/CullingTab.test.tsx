@@ -211,10 +211,13 @@ describe('CullingTab — Keep in any AI state', () => {
       profile: { slug: '', name: '', level_sets: [] },
       user_actions: [],
       filtered_by: 'culling_profile',
+      filtered_by_signal: null,
       score_forecast_p8: null,
       decision: 'set_aside',
       decided_by: 'culling_profile',
       decided_by_profile: 'Default culling profile',
+      decided_by_signal: null,
+      decided_by_signal_threshold: null,
       criterion: null,
     })
   })
@@ -263,6 +266,61 @@ describe('CullingTab — Keep in any AI state', () => {
   })
 })
 
+describe('CullingTab — set aside by a local signal', () => {
+  beforeEach(() => {
+    deleteMatching(() => true)
+    mockGet.mockReset()
+    mockGet.mockResolvedValue(frame({ verdict: 'ok', flagged: false, restore_tier: null, instrument: null }))
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+    deleteMatching(() => true)
+  })
+
+  function renderWithSignal(signal: string, threshold: number) {
+    vi.spyOn(CullAPI, 'photoDetail').mockResolvedValue({
+      image_key: KEY,
+      filename: 'soft-one.jpg',
+      verdict: 'filtered',
+      sent_by_hand: false,
+      completion: 'none',
+      needs_send_work: false,
+      score_forecast: [],
+      profile: { slug: '', name: '', level_sets: [] },
+      user_actions: [],
+      filtered_by: null,
+      filtered_by_signal: `${signal}@v1`,
+      score_forecast_p8: null,
+      decision: 'set_aside',
+      decided_by: 'signal',
+      decided_by_profile: null,
+      decided_by_signal: signal,
+      decided_by_signal_threshold: threshold,
+      criterion: null,
+    })
+    render(
+      <MemoryRouter>
+        <Suspense fallback={null}>
+          <CullingTab imageKey={KEY} showVerdict />
+        </Suspense>
+      </MemoryRouter>,
+    )
+  }
+
+  it('names the signal and its cut instead of a culling profile', async () => {
+    renderWithSignal('sharpness', 10)
+    expect(await screen.findByText(/Sharpness: too blurred \(cut 10\)/)).toBeInTheDocument()
+    expect(screen.queryByText(/Culling profile/)).not.toBeInTheDocument()
+  })
+
+  it('names the eye-state cut', async () => {
+    renderWithSignal('eye state', 0.6)
+    expect(await screen.findByText(/Eye state: eyes closed \(cut 0\.6\)/)).toBeInTheDocument()
+  })
+})
+
 describe('CullingTab — profile readings', () => {
   const dims = (levels: { level: number; fails: boolean; strong: boolean }[]) => [
     { slug: 'impact', name: 'Immediate impact', levels },
@@ -281,10 +339,13 @@ describe('CullingTab — profile readings', () => {
       profile: { slug: 'default', name: 'Default culling profile', level_sets },
       user_actions: [],
       filtered_by: null,
+      filtered_by_signal: null,
       score_forecast_p8: null,
       decision: 'kept',
       decided_by: 'culling_profile',
       decided_by_profile: 'Default culling profile',
+      decided_by_signal: null,
+      decided_by_signal_threshold: null,
       criterion: null,
     })
   }

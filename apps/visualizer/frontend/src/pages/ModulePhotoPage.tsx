@@ -1,6 +1,8 @@
 import { Suspense } from 'react'
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { CatalogTab } from '../components/images/CatalogTab'
+import type { CatalogImage } from '../services/api'
 import { SkeletonGrid } from '../components/ui/page-states'
 import { LibraryEmptyPrompt } from '../components/setup/LibraryEmptyPrompt'
 import { ModuleShell } from '../components/catalog/ModuleShell'
@@ -20,8 +22,27 @@ const gridSuspenseFallback = <SkeletonGrid count={12} />
  * A pipeline module whose surface is the photo grid (Decide, Describe): the constant
  * Library panel on the left and the catalog grid on the right, with the module's own
  * title and lead. The grid, its decision badges and its filters are the shipped logic.
+ * An optional `aside` renders beside the grid — the module's own controls panel.
  */
-export function ModulePhotoPage({ title, lead }: { title: string; lead: string }) {
+export function ModulePhotoPage({
+  title,
+  lead,
+  aside,
+  overlayRenderer,
+  filterKeys,
+  persistKey,
+  onSelectionChange,
+  hideDecisionBar,
+}: {
+  title: string
+  lead: string
+  aside?: ReactNode
+  overlayRenderer?: (image: CatalogImage) => ReactNode
+  filterKeys?: readonly string[]
+  persistKey?: string
+  onSelectionChange?: (keys: readonly string[]) => void
+  hideDecisionBar?: boolean
+}) {
   const firstRun = useFirstRunSetup()
 
   return (
@@ -36,31 +57,40 @@ export function ModulePhotoPage({ title, lead }: { title: string; lead: string }
       ) : firstRun.showImagesEmpty ? (
         <LibraryEmptyPrompt hint={FIRST_RUN_PHOTOS_EMPTY_HINT} />
       ) : (
-        <>
-          {firstRun.showImagesImportBanner ? (
-            <p className="mb-4 text-xs text-text-tertiary">
-              {FIRST_RUN_IMPORT_STILL_RUNNING}{' '}
-              <Link to={FIRST_RUN_SETUP_ROUTE} className="font-medium text-accent hover:underline">
-                {FIRST_RUN_SEE_PROGRESS}
-              </Link>
-            </p>
-          ) : null}
-          <ErrorBoundary
-            fallback={({ error, reset }) => (
-              <ErrorState
-                error={error}
-                reset={() => {
-                  retryCatalogImagesTab()
-                  reset()
-                }}
-              />
-            )}
-          >
-            <Suspense fallback={gridSuspenseFallback}>
-              <CatalogTab />
-            </Suspense>
-          </ErrorBoundary>
-        </>
+        <div className="flex items-start gap-6">
+          <div className="min-w-0 flex-1">
+            {firstRun.showImagesImportBanner ? (
+              <p className="mb-4 text-xs text-text-tertiary">
+                {FIRST_RUN_IMPORT_STILL_RUNNING}{' '}
+                <Link to={FIRST_RUN_SETUP_ROUTE} className="font-medium text-accent hover:underline">
+                  {FIRST_RUN_SEE_PROGRESS}
+                </Link>
+              </p>
+            ) : null}
+            <ErrorBoundary
+              fallback={({ error, reset }) => (
+                <ErrorState
+                  error={error}
+                  reset={() => {
+                    retryCatalogImagesTab()
+                    reset()
+                  }}
+                />
+              )}
+            >
+              <Suspense fallback={gridSuspenseFallback}>
+                <CatalogTab
+                  overlayRenderer={overlayRenderer}
+                  filterKeys={filterKeys}
+                  persistKey={persistKey}
+                  onSelectionChange={onSelectionChange}
+                  hideDecisionBar={hideDecisionBar}
+                />
+              </Suspense>
+            </ErrorBoundary>
+          </div>
+          {aside}
+        </div>
       )}
     </ModuleShell>
   )

@@ -60,7 +60,7 @@ export function ProvidersTab() {
       map[providerId] = [...(map[providerId] ?? []), label];
     };
     if (cm.culling_profile.endpoint !== 'this_app') {
-      add(cm.culling_profile.endpoint, 'Culling profile');
+      add(cm.culling_profile.endpoint, 'Decide profile');
     }
     if (cm.score_forecast.endpoint !== 'this_app') {
       add(cm.score_forecast.endpoint, 'Score forecast');

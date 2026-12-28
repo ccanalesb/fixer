@@ -201,7 +201,7 @@ describe('batch_redecide_cull_verdicts_from_stored_answers', () => {
     const pendingReason = fx.query<{ pending_reason: string }>(
       "SELECT pending_reason FROM cull_verdicts WHERE image_key = 'pend'",
     )[0]!.pending_reason;
-    expect(pendingReason).toContain('model_failed: Culling profile:');
+    expect(pendingReason).toContain('model_failed: Decide profile:');
 
     const lib2 = openLibraryDb(fx.dbPath);
     createPipelineSettingVersion(lib2, getCurrentPipelineSetting(lib2).config);

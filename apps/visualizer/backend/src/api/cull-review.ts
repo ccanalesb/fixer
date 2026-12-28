@@ -316,6 +316,7 @@ cullReviewRoutes.openapi(detailRoute, (c) => {
       image_key: imageKey,
       filename: image?.filename ?? imageKey,
       filtered_by: v?.filtered_by ?? null,
+      filtered_by_signal: v?.filtered_by_signal ?? null,
       score_forecast_p8: v?.score_forecast_p8 ?? null,
       profile: profileBlock,
       score_forecast: scoreForecastByQuestion(

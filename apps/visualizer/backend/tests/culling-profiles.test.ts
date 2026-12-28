@@ -326,13 +326,14 @@ describe('PUT /api/culling-profiles/pipeline/local-signals', () => {
       body: JSON.stringify(body),
     });
 
-  it('turns a signal on and sets its threshold, as a new version that is re-decided', async () => {
+  it('turns a signal on and sets its threshold, as a new version that does not run on its own', async () => {
     const before = fx.withDb((db) => getCurrentPipelineSetting(db).version);
     const res = await put({ id: 'sharpness', enabled: true, threshold: 20 });
     expect(res.status).toBe(200);
     const body = await json<{ version: number; redecide_job_id: string | null }>(res);
     expect(body.version).toBeGreaterThan(before);
-    expect(body.redecide_job_id).toBeTruthy();
+    // Configuring a signal only configures: the Cull module runs it over a selected group later.
+    expect(body.redecide_job_id).toBeNull();
     expect(fx.withDb((db) => getCurrentPipelineSetting(db).config.local_signals)).toEqual([
       { id: 'sharpness', enabled: true, threshold: 20 },
       { id: 'faces+pose', enabled: false, threshold: 30 },

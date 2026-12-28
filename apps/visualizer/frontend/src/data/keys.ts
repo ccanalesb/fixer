@@ -27,6 +27,7 @@ export const keys = {
     list: () => ['culling-profiles.list'] as const,
     detail: (slug: string) => ['culling-profiles.detail', slug] as const,
     pipeline: () => ['culling-profiles.pipeline'] as const,
+    signalStatus: () => ['culling-profiles.signal-status'] as const,
   },
   scoreForecastQuestions: () => ['score-forecast-questions'] as const,
   criteria: {

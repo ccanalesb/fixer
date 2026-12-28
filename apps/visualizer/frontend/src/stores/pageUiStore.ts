@@ -9,6 +9,10 @@ export type ProcessingTabId = (typeof PROCESSING_TAB_IDS)[number]
 
 export const FILTER_PERSIST_KEYS = {
   imagesCatalog: 'images.catalog',
+  cull: 'module.cull',
+  decide: 'module.decide',
+  describe: 'module.describe',
+  deliver: 'module.deliver',
 } as const
 
 export type PersistedFilterState = {

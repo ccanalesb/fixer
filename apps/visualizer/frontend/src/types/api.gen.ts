@@ -717,13 +717,15 @@ export interface paths {
                 query?: {
                     catalog_presence?: "present" | "missing";
                     decision?: "kept" | "set_aside" | "not_checked";
-                    why?: "you" | "culling_profile" | "score_forecast";
+                    why?: "you" | "culling_profile" | "score_forecast" | "signal";
                     kept_by_you?: "true" | "false";
                     run?: string;
                     run_decision?: "kept" | "set_aside" | "to_do";
                     worth_showing?: "true";
                     strongest_for?: string;
                     folder?: string;
+                    include_signals?: "true";
+                    sort_by_signal?: "cull";
                 };
                 header?: never;
                 path?: never;
@@ -789,13 +791,15 @@ export interface paths {
                 query?: {
                     catalog_presence?: "present" | "missing";
                     decision?: "kept" | "set_aside" | "not_checked";
-                    why?: "you" | "culling_profile" | "score_forecast";
+                    why?: "you" | "culling_profile" | "score_forecast" | "signal";
                     kept_by_you?: "true" | "false";
                     run?: string;
                     run_decision?: "kept" | "set_aside" | "to_do";
                     worth_showing?: "true";
                     strongest_for?: string;
                     folder?: string;
+                    include_signals?: "true";
+                    sort_by_signal?: "cull";
                 };
                 header?: never;
                 path?: never;
@@ -3461,7 +3465,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description All culling profiles */
+                /** @description All Decide profiles */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -3603,6 +3607,50 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["PipelineSettingResponse"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/culling-profiles/signal-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description One status entry per local signal module */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SignalStatusResponse"];
                     };
                 };
                 /** @description Unprocessable Content */
@@ -5116,7 +5164,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Each culling stage’s endpoint and model */
+                /** @description Each Decide stage’s endpoint and model */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -5219,7 +5267,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Whether each culling stage that is on can run */
+                /** @description Whether each Decide stage that is on can run */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -8044,11 +8092,11 @@ export interface components {
             provider_id: string | null;
             provider_model: string | null;
             photo_run: boolean;
-            /** @description Whether the run keeps or sets aside its photos: its culling stages are on, or it re-decides */
+            /** @description Whether the run keeps or sets aside its photos: its Decide stages are on, or it re-decides */
             decides: boolean;
             summary: components["schemas"]["RunSummary"];
             criteria: components["schemas"]["CriteriaMadeUnder"];
-            /** @description On a run's own page: the culling profiles the run uses; null when it runs none */
+            /** @description On a run's own page: the Decide profiles the run uses; null when it runs none */
             culling_profiles: {
                 names: string[];
                 /** @enum {string} */
@@ -8194,11 +8242,50 @@ export interface components {
             /** @enum {string|null} */
             decision?: "kept" | "set_aside" | "not_checked" | null;
             /** @enum {string|null} */
-            decided_by?: "you" | "culling_profile" | "score_forecast" | "fixer" | null;
+            decided_by?: "you" | "culling_profile" | "score_forecast" | "signal" | "fixer" | null;
             decided_by_profile?: string | null;
+            decided_by_signal?: string | null;
+            decided_by_signal_threshold?: number | null;
             catalog_missing_since?: string | null;
+            signals?: components["schemas"]["SignalReadoutResponse"];
         };
         CatalogPick: -1 | 0 | 1 | null;
+        SignalReadoutResponse: {
+            image_key: string;
+            sharpness: {
+                /** @enum {string} */
+                state: "not_computed" | "stale" | "present";
+                /** @enum {string} */
+                tier: "sharp" | "soft" | "blurred" | "unknown";
+                lap_var?: number | null;
+            };
+            facesPose: {
+                /** @enum {string} */
+                state: "not_computed" | "stale" | "present";
+                face_count?: number | null;
+                max_abs_yaw?: number | null;
+                non_frontal: boolean;
+            };
+            eyeState: {
+                /** @enum {string} */
+                state: "not_computed" | "stale" | "present";
+                left_eye_open?: number | null;
+                right_eye_open?: number | null;
+                closed: boolean;
+            };
+            aesthetics: {
+                /** @enum {string} */
+                state: "not_computed" | "stale" | "present";
+                score?: number | null;
+            };
+            emotion: {
+                /** @enum {string} */
+                state: "not_computed" | "stale" | "present";
+                dominant?: string | null;
+                dominant_prob?: number | null;
+            };
+            rank?: number | null;
+        } | null;
         CatalogSimilarResponse: {
             images: components["schemas"]["CatalogImage"][];
             total: number;
@@ -8748,6 +8835,7 @@ export interface components {
             filename: string;
             /** @enum {string|null} */
             filtered_by: "culling_profile" | "score_forecast" | null;
+            filtered_by_signal: string | null;
             score_forecast_p8: number | null;
             profile: {
                 slug: string;
@@ -8787,17 +8875,19 @@ export interface components {
             /** @enum {string} */
             decision: "kept" | "set_aside" | "not_checked";
             /** @enum {string|null} */
-            decided_by: "you" | "culling_profile" | "score_forecast" | "fixer" | null;
+            decided_by: "you" | "culling_profile" | "score_forecast" | "signal" | "fixer" | null;
             decided_by_profile: string | null;
+            decided_by_signal: string | null;
+            decided_by_signal_threshold: number | null;
             criterion: components["schemas"]["DecidingCriterion"];
         };
-        /** @description The culling profile or Forecast version that set it aside */
+        /** @description The Decide profile or Forecast version that set it aside */
         DecidingCriterion: {
             /** @enum {string} */
             kind: "culling_profile" | "score_forecast";
-            /** @description The culling profile's slug, or `forecast`: where Criteria edits it */
+            /** @description The Decide profile's slug, or `forecast`: where Criteria edits it */
             subject: string;
-            /** @description The culling profile's name; null for the Forecast */
+            /** @description The Decide profile's name; null for the Forecast */
             name: string | null;
             version: number | null;
             is_current: boolean;
@@ -8863,6 +8953,16 @@ export interface components {
                 }[];
             };
         };
+        SignalStatusResponse: {
+            id: string;
+            /** @enum {string} */
+            role: "filter" | "priority" | "annotation";
+            model: string;
+            /** @enum {string} */
+            state: "not_installed" | "not_computed" | "computed";
+            count: number | null;
+            learned: boolean | null;
+        }[];
         CullProfileDetail: {
             slug: string;
             name: string;

@@ -26,6 +26,10 @@ import { handleBatchFacesPose } from './handlers/faces-pose.js';
 import { handleBatchEyeState } from './handlers/eye-state.js';
 import { handleBatchEmotion } from './handlers/emotion.js';
 import { handleBatchAesthetics } from './handlers/aesthetics.js';
+import {
+  BATCH_CULL_LOCAL_SIGNALS_JOB_TYPE,
+  handleBatchCullLocalSignals,
+} from './handlers/local-signals.js';
 import { handleAppModelInstall } from './handlers/app-model-install.js';
 import { LR_WRITEBACK_JOB_TYPE, handleLrWriteback } from './handlers/lr-writeback.js';
 import { APP_MODEL_INSTALL_JOB_TYPE } from '../app-models/install.js';
@@ -179,6 +183,15 @@ export const JOB_TYPES: readonly JobType[] = [
     requiresCatalog: true,
     needsCatalogCache: true,
     checkpointMismatchMessage: BATCH_CULL_CHECKPOINT_MISMATCH,
+  },
+  {
+    name: BATCH_CULL_LOCAL_SIGNALS_JOB_TYPE,
+    handler: handleBatchCullLocalSignals,
+    // Prepares only the selected photos' previews itself, so it does not need the whole catalog's
+    // cache built first.
+    requiresCatalog: true,
+    needsCatalogCache: false,
+    checkpointMismatchMessage: null,
   },
   {
     name: BATCH_REDECIDE_JOB_TYPE,

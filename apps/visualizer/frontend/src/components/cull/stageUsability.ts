@@ -16,7 +16,7 @@ import {
   STAGE_UNUSABLE_TITLE,
 } from '../../constants/strings'
 
-/** What is being started: describe / score / analyze, a send by hand, or a culling job on its own. */
+/** What is being started: describe / score / analyze, a send by hand, or a Decide job on its own. */
 export type CullingGateVerb = 'start' | 'send' | 'cull'
 
 export const STAGE_NAME: Record<CullingStageKind, string> = {
@@ -24,7 +24,7 @@ export const STAGE_NAME: Record<CullingStageKind, string> = {
   score_forecast: SCORE_FORECAST_STAGE,
 }
 
-/** The culling profile is asked about first. */
+/** The Decide profile is asked about first. */
 const ORDER: readonly CullingStageKind[] = ['culling_profile', 'score_forecast']
 
 export const isUnusable = (s: CullingStageUsability): boolean => s.on && s.problem !== null
@@ -45,7 +45,7 @@ function dialogTitle(stage: CullingStageKind, s: CullingStageUsability): string 
   return STAGE_UNUSABLE_TITLE[problem](STAGE_NAME[stage])
 }
 
-/** The Culling tab's note when the culling profile is on and cannot run. */
+/** The Decision tab's note when the Decide profile is on and cannot run. */
 export function cullingProfileNote(s: CullingStageUsability): { text: string; sub: string } {
   const text =
     s.problem === 'parked'
@@ -58,7 +58,7 @@ export function cullingProfileNote(s: CullingStageUsability): { text: string; su
   return { text, sub: s.problem === 'converting' ? CULLING_PROFILE_CONVERTING_SUB : CULLING_PROFILE_UNUSABLE_SUB }
 }
 
-/** The Culling tab's warning when the Score forecast is on and cannot run. */
+/** The Decision tab's warning when the Score forecast is on and cannot run. */
 export function scoreForecastWarning(s: CullingStageUsability): string {
   const why =
     s.problem === 'parked'

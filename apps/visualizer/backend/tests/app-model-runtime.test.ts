@@ -211,10 +211,10 @@ describe('model files', () => {
     const config = { ...loadLibraryConfig('/nonexistent/config.yaml'), appModelsDir: dir };
     expect(await run(['cull-check'], { out: (l) => lines.push(l), config })).toBe(1);
     expect(lines).toEqual([
-      'Culling profile: no model on this app',
+      'Decide profile: no model on this app',
       'Score forecast: no model on this app',
       `This app's models: ${dir}`,
-      'Culling profile: no model chosen. Choose one in Processing → Settings → Culling models, or turn the culling profile off',
+      'Decide profile: no model chosen. Choose one in Processing → Settings → Decide models, or turn the Decide profile off',
     ]);
   });
 

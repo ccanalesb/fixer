@@ -336,6 +336,9 @@ export const PerspectivesAPI = {
 
 export const CULLING_JOB_TYPE = 'batch_cull_photos_before_scoring' as const
 
+/** The Cull module's run: measures the enabled local signals over a selection and decides it, no model. */
+export const CULL_LOCAL_SIGNALS_JOB_TYPE = 'batch_cull_local_signals' as const
+
 /** Runs: what Fixer is doing and has done. Stop and Resume are `JobsAPI.cancel` and `JobsAPI.retry`. */
 export const RunsAPI = {
   list: (params: { state: 'active' | 'past'; limit?: number; offset?: number }) => {
@@ -536,6 +539,10 @@ export type CatalogListQueryParams = {
   folder?: string
   /** Only the photos this perspective carries in Your style. */
   strongest_for?: string
+  /** Attach the local-signal readouts to each row (the Cull gallery). */
+  include_signals?: boolean
+  /** Order photos by the Cull entry order (never-culled first, then set aside, then kept). */
+  sort_by_signal?: 'cull'
 } & Pick<CatalogListQueryFromOpenApi, 'catalog_presence' | 'decision' | 'why'>
 
 function appendCatalogListSearchParams(
@@ -586,6 +593,8 @@ function appendCatalogListSearchParams(
   if (params.worth_showing === true) searchParams.set('worth_showing', 'true')
   if (params.strongest_for) searchParams.set('strongest_for', params.strongest_for)
   if (params.folder) searchParams.set('folder', params.folder)
+  if (params.include_signals === true) searchParams.set('include_signals', 'true')
+  if (params.sort_by_signal === 'cull') searchParams.set('sort_by_signal', 'cull')
 }
 
 export const SystemAPI = {
@@ -1075,6 +1084,7 @@ export type CullReviewDetail = components['schemas']['CullReviewDetail']
 export type CullProfileDetail = components['schemas']['CullProfileDetail']
 export type CullProfileSummary = components['schemas']['CullProfileSummary']
 export type PipelineSettingResponse = components['schemas']['PipelineSettingResponse']
+export type SignalStatus = components['schemas']['SignalStatusResponse'][number]
 /** A new pipeline-setting version, and the re-decide job that applies it to every photo. */
 export type PipelineChangeResponse = { version: number; redecide_job_id: string | null }
 
@@ -1200,6 +1210,7 @@ export const CullingProfilesAPI = {
     return result
   },
   getPipeline: () => request<PipelineSettingResponse>('/culling-profiles/pipeline'),
+  getSignalStatus: () => request<SignalStatus[]>('/culling-profiles/signal-status'),
   saveCullingProfileSwitches: async (body: { enabled?: boolean; filter_enabled?: boolean }) => {
     const result = await request<PipelineChangeResponse>('/culling-profiles/pipeline/culling-profiles', {
       method: 'PUT',

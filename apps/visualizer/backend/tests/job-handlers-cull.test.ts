@@ -242,9 +242,9 @@ describe('batch_cull_photos_before_scoring', () => {
     expect(result(job)).toMatchObject({ culled: 1, failed: 1, pending: 1 });
     expect(verdicts().find((v) => v.image_key === 'bad')).toMatchObject({
       verdict: 'pending',
-      pending_reason: 'model_failed: Culling profile: this app answered HTTP 422: decode failed',
+      pending_reason: 'model_failed: Decide profile: this app answered HTTP 422: decode failed',
     });
-    expect(logs(job)).toContain('[cull] bad left pending: Culling profile: this app answered HTTP 422: decode failed');
+    expect(logs(job)).toContain('[cull] bad left pending: Decide profile: this app answered HTTP 422: decode failed');
     expect(fx.query("SELECT COUNT(*) AS n FROM cull_stage_answers WHERE image_key = 'bad'")).toEqual([{ n: 0 }]);
 
     fakeModels.failOn = null;
@@ -299,7 +299,7 @@ describe('batch_cull_photos_before_scoring', () => {
     await addPhoto('a', PASS);
     const job = await runCull();
     expect(job.status).toBe('failed');
-    expect(job.error).toContain('Culling profile: culling-model is not listed by this app');
+    expect(job.error).toContain('Decide profile: culling-model is not listed by this app');
     expect(job.error).toContain(APP_MODEL_SETUP_COMMAND);
     expect(job.error_severity).toBe('warning');
     expect(fx.query('SELECT COUNT(*) AS n FROM cull_stage_answers')).toEqual([{ n: 0 }]);
@@ -312,7 +312,7 @@ describe('batch_cull_photos_before_scoring', () => {
     const job = await runCull();
     expect(job.status).toBe('failed');
     expect(job.error).toBe(
-      'Culling profile: no model chosen. Choose one in Processing → Settings → Culling models, or turn the culling profile off',
+      'Decide profile: no model chosen. Choose one in Processing → Settings → Decide models, or turn the Decide profile off',
     );
     expect(job.error_severity).toBe('warning');
     expect(fakeModels.calls).toEqual([]);
@@ -324,7 +324,7 @@ describe('batch_cull_photos_before_scoring', () => {
     const job = await runCull();
     expect(job.status).toBe('failed');
     expect(job.error).toBe(
-      'Score forecast: no model chosen. Choose one in Processing → Settings → Culling models, or turn the Score forecast off',
+      'Score forecast: no model chosen. Choose one in Processing → Settings → Decide models, or turn the Score forecast off',
     );
   });
 
@@ -384,7 +384,7 @@ describe('batch_cull_photos_before_scoring', () => {
     fakeModels.startError = new Error('Models failed to load (bad onnx)');
     const job = await runCull();
     expect(job.status).toBe('failed');
-    expect(job.error).toMatch(/^Culling profile: the start check failed: .*bad onnx/);
+    expect(job.error).toMatch(/^Decide profile: the start check failed: .*bad onnx/);
     expect(job.error_severity).toBe('warning');
     expect(verdicts()).toEqual([]);
   });
@@ -477,7 +477,7 @@ describe('batch_cull_photos_before_scoring', () => {
     fakeModels.dieOn = 'c';
     const job = await runCull();
     expect(job.status).toBe('failed');
-    expect(job.error).toBe('Culling profile: this app cannot answer now (this app answered HTTP 503: Model worker exited (code 1))');
+    expect(job.error).toBe('Decide profile: this app cannot answer now (this app answered HTTP 503: Model worker exited (code 1))');
     const [run] = fx.query<{ detail_json: string }>('SELECT detail_json FROM cull_runs');
     expect(JSON.parse(run!.detail_json)).toMatchObject({ status: 'failed' });
     expect(verdicts().find((v) => v.image_key === 'c')).toMatchObject({ verdict: 'pending', pending_reason: 'endpoint_down' });
@@ -624,7 +624,7 @@ describe('batch_cull_photos_before_scoring on an external System One endpoint', 
     writeFileSync(providersPath, JSON.stringify(stored, null, 2));
     const job = await runCull();
     expect(job.status).toBe('failed');
-    expect(job.error).toMatch(/^Culling profile: External is parked\. Turn it back on in Processing → Providers, or turn the culling profile off/);
+    expect(job.error).toMatch(/^Decide profile: External is parked\. Turn it back on in Processing → Providers, or turn the Decide profile off/);
     expect(server.requests).toEqual([]);
   });
 
@@ -657,7 +657,7 @@ describe('batch_cull_photos_before_scoring on an external System One endpoint', 
     const job = await runCull();
     expect(job.status).toBe('failed');
     expect(job.error).toBe(
-      'Culling profile: its endpoint was removed. Choose one in Processing → Providers, or turn the culling profile off',
+      'Decide profile: its endpoint was removed. Choose one in Processing → Providers, or turn the Decide profile off',
     );
     expect(server.requests).toEqual([]);
   });
@@ -671,7 +671,7 @@ describe('batch_cull_photos_before_scoring on an external System One endpoint', 
     const job = await runCull();
     expect(job.status).toBe('failed');
     expect(job.error).toBe(
-      'Culling profile: its endpoint was removed. Choose one in Processing → Providers, or turn the culling profile off',
+      'Decide profile: its endpoint was removed. Choose one in Processing → Providers, or turn the Decide profile off',
     );
     expect(server.requests).toEqual([]);
   });
@@ -811,7 +811,7 @@ describe('batch_cull_photos_before_scoring on an external System One endpoint', 
     await addPhoto('a', PASS);
     const job = await runCull();
     expect(job.status).toBe('failed');
-    expect(job.error).toBe('Culling profile: the start check failed: External answered HTTP 400: question too long');
+    expect(job.error).toBe('Decide profile: the start check failed: External answered HTTP 400: question too long');
     expect(server.requests.map((r) => r.encoding)).toEqual(['data_url', 'base64']);
   });
 
@@ -821,7 +821,7 @@ describe('batch_cull_photos_before_scoring on an external System One endpoint', 
     await addPhoto('a', PASS);
     const job = await runCull();
     expect(job.status).toBe('failed');
-    expect(job.error).toBe('Culling profile: External refused the API key (External answered HTTP 401: invalid api key)');
+    expect(job.error).toBe('Decide profile: External refused the API key (External answered HTTP 401: invalid api key)');
     expect(job.error_severity).toBe('warning');
     expect(job.metadata?.['ai_problem']).toMatchObject({ layer: 'key', stage: 'culling_profile' });
   });
@@ -840,9 +840,9 @@ describe('batch_cull_photos_before_scoring on an external System One endpoint', 
     await addPhoto('a', PASS);
     const job = await runCull();
     expect(job.status).toBe('failed');
-    expect(job.error).toContain('Culling profile: External does not answer');
+    expect(job.error).toContain('Decide profile: External does not answer');
     expect(job.metadata?.['ai_problem']).toMatchObject({ layer: 'address', stage: 'culling_profile' });
-    expect((job.metadata?.['ai_problem'] as { message: string }).message).toMatch(/^Culling profile: /);
+    expect((job.metadata?.['ai_problem'] as { message: string }).message).toMatch(/^Decide profile: /);
   });
 
   it('an HTTP error on one photo leaves it pending; the endpoint going away mid-job stops the job', async () => {
@@ -854,11 +854,11 @@ describe('batch_cull_photos_before_scoring on an external System One endpoint', 
     server.dieOn = 'a';
     const job = await runCull();
     expect(job.status).toBe('failed');
-    expect(job.error).toContain('Culling profile: External does not answer');
+    expect(job.error).toContain('Decide profile: External does not answer');
     expect(verdicts().map((v) => [v.image_key, v.verdict, v.pending_reason])).toEqual([
       ['a', 'pending', 'endpoint_down'],
       ['b', 'passed', ''],
-      ['c', 'pending', 'model_failed: Culling profile: External answered HTTP 500: out of memory'],
+      ['c', 'pending', 'model_failed: Decide profile: External answered HTTP 500: out of memory'],
     ]);
   });
 });

@@ -446,6 +446,25 @@ describe('CatalogTab', () => {
     expect(document.querySelector('[data-image-key="mine"]')).toHaveTextContent(DECISION_KEPT_BY_YOU)
   })
 
+  it('says which signal set a photo aside, and filters by it', async () => {
+    apiMocks.listCatalogMock.mockResolvedValue({
+      images: [
+        {
+          ...catalogRow('soft', 1),
+          decision: 'set_aside',
+          decided_by: 'signal',
+          decided_by_profile: null,
+          decided_by_signal: 'sharpness',
+          decided_by_signal_threshold: 10,
+        },
+      ],
+      total: 1,
+    })
+    renderPhotos('/photos?why=signal')
+    expect(await screen.findByText('Sharpness: too blurred (cut 10)')).toBeInTheDocument()
+    await waitFor(() => expect(pageCalls().some((p) => p.why === 'signal')).toBe(true))
+  })
+
   it('opens filtered by the decision a link names', async () => {
     renderPhotos('/photos?decision=set_aside&why=score_forecast')
     await waitFor(() =>

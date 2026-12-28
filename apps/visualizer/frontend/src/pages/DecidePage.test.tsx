@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { Suspense } from 'react'
 import { DecidePage } from './DecidePage'
 import { deleteMatching } from '../data/cache'
-import { ConfigAPI, SystemAPI } from '../services/api'
+import { ConfigAPI, CullAPI, CullingProfilesAPI, SystemAPI } from '../services/api'
 import {
   FIRST_RUN_GO_TO_SETUP,
   FIRST_RUN_PHOTOS_EMPTY_HINT,
@@ -45,6 +45,22 @@ describe('DecidePage first-run states', () => {
       picker_available: false,
     })
     vi.spyOn(SystemAPI, 'cachePipelineStatus').mockResolvedValue(EMPTY_PIPELINE)
+    vi.spyOn(CullingProfilesAPI, 'getPipeline').mockResolvedValue({
+      version: 1,
+      config: {
+        culling_profiles_enabled: true,
+        culling_profiles_filter_enabled: true,
+        culling_profiles: [],
+        score_forecast: { enabled: true, threshold: 0.111, high_from_level: 8, excused_at: 0.5 },
+        local_signals: [],
+      },
+    })
+    vi.spyOn(CullAPI, 'summary').mockResolvedValue({
+      not_passed_count: 3,
+      sent_manually_count: 0,
+      tab_counts: { all: 3, culling_profile: 2, score_forecast: 1 },
+      last_checked_at: null,
+    })
     vi.spyOn(SystemAPI, 'insightsSummary').mockResolvedValue({
       first_catalog_import_completed: false,
       catalog_images: 0,

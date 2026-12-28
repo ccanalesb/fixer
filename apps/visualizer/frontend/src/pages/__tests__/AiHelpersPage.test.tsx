@@ -138,9 +138,9 @@ describe('AI helpers', () => {
     renderPage()
 
     const row = await screen.findByTestId('set-aside-culling_profile')
-    expect(within(row).getByText('Studio box is parked. Fix it in AI helpers, or turn the culling profile off.')).toBeTruthy()
+    expect(within(row).getByText('Studio box is parked. Fix it in AI helpers, or turn the Decide profile off.')).toBeTruthy()
     expect(within(row).getByRole('link', { name: 'Fix in AI helpers' }).getAttribute('href')).toBe('/ai-helpers#task-culling_profile')
-    fireEvent.click(within(row).getByRole('button', { name: 'Turn culling profile off' }))
+    fireEvent.click(within(row).getByRole('button', { name: 'Turn Decide profile off' }))
     await waitFor(() => expect(api.cullingSwitches).toHaveBeenCalledWith({ enabled: false }))
     expect(within(screen.getByTestId('set-aside-score_forecast')).getByText('Off')).toBeTruthy()
   })
@@ -151,7 +151,7 @@ describe('AI helpers', () => {
 
     expect(await screen.findByText('culling models')).toBeTruthy()
     const off = await screen.findByTestId('set-aside-score_forecast')
-    expect(within(off).getByRole('link', { name: 'Open Culling models' }).getAttribute('href')).toBe('/ai-helpers#stage-score_forecast')
+    expect(within(off).getByRole('link', { name: 'Open Decide models' }).getAttribute('href')).toBe('/ai-helpers#stage-score_forecast')
   })
 
   it('folds the culling models away until opened', async () => {

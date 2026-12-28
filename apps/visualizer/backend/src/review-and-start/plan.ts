@@ -111,8 +111,8 @@ const notReady = (message: string, repair: Repair, provider_id: string | null = 
 });
 
 const STAGE_LABEL: Record<StageKind, string> = {
-  culling_profile: 'The culling profile',
-  score_forecast: 'The Forecast',
+  culling_profile: 'The Decide profile',
+  score_forecast: 'The Score forecast',
 };
 
 function stageReadiness(kind: StageKind, s: ResolveStageResult): Readiness {

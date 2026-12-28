@@ -2,7 +2,7 @@
  * Culling profiles and pipeline setting API.
  */
 import { createRoute, z } from '@hono/zod-openapi';
-import { config } from '../config.js';
+import { config, loadLibraryConfig } from '../config.js';
 import { validateProfileShape } from '../cull/profile-shape.js';
 import { validateProfileDefinition, type ProfileValidationError } from '../cull/profile-validate.js';
 import type { PipelineSettingConfig } from '../cull/types.js';
@@ -34,8 +34,10 @@ import {
   ProfileDefinitionSchema,
   ProfileRuleSchema,
   ScoreForecastSettingSchema,
+  SignalStatusResponse,
 } from './schemas/culling-profiles.js';
 import { compactJobPayload } from './schemas/jobs.js';
+import { signalStatus } from '../db/library/signal-status.js';
 
 export const cullingProfilesRoutes = createOpenApiApp<LibraryEnv>();
 
@@ -89,7 +91,7 @@ const listRoute = createRoute({
   path: '/culling-profiles/',
   tags: ['culling-profiles'],
   responses: withValidationError({
-    200: { description: 'All culling profiles', content: jsonBody(CullProfileListResponse) },
+    200: { description: 'All Decide profiles', content: jsonBody(CullProfileListResponse) },
   }),
 });
 
@@ -116,11 +118,37 @@ cullingProfilesRoutes.openapi(pipelineGetRoute, (c) => {
 
 const PipelineChangeResponse = z.object({ version: z.number().int(), redecide_job_id: z.string().nullable() });
 
+const signalStatusRoute = createRoute({
+  method: 'get',
+  path: '/culling-profiles/signal-status',
+  tags: ['culling-profiles'],
+  responses: withValidationError({
+    200: { description: 'One status entry per local signal module', content: jsonBody(SignalStatusResponse) },
+  }),
+});
+
+cullingProfilesRoutes.openapi(signalStatusRoute, (c) => {
+  const db = c.get('libraryDb');
+  const signalModelsDir = loadLibraryConfig(config.LT_CONFIG_YAML).signalModelsDir;
+  return c.json(signalStatus(db, signalModelsDir), 200);
+});
+
 const notEmpty = (body: object) => Object.keys(body).length > 0;
 
-/** A new pipeline-setting version, and the re-decide job that applies it to every photo. */
-export function savePipelineChange(db: import('../db/connection.js').Db, next: PipelineSettingConfig, note: string) {
+/**
+ * A new pipeline-setting version, and — unless `enqueueRedecide` is false — the re-decide job that
+ * applies it to every decided photo. The Cull module's local-signal controls save without the job:
+ * choosing a shoot type or moving a threshold only configures; the culling runs when the photographer
+ * selects photos and runs over that group.
+ */
+export function savePipelineChange(
+  db: import('../db/connection.js').Db,
+  next: PipelineSettingConfig,
+  note: string,
+  opts: { enqueueRedecide?: boolean } = {},
+) {
   const version = createPipelineSettingVersion(db, next, note);
+  if (opts.enqueueRedecide === false) return { version, redecide_job_id: null };
   const redecideJobId = withJobsDb((jobsDb) => {
     const id = enqueueRedecideCullVerdicts(jobsDb, note);
     if (id) {
@@ -230,7 +258,8 @@ cullingProfilesRoutes.openapi(localSignalsRoute, (c) => {
     localSignals[idx] = { ...localSignals[idx]!, ...patch };
   }
   const next = { ...pipeConfig, local_signals: localSignals };
-  return c.json(savePipelineChange(db, next, `${id} local signal changed`), 200);
+  // Configuring a local signal never runs on its own: the Cull module runs over a selected group later.
+  return c.json(savePipelineChange(db, next, `${id} local signal changed`, { enqueueRedecide: false }), 200);
 });
 
 const detailRoute = createRoute({

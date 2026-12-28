@@ -247,7 +247,7 @@ describe('useCatalogPicker change flow', () => {
 
     expect(mockPutCatalog).toHaveBeenCalledWith('/Volumes/NAS/Holiday.lrcat', 'switch')
     expect(result.current.notice).toBe(
-      'Reopened Holiday: 4,300 photos with their descriptions, scores and culling. A catalog sync is queued.',
+      'Reopened Holiday: 4,300 photos with their descriptions, scores and Decide decisions. A catalog sync is queued.',
     )
   })
 

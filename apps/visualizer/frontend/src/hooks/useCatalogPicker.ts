@@ -280,7 +280,7 @@ function buildNotice(result: ConfigCatalogPutResponse): string {
   }
   if (result.reopened_library && result.library_photo_count != null) {
     const count = result.library_photo_count.toLocaleString('en-US')
-    return `Reopened ${name}: ${count} photos with their descriptions, scores and culling. A catalog sync is queued.`
+    return `Reopened ${name}: ${count} photos with their descriptions, scores and Decide decisions. A catalog sync is queued.`
   }
   return ''
 }

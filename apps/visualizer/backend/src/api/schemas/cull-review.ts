@@ -10,8 +10,8 @@ export const CullUserActionSchema = z.enum([
 export const DecidingCriterionSchema = z
   .object({
     kind: z.enum(['culling_profile', 'score_forecast']),
-    subject: z.string().openapi({ description: "The culling profile's slug, or `forecast`: where Criteria edits it" }),
-    name: z.string().nullable().openapi({ description: "The culling profile's name; null for the Forecast" }),
+    subject: z.string().openapi({ description: "The Decide profile's slug, or `forecast`: where Criteria edits it" }),
+    name: z.string().nullable().openapi({ description: "The Decide profile's name; null for the Forecast" }),
     version: z.number().int().nullable(),
     is_current: z.boolean(),
     questions: z.array(z.object({ name: z.string(), text: z.string() }).strict()),
@@ -93,6 +93,8 @@ export const CullReviewDetail = z
     image_key: z.string(),
     filename: z.string(),
     filtered_by: z.enum(['culling_profile', 'score_forecast']).nullable(),
+    /** The local signal that set it aside, by module id; null when a stage or you decided. */
+    filtered_by_signal: z.string().nullable(),
     score_forecast_p8: z.number().nullable(),
     profile: CullReviewProfileBlock,
     score_forecast: z.array(ForecastByQuestion),
@@ -107,10 +109,14 @@ export const CullReviewDetail = z
     sent_by_hand: z.boolean(),
     verdict: z.enum(['filtered', 'passed', 'pending', 'none']),
     decision: z.enum(['kept', 'set_aside', 'not_checked']),
-    decided_by: z.enum(['you', 'culling_profile', 'score_forecast', 'fixer']).nullable(),
+    decided_by: z.enum(['you', 'culling_profile', 'score_forecast', 'signal', 'fixer']).nullable(),
     decided_by_profile: z.string().nullable(),
+    /** The local signal that set it aside, by module id; null for any other decision. */
+    decided_by_signal: z.string().nullable(),
+    /** The cut that signal applied when it decided the photo; null for any other decision. */
+    decided_by_signal_threshold: z.number().nullable(),
     criterion: DecidingCriterionSchema.nullable().openapi({
-      description: 'The culling profile or Forecast version that set it aside',
+      description: 'The Decide profile or Forecast version that set it aside',
     }),
   })
   .strict()

@@ -13,6 +13,7 @@ import {
   type CatalogImageFilters,
 } from './catalog-query-filters.js';
 import { deserializeRow, type Row } from './catalog.js';
+import { photoDecisionSql } from './photo-decisions.js';
 
 export type { CatalogImageFilters };
 
@@ -82,6 +83,8 @@ export interface QueryCatalogImagesOptions extends CatalogImageFilters {
   restrictToKeys?: readonly string[] | null;
   /** With no sort asked for, rows follow this order (a ranked list); keys not in it come last. */
   orderByKeys?: readonly string[] | null;
+  /** The Cull entry order: never-culled first, then set aside, then kept. */
+  sortByCull?: boolean | null;
   limit?: number;
   offset?: number;
 }
@@ -177,7 +180,12 @@ export function queryCatalogImages(
   let orderSql: string;
   const orderBindings: Binding[] = [];
   const rankKeys = opts.orderByKeys ?? [];
-  if (sortByScore === null && sortByDate === null && rankKeys.length > 0) {
+  if (opts.sortByCull === true) {
+    // The Cull entry order: never-culled first, then set aside, then kept — the photos the
+    // photographer still has to judge come to the top. Date is the tiebreaker within each group.
+    const decision = photoDecisionSql('i.key');
+    orderSql = `ORDER BY CASE ${decision} WHEN 'not_checked' THEN 0 WHEN 'set_aside' THEN 1 ELSE 2 END, ${dateTiebreaker}`;
+  } else if (sortByScore === null && sortByDate === null && rankKeys.length > 0) {
     // A bound CASE ladder, so a key containing a quote cannot break the ORDER BY.
     orderSql = `ORDER BY CASE i.key ${rankKeys.map((_k, i) => `WHEN ? THEN ${i}`).join(' ')} ELSE ${rankKeys.length} END, i.key ASC`;
     orderBindings.push(...rankKeys.map(String));

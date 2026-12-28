@@ -5,6 +5,7 @@ import { countOf, RUN_WAIT_READING } from '../constants/strings'
 const RUN_TITLES: Record<string, string> = {
   batch_analyze: 'Set aside, describe and score',
   batch_cull_photos_before_scoring: 'Set aside frames',
+  batch_cull_local_signals: 'Cull photos',
   batch_describe: 'Describe photos',
   batch_score: 'Score photos',
   batch_redecide_cull_verdicts_from_stored_answers: 'Re-decide from the answers Fixer has',
@@ -24,11 +25,12 @@ const RUN_TITLES: Record<string, string> = {
 const RUN_DOES: Record<string, string> = {
   batch_analyze: 'Set aside, describe and score',
   batch_cull_photos_before_scoring: 'Set aside frames not worth your time',
+  batch_cull_local_signals: 'Set aside photos by the signals you chose',
   batch_describe: 'Describe',
   batch_score: 'Score through your perspectives',
   batch_redecide_cull_verdicts_from_stored_answers: 'Re-decide each photo from the answers Fixer already has',
   lr_writeback: 'Write stars and rejects to Lightroom',
-  catalog_cache_build: 'Read your photos and prepare them for browsing, culling and similar photos',
+  catalog_cache_build: 'Read your photos and prepare them for browsing, Decide and similar photos',
   catalog_sync: 'Read new and changed photos',
   batch_embed_image: 'Prepare photos for finding similar ones',
   batch_stack_detect: 'Group photos taken in a burst',
@@ -74,9 +76,9 @@ export function runDoes(run: Pick<Run, 'type' | 'decides'>): string {
 
 export function runModels(run: Pick<Run, 'type' | 'decides' | 'provider_model'>): string {
   const chosen = run.provider_model ?? null
-  if (run.type === 'batch_cull_photos_before_scoring') return 'Your culling models'
+  if (run.type === 'batch_cull_photos_before_scoring') return 'Your Decide models'
   if (USES_AI_HELPERS.has(run.type) && run.decides) {
-    return chosen ? `Your culling models · ${chosen}` : 'Your culling models and AI helpers'
+    return chosen ? `Your Decide models · ${chosen}` : 'Your Decide models and AI helpers'
   }
   if (USES_AI_HELPERS.has(run.type)) return chosen ?? 'Your AI helpers'
   return 'No AI is asked'
@@ -138,7 +140,7 @@ const possessive = (name: string) => (name.endsWith('s') ? `${name}’` : `${nam
 /** What went wrong with the AI, after "Paused, " or "Stopped, ". */
 function aiTrouble(failure: Run['pause']): string {
   const name = failure?.provider_name ?? 'the AI service'
-  const ai = failure?.stage ? 'the culling model' : 'the AI'
+  const ai = failure?.stage ? 'the Decide model' : 'the AI'
   switch (failure?.layer) {
     case 'key':
       return 'the AI service refused the key'
@@ -167,7 +169,7 @@ export function pausedSentence(pause: Run['pause']): string {
 /** What a waiting run waits for: "Waiting for OpenRouter’s limit to reset, about 4 min". */
 export function waitingSentence(wait: Run['wait'], nowMs: number = Date.now()): string {
   if (wait?.reason === 'ai_helper') return 'Waiting for an AI helper that can read photos'
-  if (wait?.reason === 'culling_model') return `Waiting for ${wait.model ?? 'the culling model'} to finish preparing on this Mac`
+  if (wait?.reason === 'culling_model') return `Waiting for ${wait.model ?? 'the Decide model'} to finish preparing on this Mac`
   if (wait?.reason === 'reading') return RUN_WAIT_READING(wait.found ?? null)
   const name = wait?.provider_name ?? 'the AI service'
   return `Waiting for ${possessive(name)} limit to reset, about ${minutesLeft(wait?.until, nowMs)} min`

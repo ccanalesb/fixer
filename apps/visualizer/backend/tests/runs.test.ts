@@ -317,7 +317,7 @@ describe('a culling run whose model fails at the start', () => {
     const run = (await getRun(id)) as RunBody & { problem: { layer: string; stage: string; message: string } | null };
     expect(run.status).toBe('failed');
     expect(run.problem).toMatchObject({ layer: 'model', stage: 'culling_profile' });
-    expect(run.problem!.message).toBe("Culling profile: Fixer doesn't offer culling-model.");
+    expect(run.problem!.message).toBe("Decide profile: Fixer doesn't offer culling-model.");
 
     expect((await app.request(`/api/jobs/${id}/retry`, { method: 'POST' })).status).toBe(200);
     expect(((await getRun(id)) as RunBody & { problem: unknown }).problem).toBeNull();

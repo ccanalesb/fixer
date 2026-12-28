@@ -33,7 +33,15 @@ interface EyeStateRunResult {
   skipped: number;
 }
 
-export async function runEyeStateDetection(db: Db, opts: { progress?: (pct: number, m: string) => void; isCancelled?: () => boolean }): Promise<EyeStateRunResult | null> {
+export async function runEyeStateDetection(
+  db: Db,
+  opts: {
+    /** Restrict detection to these catalog keys; absent means the whole catalog. */
+    imageKeys?: readonly string[] | null;
+    progress?: (pct: number, m: string) => void;
+    isCancelled?: () => boolean;
+  },
+): Promise<EyeStateRunResult | null> {
   const signalModelsDir = loadLibraryConfig(config.LT_CONFIG_YAML).signalModelsDir;
   const modelPath = eyeStateModelPath(signalModelsDir);
   if (!existsSync(modelPath)) {
@@ -41,7 +49,7 @@ export async function runEyeStateDetection(db: Db, opts: { progress?: (pct: numb
       `The eye-state model is not installed at ${modelPath}. Run node scripts/signal-models/download.mjs.`,
     );
   }
-  const catalogRows = listCatalogImagesForFrameSubstance(db, { imageKeys: null, staleOnly: false });
+  const catalogRows = listCatalogImagesForFrameSubstance(db, { imageKeys: opts.imageKeys ?? null, staleOnly: false });
   if (catalogRows.length === 0) return { total: 0, eyes_open: 0, skipped: 0 };
 
   const session = await ort.InferenceSession.create(modelPath, {

@@ -154,7 +154,7 @@ const layaRoute = createRoute({
 onboardingRoutes.openapi(layaRoute, async (c) => {
   const db = c.get('libraryDb');
   if (!layaBaseOffered()) {
-    return c.json({ error: 'There is no culling model Fixer can offer yet.', code: 'not_offered' as const }, 409);
+    return c.json({ error: 'There is no Decide model Fixer can offer yet.', code: 'not_offered' as const }, 409);
   }
   withJobsDb(acceptLayaBase);
   setCullingStages(db, true, 'laya-base chosen in setup');

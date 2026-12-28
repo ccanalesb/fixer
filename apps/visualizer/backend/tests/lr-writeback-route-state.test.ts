@@ -525,7 +525,7 @@ describe('switch job stars state', () => {
     db.close();
     const res = await app.request(`/api/cull/lightroom-writeback/photos/${starsKey}`);
     const body = (await res.json()) as { strong_dimensions_line: string | null };
-    expect(body.strong_dimensions_line).toBe('No stars: the culling profile is off');
+    expect(body.strong_dimensions_line).toBe('No stars: the Decide profile is off');
   });
 
   it('the photo detail says a void frame gets no stars, and gives the count again once overridden', async () => {

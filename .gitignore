@@ -40,6 +40,8 @@ vision_matching_results.json
 /models/
 # Local vision-signal ONNX weights, downloaded by `scripts/signal-models/download.mjs`.
 /signal_models/
+# transformers.js CLIP weights (CLIP ViT-L/14 for the aesthetics head), cached at runtime.
+/clip/
 
 logs
 *.log

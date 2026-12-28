@@ -31,7 +31,15 @@ interface FacesPoseRunResult {
   face_count_0: number;
 }
 
-async function runFacesPoseDetection(db: Db, opts: { progress?: (pct: number, m: string) => void; isCancelled?: () => boolean }): Promise<FacesPoseRunResult | null> {
+export async function runFacesPoseDetection(
+  db: Db,
+  opts: {
+    /** Restrict detection to these catalog keys; absent means the whole catalog. */
+    imageKeys?: readonly string[] | null;
+    progress?: (pct: number, m: string) => void;
+    isCancelled?: () => boolean;
+  },
+): Promise<FacesPoseRunResult | null> {
   const signalModelsDir = loadLibraryConfig(config.LT_CONFIG_YAML).signalModelsDir;
   const modelPath = yunetModelPath(signalModelsDir);
   if (!existsSync(modelPath)) {
@@ -39,7 +47,7 @@ async function runFacesPoseDetection(db: Db, opts: { progress?: (pct: number, m:
       `The faces+pose model is not installed at ${modelPath}. Run node scripts/signal-models/download.mjs.`,
     );
   }
-  const catalogRows = listCatalogImagesForFrameSubstance(db, { imageKeys: null, staleOnly: false });
+  const catalogRows = listCatalogImagesForFrameSubstance(db, { imageKeys: opts.imageKeys ?? null, staleOnly: false });
   if (catalogRows.length === 0) return { total: 0, faces_detected: 0, face_count_0: 0 };
 
   const session = await ort.InferenceSession.create(modelPath, {

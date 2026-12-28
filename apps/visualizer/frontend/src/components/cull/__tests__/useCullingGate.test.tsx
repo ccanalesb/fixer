@@ -80,8 +80,8 @@ describe('useCullingGate', () => {
   })
 
   it.each([
-    ['no_model', 'Culling profile has no model'],
-    ['converting', "Culling profile's model is still converting"],
+    ['no_model', 'Decide profile has no model'],
+    ['converting', "Decide profile's model is still converting"],
     ['removed', 'Its endpoint was removed'],
     ['parked', 'Studio GPU is parked'],
     ['no_questions', 'Score forecast has no questions'],
@@ -109,7 +109,7 @@ describe('useCullingGate', () => {
     const onResult = vi.fn()
     renderGate(<GateHarness onResult={onResult} />)
     fireEvent.click(screen.getByRole('button', { name: 'Go' }))
-    const first = await screen.findByRole('dialog', { name: 'Culling profile has no model' })
+    const first = await screen.findByRole('dialog', { name: 'Decide profile has no model' })
     fireEvent.click(within(first).getByRole('button', { name: 'Turn off and start' }))
     expect(await screen.findByRole('dialog', { name: 'Score forecast has no questions' })).toBeInTheDocument()
     expect(onResult).not.toHaveBeenCalled()

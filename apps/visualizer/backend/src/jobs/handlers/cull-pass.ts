@@ -95,7 +95,7 @@ export async function runCullPass(
   const on = stagesOn(pipeline.config);
   const resolved = resolveLibraryStages(db, { config: pipeline.config });
   const preparing = [resolved.culling_profile, resolved.score_forecast].find((s) => s.on && s.problem === 'converting');
-  if (preparing) throw new CullingModelPreparingError(preparing.model ?? 'The culling model');
+  if (preparing) throw new CullingModelPreparingError(preparing.model ?? 'The Decide model');
   throwIfStageProblem(resolved);
   const stageModels = stageModelsFrom(resolved);
   const modelIds = await resolveStageModelIds(stageModels, on, readStoredStageModelIds(db));

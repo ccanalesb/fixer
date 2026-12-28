@@ -4,7 +4,7 @@
 
 AI culls your shoot, reads every frame through the perspectives you choose, learns your style, and writes your picks back to your catalog.
 
-Fixer is for Adobe Lightroom Classic: it reads your `.lrcat` catalog, builds a local library, runs vision models and culling, and can write stars and reject flags back into your catalog when Lightroom Classic is closed.
+Fixer is for Adobe Lightroom Classic: it reads your `.lrcat` catalog, builds a local library, runs local culling signals and vision models, and can write stars and reject flags back into your catalog when Lightroom Classic is closed.
 
 ## Prerequisites
 
@@ -24,14 +24,14 @@ cd apps/visualizer/frontend && npm install --legacy-peer-deps && cd ../../..
 `npm link` puts `fixer` on your PATH. Without it, run any of the
 commands below as `npm run cli -- <command>` from `apps/visualizer/backend`.
 
-### Culling models
+### Decide models
 
-Culling's stages can run models in this app, locally through ONNX
+The Decide layer's stages (Decide profile and Score forecast) can run models in this app, locally through ONNX
 ([ADR-0020](docs/adr/0020-laya-in-node-through-onnx.md)). A model is added in
 Processing → Providers → **This app** → "Add a model", from a folder in Hugging
 Face format or a Hugging Face id (`owner/model`, or `owner/model@revision` to pin
-it); each stage's model is chosen in Processing → Providers → **Who answers each
-task**. A job converts it once, with
+it); each stage's model is chosen in AI helpers (Processing → Settings → **Decide
+models**). A job converts it once, with
 [uv](https://docs.astral.sh/uv/), into the git-ignored `models/` (about 800 MB for
 the first model, 430 MB for one that shares its vision tower). The same script by
 hand:
@@ -47,7 +47,7 @@ Today only SmolVLM (Idefics3) models with a decision head convert.
 Without a revision (`id@revision`), the commit recorded is the last one that
 changed the model's files. Nothing is uploaded, and no model file belongs in git.
 
-Culling itself is the job `batch_cull_photos_before_scoring` (whole catalog, or
+The Decide pass itself is the job `batch_cull_photos_before_scoring` (whole catalog, or
 `image_keys`); until it has a screen, start it through the jobs API:
 
 ```bash

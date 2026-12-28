@@ -87,3 +87,16 @@ export const PipelineSettingResponse = z
   })
   .strict()
   .openapi('PipelineSettingResponse');
+
+export const SignalStatusResponse = z
+  .array(
+    z.object({
+      id: z.string(),
+      role: z.enum(['filter', 'priority', 'annotation']),
+      model: z.string(),
+      state: z.enum(['not_installed', 'not_computed', 'computed']),
+      count: z.number().int().nullable(),
+      learned: z.boolean().nullable(),
+    }),
+  )
+  .openapi('SignalStatusResponse');

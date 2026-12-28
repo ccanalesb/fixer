@@ -44,7 +44,7 @@ const MAX_PROMPT_MARKDOWN_BYTES = 256 * 1024;
 
 export function validateCriteriaDraft(db: Db, draft: CriteriaDraft): DraftProblem[] {
   if (draft.kind === 'culling_profile') {
-    if (!getCullProfile(db, draft.subject)) return [{ field: 'subject', message: `There is no culling profile ${draft.subject}` }];
+    if (!getCullProfile(db, draft.subject)) return [{ field: 'subject', message: `There is no Decide profile ${draft.subject}` }];
     const { name, definition, rule } = draft.content;
     const errors: DraftProblem[] = name.trim() ? [] : [{ field: 'name', message: 'A profile needs a name' }];
     errors.push(...validateProfileShape(definition, rule, { requireText: true }));
@@ -80,7 +80,7 @@ export function validateCriteriaDraft(db: Db, draft: CriteriaDraft): DraftProble
   }
   return draft.active_profiles
     .filter((slug) => !getCullProfile(db, slug))
-    .map((slug) => ({ field: 'active_profiles', message: `There is no culling profile ${slug}` }));
+    .map((slug) => ({ field: 'active_profiles', message: `There is no Decide profile ${slug}` }));
 }
 
 function saveSetup(db: Db, setup: CullingSetup): void {

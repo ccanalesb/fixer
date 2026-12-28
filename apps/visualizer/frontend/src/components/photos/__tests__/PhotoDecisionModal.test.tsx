@@ -63,10 +63,13 @@ function detail(overrides: Partial<CullReviewDetail>): CullReviewDetail {
     profile: { slug: '', name: '', level_sets: [] },
     user_actions: [],
     filtered_by: null,
+    filtered_by_signal: null,
     score_forecast_p8: null,
     decision: 'kept',
     decided_by: 'fixer',
     decided_by_profile: null,
+    decided_by_signal: null,
+    decided_by_signal_threshold: null,
     criterion: null,
     ...overrides,
   }
@@ -313,6 +316,6 @@ describe('A photo opened from Photos: its decision, Keep and Set aside', () => {
     )
     openPhoto()
 
-    expect(await screen.findByText('Culling profile “Street”: low on Point of tension')).toBeInTheDocument()
+    expect(await screen.findByText('Decide profile “Street”: low on Point of tension')).toBeInTheDocument()
   })
 })

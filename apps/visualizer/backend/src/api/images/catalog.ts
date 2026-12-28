@@ -23,6 +23,7 @@ import {
 import { getBestCurrentCatalogScore } from '../../db/library/catalog-best-score.js';
 import { getImageDescription } from '../../db/library/descriptions.js';
 import { getCurrentScoresForImage } from '../../db/library/scores.js';
+import { loadSignalReadouts } from '../../db/library/signal-readouts.js';
 import {
   getCatalogSimilarityGroupsPaginated,
   getSimilarityCandidatesForGroup,
@@ -168,6 +169,8 @@ function listCatalogImages(c: Parameters<Parameters<typeof catalogRoutes.openapi
     sortByDate,
     worthShowing,
     strongestForRaw,
+    includeSignals,
+    sortBySignal,
     limitRaw,
     offsetRaw,
     runId,
@@ -213,6 +216,7 @@ function listCatalogImages(c: Parameters<Parameters<typeof catalogRoutes.openapi
       ...filters,
       keysIn,
       orderByKeys: keysIn,
+      sortByCull: sortBySignal === 'cull',
       scorePerspective: sp.slug,
       sortByScore,
       sortByDate,
@@ -222,10 +226,12 @@ function listCatalogImages(c: Parameters<Parameters<typeof catalogRoutes.openapi
     const rowKeys = rows.map((r) => String(r.key));
     const manualKeys = batchCullManuallySent(db, rowKeys);
     const decisions = loadPhotoDecisions(db, rowKeys);
+    const signals = includeSignals ? loadSignalReadouts(db, rowKeys) : null;
     const images = rowsToCatalogApiImages(rows).map((img) => ({
       ...img,
       cull_manually_sent: manualKeys.has(img.key),
       ...decisions.get(img.key),
+      ...(signals ? { signals: signals.get(img.key) ?? null } : {}),
     }));
     return c.json({ total, images }, 200);
   } catch (e) {

@@ -124,6 +124,10 @@ export interface CatalogListParams {
   scorePerspectiveRaw: string;
   sortByScore: SortByScore | null;
   sortByDate: SortByDate | null;
+  /** `include_signals=true`: attach the local-signal readouts for the Cull gallery. */
+  includeSignals: boolean;
+  /** `sort_by_signal=cull`: order photos by the Cull entry order (never-culled first). */
+  sortBySignal: 'cull' | null;
   /** `worth_showing=true`: only the Worth showing list. */
   worthShowing: boolean;
   /** `strongest_for=<slug>`: only the photos that carry this perspective in Your style. */
@@ -159,6 +163,9 @@ export function parseCatalogListParams(q: QuerySource): Parsed<CatalogListParams
   const minScoreOnActive = scoreBound(q.query('min_score_on_active'), 'min_score_on_active');
   if (!minScoreOnActive.ok) return minScoreOnActive;
 
+  const sortSignalRaw = (q.query('sort_by_signal') ?? '').trim().toLowerCase();
+  const sortBySignal = sortSignalRaw === 'cull' ? 'cull' : null;
+
   const runId = (q.query('run') ?? '').trim() || null;
   const runDecisionRaw = (q.query('run_decision') ?? '').trim();
   let runDecision: CatalogListParams['runDecision'] = null;
@@ -179,7 +186,7 @@ export function parseCatalogListParams(q: QuerySource): Parsed<CatalogListParams
         ...filters,
         cullCatalog: boolTriState(q.query('cull_catalog')),
         decision: oneOf(q.query('decision'), ['kept', 'set_aside', 'not_checked'] as const),
-        why: oneOf(q.query('why'), ['you', 'culling_profile', 'score_forecast'] as const),
+        why: oneOf(q.query('why'), ['you', 'culling_profile', 'score_forecast', 'signal'] as const),
         keptByYou: boolTriState(q.query('kept_by_you')),
         minScore: minScore.value,
         minScoreOnActive: minScoreOnActive.value,
@@ -189,6 +196,8 @@ export function parseCatalogListParams(q: QuerySource): Parsed<CatalogListParams
       scorePerspectiveRaw,
       sortByScore,
       sortByDate,
+      includeSignals: q.query('include_signals') === 'true',
+      sortBySignal,
       worthShowing: q.query('worth_showing') === 'true',
       strongestForRaw: (q.query('strongest_for') ?? '').trim(),
       limitRaw: q.query('limit'),
