@@ -63,7 +63,8 @@ export const SignalReadoutResponse = z
 export const QualityOutcomeResponse = z
   .object({
     image_key: z.string(),
-    bucket: z.enum(['selected', 'highlights', 'duplicates', 'blurred', 'closed_eyes', 'maybe', 'unrated']),
+    /** The pick; null when the run made none (manual mode, or an unflagged photo in assisted mode). */
+    bucket: z.enum(['selected', 'highlights', 'duplicates', 'blurred', 'closed_eyes', 'maybe', 'unrated']).nullable(),
     score: z.number(),
     rating: z.int(),
     label: z.string().nullable(),

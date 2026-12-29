@@ -8,6 +8,7 @@ export const keys = {
   cull: {
     summary: () => ['cull.summary'] as const,
     qualitySummary: () => ['cull.quality-summary'] as const,
+    qualityPreferences: () => ['cull.quality-preferences'] as const,
     photosAll: () => ['cull.photos'] as const,
     photos: (tab: string, page: number) => ['cull.photos', tab, page] as const,
     detail: (imageKey: string) => ['cull.detail', imageKey] as const,

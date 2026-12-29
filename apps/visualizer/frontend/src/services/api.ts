@@ -339,8 +339,11 @@ export const CULLING_JOB_TYPE = 'batch_cull_photos_before_scoring' as const
 /** The Cull module's run: measures the enabled local signals over a selection and decides it, no model. */
 export const CULL_LOCAL_SIGNALS_JOB_TYPE = 'batch_cull_local_signals' as const
 /** The buckets the Cull quality pass assigns. */
-export type QualityBucket = NonNullable<components['schemas']['QualityOutcomeResponse']>['bucket']
+/** A pick bucket; a photo with no pick (manual mode, unflagged in assisted mode) has `null`. */
+export type QualityBucket = NonNullable<NonNullable<components['schemas']['QualityOutcomeResponse']>['bucket']>
 export type QualityOutcome = components['schemas']['QualityOutcomeResponse']
+export type CullQualityPreferences = components['schemas']['CullQualityPreferences']
+export type CullQualityPreferencesPatch = components['schemas']['CullQualityPreferencesPatch']
 export type CullQualitySummary = components['schemas']['CullQualitySummaryResponse']
 
 /** Runs: what Fixer is doing and has done. Stop and Resume are `JobsAPI.cancel` and `JobsAPI.retry`. */
@@ -1104,6 +1107,22 @@ export type PipelineChangeResponse = { version: number; redecide_job_id: string 
 export const CullAPI = {
   summary: () => request<CullReviewSummary>('/cull/summary'),
   qualitySummary: () => request<CullQualitySummary>('/cull/quality'),
+  qualityPreferences: () =>
+    request<components['schemas']['CullQualityPreferencesResponse']>('/cull/quality/preferences'),
+  saveQualityPreferences: async (patch: CullQualityPreferencesPatch) => {
+    const result = await request<components['schemas']['CullQualityPreferencesResponse']>(
+      '/cull/quality/preferences',
+      { method: 'PUT', body: JSON.stringify(patch) },
+    )
+    const summaryKey = JSON.stringify(keys.cull.qualitySummary())
+    patchMatching(
+      (k) => k === summaryKey,
+      (raw) => ({ ...(raw as CullQualitySummary), prefs: result.prefs }),
+    )
+    const prefsKey = JSON.stringify(keys.cull.qualityPreferences())
+    patchMatching((k) => k === prefsKey, () => result)
+    return result
+  },
   listPhotos: (params?: { tab?: string; limit?: number; offset?: number }) => {
     const sp = new URLSearchParams()
     if (params?.tab) sp.set('tab', params.tab)

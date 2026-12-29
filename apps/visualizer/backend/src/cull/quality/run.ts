@@ -19,7 +19,14 @@ import {
   analyzeImageFile,
   type QualityAnalysis,
 } from './analysis.js';
-import { defaultCullPreferences, runQualityCull, type AssetOutcome, type Bucket, type CullOutcome } from './cull.js';
+import {
+  runQualityCull,
+  type AssetOutcome,
+  type Bucket,
+  type CullOutcome,
+  type CullPreferences,
+} from './cull.js';
+import { getQualityPreferences } from '../../db/library/cull-quality.js';
 import { getVisionCachedImage, VISION_CACHE_OVERSIZED_SENTINEL } from '../../db/library/vision-cache.js';
 
 const ANALYZER = `cull-quality-${ANALYZER_VERSION}`;
@@ -29,6 +36,8 @@ const ANALYZE_CONCURRENCY = 4;
 
 export interface QualityCullRunOptions {
   jobId?: string | null;
+  /** Preferences for this run; defaults to the library's stored cull preferences. */
+  prefs?: Partial<CullPreferences>;
   /** Where a photo's preview is, when the caller resolved (or built) it; defaults to the vision cache row. */
   previewPath?: (key: string) => string | null;
   progress?: (pct: number, message: string) => void;
@@ -50,6 +59,7 @@ export interface QualityCullRunResult {
   median_lap: number | null;
   duplicate_groups: number;
   selected_count: number;
+  prefs: CullPreferences;
   counts: Record<Bucket, number>;
   outcomes: AssetOutcome[];
 }
@@ -195,7 +205,7 @@ export async function runQualityCullOverKeys(
       };
     });
 
-  const prefs = defaultCullPreferences();
+  const prefs = opts.prefs ?? getQualityPreferences(db);
   const outcome: CullOutcome = runQualityCull(assets, prefs);
   const counts = Object.fromEntries(
     ['selected', 'highlights', 'duplicates', 'blurred', 'closed_eyes', 'maybe', 'unrated'].map((b) => [
@@ -221,7 +231,12 @@ export async function runQualityCullOverKeys(
     });
     return id;
   });
-  progress(100, `Chose ${outcome.selectedCount} of ${outcome.assets.length}`);
+  progress(
+    100,
+    outcome.prefs.cull_type === 'auto'
+      ? `Chose ${outcome.selectedCount} of ${outcome.assets.length}`
+      : `Checked ${outcome.assets.length}`,
+  );
 
   return {
     run_id: runId,
@@ -231,6 +246,7 @@ export async function runQualityCullOverKeys(
     median_lap: medianLap,
     duplicate_groups: outcome.duplicateGroupCount,
     selected_count: outcome.selectedCount,
+    prefs: outcome.prefs,
     counts,
     outcomes: outcome.assets,
   };

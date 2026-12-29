@@ -93,6 +93,44 @@ export const QualityBucketCounts = z
   .strict()
   .openapi('QualityBucketCounts');
 
+export const CullQualityPreferences = z
+  .object({
+    cull_type: z.enum(['auto', 'assisted', 'manual']),
+    category: z.enum([
+      'none',
+      'weddings',
+      'portrait_headshots',
+      'family_portraits',
+      'boudoir_photography',
+      'sports_photography',
+      'school_portraits',
+      'school_events',
+      'newborn_photography',
+      'other',
+      'engagements',
+    ]),
+    ai_threshold: z.enum(['extreme', 'few', 'standard', 'more']),
+    ai_threshold_c2t: z.number().int(),
+  })
+  .strict()
+  .openapi('CullQualityPreferences');
+
+export const CullQualityPreferencesResponse = z
+  .object({ prefs: CullQualityPreferences })
+  .strict()
+  .openapi('CullQualityPreferencesResponse');
+
+export const CullQualityPreferencesPatch = z
+  .object({
+    cull_type: z.enum(['auto', 'assisted', 'manual']).optional(),
+    category: CullQualityPreferences.shape.category.optional(),
+    ai_threshold: z.enum(['extreme', 'few', 'standard', 'more']).optional(),
+    ai_threshold_c2t: z.number().int().optional(),
+  })
+  .strict()
+  .refine((b) => Object.keys(b).length > 0, { message: 'nothing to change' })
+  .openapi('CullQualityPreferencesPatch');
+
 export const CullQualitySummaryResponse = z
   .object({
     last_run: z
@@ -107,9 +145,12 @@ export const CullQualitySummaryResponse = z
         soft_cut: z.number().nullable(),
         duplicate_groups: z.number().int(),
         selected_count: z.number().int(),
+        cull_type: z.enum(['auto', 'assisted', 'manual']).nullable(),
+        category: z.string().nullable(),
       })
       .strict()
       .nullable(),
+    prefs: CullQualityPreferences,
     counts: QualityBucketCounts,
   })
   .strict()

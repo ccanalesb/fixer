@@ -34,8 +34,8 @@ CREATE TABLE IF NOT EXISTS cull_quality_runs (
 CREATE TABLE IF NOT EXISTS cull_quality_results (
     image_key TEXT PRIMARY KEY,
     run_id INTEGER NOT NULL,
-    bucket TEXT NOT NULL
-        CHECK (bucket IN ('selected','highlights','duplicates','blurred','closed_eyes','maybe','unrated')),
+    bucket TEXT
+        CHECK (bucket IS NULL OR bucket IN ('selected','highlights','duplicates','blurred','closed_eyes','maybe','unrated')),
     flags_json TEXT NOT NULL,
     sharpness_score INTEGER NOT NULL,
     score REAL NOT NULL,

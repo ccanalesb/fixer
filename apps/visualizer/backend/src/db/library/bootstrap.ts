@@ -23,6 +23,7 @@ import { upgradeEyeState } from './eye-state-v25.js';
 import { upgradeEmotion } from './emotion-v26.js';
 import { upgradeAesthetics } from './aesthetics-v27.js';
 import { CULL_QUALITY_SQL, upgradeCullQuality } from './cull-quality-v28.js';
+import { upgradeCullQualityBucketNullable } from './cull-quality-v29.js';
 import { upgradeSimilaritySeededTable } from './similarity-seeded-v21.js';
 import { syncCurrentStagesAfterLibraryWrite } from './cull-sync-stages.js';
 import { seedCullingDefaults } from './cull-profiles.js';
@@ -38,7 +39,7 @@ import { libraryWrite } from './write.js';
 export { perspectivePromptsDir, perspectiveSeedDescription } from './perspective-seeds.js';
 
 /** `PRAGMA user_version` for a database created by this module. */
-export const LIBRARY_SCHEMA_VERSION = 28;
+export const LIBRARY_SCHEMA_VERSION = 29;
 
 /** The oldest version `upgradeLibrarySchema` can bring forward. */
 const OLDEST_UPGRADABLE_VERSION = 17;
@@ -651,6 +652,7 @@ export function upgradeLibrarySchema(db: Db): void {
     if (version < 26) upgradeEmotion(db);
     if (version < 27) upgradeAesthetics(db);
     if (version < 28) upgradeCullQuality(db);
+    if (version < 29) upgradeCullQualityBucketNullable(db);
     db.pragma(`user_version = ${LIBRARY_SCHEMA_VERSION}`);
     if (version < FIRST_IMPORT_META_SINCE_VERSION) backfillFirstCatalogImportMeta(db);
   }).immediate();

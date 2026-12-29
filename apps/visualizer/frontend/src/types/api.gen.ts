@@ -3178,6 +3178,82 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cull/quality/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The library's cull preferences */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CullQualityPreferencesResponse"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CullQualityPreferencesPatch"];
+                };
+            };
+            responses: {
+                /** @description Updated cull preferences */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CullQualityPreferencesResponse"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/cull/photos/": {
         parameters: {
             query?: never;
@@ -8339,8 +8415,8 @@ export interface components {
         } | null;
         QualityOutcomeResponse: {
             image_key: string;
-            /** @enum {string} */
-            bucket: "selected" | "highlights" | "duplicates" | "blurred" | "closed_eyes" | "maybe" | "unrated";
+            /** @enum {string|null} */
+            bucket: "selected" | "highlights" | "duplicates" | "blurred" | "closed_eyes" | "maybe" | "unrated" | null;
             score: number;
             rating: number;
             label: string | null;
@@ -8881,8 +8957,21 @@ export interface components {
                 soft_cut: number | null;
                 duplicate_groups: number;
                 selected_count: number;
+                /** @enum {string|null} */
+                cull_type: "auto" | "assisted" | "manual" | null;
+                category: string | null;
             } | null;
+            prefs: components["schemas"]["CullQualityPreferences"];
             counts: components["schemas"]["QualityBucketCounts"];
+        };
+        CullQualityPreferences: {
+            /** @enum {string} */
+            cull_type: "auto" | "assisted" | "manual";
+            /** @enum {string} */
+            category: "none" | "weddings" | "portrait_headshots" | "family_portraits" | "boudoir_photography" | "sports_photography" | "school_portraits" | "school_events" | "newborn_photography" | "other" | "engagements";
+            /** @enum {string} */
+            ai_threshold: "extreme" | "few" | "standard" | "more";
+            ai_threshold_c2t: number;
         };
         QualityBucketCounts: {
             selected: number;
@@ -8892,6 +8981,18 @@ export interface components {
             closed_eyes: number;
             maybe: number;
             unrated: number;
+        };
+        CullQualityPreferencesResponse: {
+            prefs: components["schemas"]["CullQualityPreferences"];
+        };
+        CullQualityPreferencesPatch: {
+            /** @enum {string} */
+            cull_type?: "auto" | "assisted" | "manual";
+            /** @enum {string} */
+            category?: "none" | "weddings" | "portrait_headshots" | "family_portraits" | "boudoir_photography" | "sports_photography" | "school_portraits" | "school_events" | "newborn_photography" | "other" | "engagements";
+            /** @enum {string} */
+            ai_threshold?: "extreme" | "few" | "standard" | "more";
+            ai_threshold_c2t?: number;
         };
         CullReviewListResponse: {
             data: components["schemas"]["CullReviewRow"][];

@@ -13,7 +13,27 @@ import { scoreExposure, SHARPNESS, type QualityAnalysis, type SharpnessScore } f
 export type Bucket = 'selected' | 'highlights' | 'duplicates' | 'blurred' | 'closed_eyes' | 'maybe' | 'unrated';
 export type ColorLabel = 'Red' | 'Yellow' | 'Green' | 'Blue' | 'Purple' | null;
 
+/** How the pass decides: Automated picks keepers, Assisted only flags, Manual decides nothing. */
+export type CullType = 'auto' | 'assisted' | 'manual';
+export const CULL_TYPES: readonly CullType[] = ['auto', 'assisted', 'manual'];
+
 export type ThresholdOptout = 'extreme' | 'few' | 'standard' | 'more';
+export const THRESHOLD_OPTOUTS: readonly ThresholdOptout[] = ['extreme', 'few', 'standard', 'more'];
+
+export const CULL_CATEGORIES = [
+  'none',
+  'weddings',
+  'portrait_headshots',
+  'family_portraits',
+  'boudoir_photography',
+  'sports_photography',
+  'school_portraits',
+  'school_events',
+  'newborn_photography',
+  'other',
+  'engagements',
+] as const;
+export type CullCategory = (typeof CULL_CATEGORIES)[number];
 
 export interface BucketMapping {
   stars: number;
@@ -25,7 +45,8 @@ export interface BucketMapping {
 export type StarColorMapping = Record<Bucket, BucketMapping>;
 
 export interface CullPreferences {
-  category: string;
+  cull_type: CullType;
+  category: CullCategory;
   ai_threshold: ThresholdOptout;
   /** Target share (1..99) of eligible frames to select. */
   ai_threshold_c2t: number;
@@ -48,10 +69,43 @@ export function defaultStarColorMapping(): StarColorMapping {
 
 export function defaultCullPreferences(): CullPreferences {
   return {
+    cull_type: 'auto',
     category: 'none',
     ai_threshold: 'standard',
     ai_threshold_c2t: AUTO_CULL_C2T_DEFAULTS.DEFAULT,
     star_color_mapping: defaultStarColorMapping(),
+  };
+}
+
+/**
+ * A full, valid preference set from a stored or partial value: values outside the known choices fall
+ * back to their defaults and the target share is clamped to 1..99 (0 or a missing target is the default).
+ */
+export function sanitizeCullPreferences(input: unknown): CullPreferences {
+  const defaults = defaultCullPreferences();
+  const raw = input && typeof input === 'object' ? (input as Record<string, unknown>) : {};
+  const cullType = CULL_TYPES.includes(raw.cull_type as CullType) ? (raw.cull_type as CullType) : defaults.cull_type;
+  const category = (CULL_CATEGORIES as readonly string[]).includes(String(raw.category))
+    ? (raw.category as CullCategory)
+    : defaults.category;
+  const optout = THRESHOLD_OPTOUTS.includes(raw.ai_threshold as ThresholdOptout)
+    ? (raw.ai_threshold as ThresholdOptout)
+    : defaults.ai_threshold;
+  const c2t = clamp(
+    Number(raw.ai_threshold_c2t) || AUTO_CULL_C2T_DEFAULTS.DEFAULT,
+    AUTO_CULL_C2T_DEFAULTS.MIN,
+    AUTO_CULL_C2T_DEFAULTS.MAX,
+  );
+  const mapping =
+    raw.star_color_mapping && typeof raw.star_color_mapping === 'object'
+      ? { ...defaultStarColorMapping(), ...(raw.star_color_mapping as Partial<StarColorMapping>) }
+      : defaults.star_color_mapping;
+  return {
+    cull_type: cullType,
+    category,
+    ai_threshold: optout,
+    ai_threshold_c2t: c2t,
+    star_color_mapping: mapping,
   };
 }
 
@@ -78,7 +132,8 @@ export interface AssetOutcome {
   duplicateRank: number | null;
   duplicateBest: boolean;
   duplicateGroupSize: number | null;
-  bucket: Bucket;
+  /** The pick; null when the run made no pick for the photo (manual, or not flagged in assisted). */
+  bucket: Bucket | null;
   reasons: string[];
 }
 
@@ -186,13 +241,9 @@ const DUP_TIME_WINDOW_MS = 20_000;
  * the selected count, and each asset's outcome in the same order.
  */
 export function runQualityCull(assets: readonly CullAsset[], prefsInput: Partial<CullPreferences> = {}): CullOutcome {
-  const prefs: CullPreferences = {
-    ...defaultCullPreferences(),
-    ...prefsInput,
-    star_color_mapping: { ...defaultStarColorMapping(), ...(prefsInput.star_color_mapping ?? {}) },
-  };
-  const mapping = { ...defaultStarColorMapping(), ...(prefsInput.star_color_mapping ?? {}) };
-  const category = prefs.category || 'none';
+  const prefs: CullPreferences = sanitizeCullPreferences({ ...defaultCullPreferences(), ...prefsInput });
+  const mapping = prefs.star_color_mapping;
+  const category: CullCategory = prefs.category || 'none';
   const thresholds = computeBlurThresholds(assets.map((a) => a.analysis));
 
   // 1. Per-asset flags, sharpness class and composite score.
@@ -228,7 +279,7 @@ export function runQualityCull(assets: readonly CullAsset[], prefsInput: Partial
       duplicateRank: null,
       duplicateBest: false,
       duplicateGroupSize: null,
-      bucket: 'unrated',
+      bucket: null,
       reasons,
     };
   });
@@ -286,7 +337,8 @@ export function runQualityCull(assets: readonly CullAsset[], prefsInput: Partial
     });
   }
 
-  // 3. Buckets + automated selection.
+  // 3. Buckets + automated selection. Manual decides nothing; Assisted flags only; Automated also picks.
+  const type: CullType = CULL_TYPES.includes(prefs.cull_type) ? prefs.cull_type : 'auto';
   const applyBucket = (asset: AssetOutcome, bucket: Bucket): void => {
     const m = mapping[bucket];
     if (!m) return;
@@ -297,6 +349,10 @@ export function runQualityCull(assets: readonly CullAsset[], prefsInput: Partial
     }
     asset.bucket = bucket;
   };
+
+  if (type === 'manual') {
+    return { prefs, thresholds, duplicateGroupCount: groupCounter, selectedCount: 0, assets: out };
+  }
 
   for (const c of out) {
     if (c.duplicateGroupId) {
@@ -315,6 +371,10 @@ export function runQualityCull(assets: readonly CullAsset[], prefsInput: Partial
       applyBucket(c, 'highlights');
       c.reasons.push('bucket: highlights');
     }
+  }
+
+  if (type === 'assisted') {
+    return { prefs, thresholds, duplicateGroupCount: groupCounter, selectedCount: 0, assets: out };
   }
 
   const pct = clamp(
@@ -351,10 +411,11 @@ export function runQualityCull(assets: readonly CullAsset[], prefsInput: Partial
 
   // Photos no earlier bucket claimed are unrated.
   for (const c of out) {
-    if (!c.selected && c.bucket === 'unrated') {
+    if (!c.selected && c.bucket === null) {
       if (mapping.unrated.should_run !== false) {
         c.rating = mapping.unrated.stars ?? 0;
         c.label = mapping.unrated.label ?? null;
+        c.bucket = 'unrated';
         c.reasons.push('bucket: unrated');
       }
     }

@@ -3,7 +3,14 @@
  * the bucket assignment, over synthetic analysed assets in album order.
  */
 import { describe, expect, it } from 'vitest';
-import { computeBlurThresholds, isHighlightClipped, runQualityCull, scoreAsset, type CullAsset } from '../src/cull/quality/cull.js';
+import {
+  computeBlurThresholds,
+  isHighlightClipped,
+  runQualityCull,
+  sanitizeCullPreferences,
+  scoreAsset,
+  type CullAsset,
+} from '../src/cull/quality/cull.js';
 import type { QualityAnalysis } from '../src/cull/quality/analysis.js';
 
 function analysis(overrides: Partial<QualityAnalysis> = {}): QualityAnalysis {
@@ -248,5 +255,70 @@ describe('runQualityCull', () => {
     expect(plain.label).toBeNull();
     expect(sel.reasons.some((r) => r.startsWith('selected: rank 1/2'))).toBe(true);
     expect(plain.reasons).toContain('bucket: unrated');
+  });
+
+  it('manual mode flags and groups but makes no pick, no rating and no selection', () => {
+    const look = { dhash: 'fffffffffffffff0', descriptor: new Array(48).fill(0.5) };
+    const assets = [
+      asset('sharp', { sharpness: 100, laplacian: 400 }),
+      asset('flat', { laplacian: 10 }),
+      asset('dupA', look, { dateTimeOriginal: '2024:01:01 10:00:00' }),
+      asset('dupB', { ...look, dhash: '0fffffffffffffff' }, { dateTimeOriginal: '2024:01:01 10:00:05' }),
+      asset('eyes', { laplacian: 400 }, { closedEyes: true }),
+    ];
+    const out = runQualityCull(assets, { cull_type: 'manual' });
+    expect(out.duplicateGroupCount).toBe(1);
+    expect(out.selectedCount).toBe(0);
+    expect(out.thresholds.blur).toBeGreaterThan(0);
+    for (const a of out.assets) {
+      expect(a.bucket).toBeNull();
+      expect(a.selected).toBe(false);
+      expect(a.rating).toBe(0);
+      expect(a.label).toBeNull();
+      expect(a.keywords).toEqual([]);
+    }
+    const byKey = new Map(out.assets.map((a) => [a.key, a]));
+    expect(byKey.get('flat')!.flags.blurred).toBe(true);
+    expect(byKey.get('eyes')!.flags.closedEyes).toBe(true);
+    expect(byKey.get('dupA')!.duplicateGroupId).toBe('dup-1');
+    expect(byKey.get('dupA')!.reasons.some((r) => r.startsWith('duplicate group dup-1'))).toBe(true);
+    expect(byKey.get('flat')!.reasons.some((r) => r.startsWith('blur:'))).toBe(true);
+  });
+
+  it('assisted mode flags and buckets what it flags, but selects nothing and leaves clean photos unpicked', () => {
+    const assets = [
+      asset('sharp', { sharpness: 100, laplacian: 400 }),
+      asset('flat', { laplacian: 10 }),
+      asset('eyes', { laplacian: 400 }, { closedEyes: true }),
+      asset('blown', { highlightClip: 0.05, p95: 255, laplacian: 400 }),
+    ];
+    const out = runQualityCull(assets, { cull_type: 'assisted' });
+    const byKey = new Map(out.assets.map((a) => [a.key, a]));
+    expect(out.selectedCount).toBe(0);
+    expect(byKey.get('flat')!.bucket).toBe('blurred');
+    expect(byKey.get('flat')!.rating).toBe(2);
+    expect(byKey.get('eyes')!.bucket).toBe('closed_eyes');
+    expect(byKey.get('eyes')!.rating).toBe(1);
+    expect(byKey.get('blown')!.bucket).toBe('highlights');
+    expect(byKey.get('blown')!.rating).toBe(5);
+    expect(byKey.get('sharp')!.bucket).toBeNull();
+    expect(byKey.get('sharp')!.selected).toBe(false);
+    expect(byKey.get('sharp')!.rating).toBe(0);
+    expect(byKey.get('sharp')!.keywords).toEqual([]);
+  });
+
+  it('sanitizes preferences: unknown choices revert to defaults and the target is clamped', () => {
+    expect(sanitizeCullPreferences({ cull_type: 'turbo', category: 'nope', ai_threshold: 'always', ai_threshold_c2t: 0 })).toMatchObject({
+      cull_type: 'auto',
+      category: 'none',
+      ai_threshold: 'standard',
+      ai_threshold_c2t: 25,
+    });
+    expect(sanitizeCullPreferences({ ai_threshold_c2t: 500 }).ai_threshold_c2t).toBe(99);
+    expect(sanitizeCullPreferences({ ai_threshold_c2t: -3 }).ai_threshold_c2t).toBe(1);
+    expect(sanitizeCullPreferences(null)).toEqual(
+      sanitizeCullPreferences({}),
+    );
+    expect(runQualityCull([asset('a', { laplacian: 400 })], { cull_type: 'bogus' as never }).selectedCount).toBe(1);
   });
 });

@@ -15,7 +15,13 @@ import { readCurrentStages } from '../cull/stages.js';
 import { getCurrentPipelineSetting } from '../db/library/cull-pipeline.js';
 import { getCullVerdict } from '../db/library/cull-verdicts.js';
 import { getCullReviewSummary, listCullReviewPhotos } from '../db/library/cull-review.js';
-import { countQualityByBucket, getLatestQualityRun } from '../db/library/cull-quality.js';
+import {
+  countQualityByBucket,
+  getLatestQualityRun,
+  getQualityPreferences,
+  saveQualityPreferences,
+} from '../db/library/cull-quality.js';
+import { libraryWrite } from '../db/library/write.js';
 import { loadCurrentStageAnswers, loadStageAnswersAt } from '../db/library/cull-stages.js';
 import { getForecastQuestions } from '../db/library/score-forecast-questions.js';
 import { listPerspectives } from '../db/library/scores.js';
@@ -48,6 +54,8 @@ import { createOpenApiApp } from './openapi.js';
 import { jsonBody, redirectToTrailingSlash, withValidationError } from './route-helpers.js';
 import { ErrorBody } from './schemas/errors.js';
 import {
+  CullQualityPreferencesPatch,
+  CullQualityPreferencesResponse,
   CullQualitySummaryResponse,
   CullReviewDetail,
   CullReviewListResponse,
@@ -58,7 +66,7 @@ import { compactJobPayload } from './schemas/jobs.js';
 
 export const cullReviewRoutes = createOpenApiApp<LibraryEnv>();
 
-cullReviewRoutes.use('/cull/*', libraryDb({ writeForMethods: ['POST', 'DELETE'] }));
+cullReviewRoutes.use('/cull/*', libraryDb({ writeForMethods: ['POST', 'DELETE', 'PUT'] }));
 redirectToTrailingSlash(cullReviewRoutes, '/cull');
 
 /** Not catalog image keys — must not match `/cull/photos/{image_key}`. */
@@ -129,9 +137,24 @@ const qualitySummaryRoute = createRoute({
   }),
 });
 
+function runPrefs(run: { prefs_json: string }): { cull_type: 'auto' | 'assisted' | 'manual' | null; category: string | null } {
+  try {
+    const parsed = JSON.parse(run.prefs_json) as { cull_type?: unknown; category?: unknown };
+    const cull_type =
+      parsed.cull_type === 'auto' || parsed.cull_type === 'assisted' || parsed.cull_type === 'manual'
+        ? parsed.cull_type
+        : null;
+    const category = typeof parsed.category === 'string' ? parsed.category : null;
+    return { cull_type, category };
+  } catch {
+    return { cull_type: null, category: null };
+  }
+}
+
 cullReviewRoutes.openapi(qualitySummaryRoute, (c) => {
   const db = c.get('libraryDb');
   const run = getLatestQualityRun(db);
+  const prefs = getQualityPreferences(db);
   return c.json(
     {
       last_run: run
@@ -146,9 +169,68 @@ cullReviewRoutes.openapi(qualitySummaryRoute, (c) => {
             soft_cut: run.soft_cut,
             duplicate_groups: run.duplicate_groups,
             selected_count: run.selected_count,
+            ...runPrefs(run),
           }
         : null,
+      prefs: {
+        cull_type: prefs.cull_type,
+        category: prefs.category,
+        ai_threshold: prefs.ai_threshold,
+        ai_threshold_c2t: prefs.ai_threshold_c2t,
+      },
       counts: countQualityByBucket(db),
+    },
+    200,
+  );
+});
+
+const qualityPreferencesRoute = createRoute({
+  method: 'get',
+  path: '/cull/quality/preferences',
+  tags: ['cull'],
+  responses: withValidationError({
+    200: { description: "The library's cull preferences", content: jsonBody(CullQualityPreferencesResponse) },
+  }),
+});
+
+cullReviewRoutes.openapi(qualityPreferencesRoute, (c) => {
+  const db = c.get('libraryDb');
+  const prefs = getQualityPreferences(db);
+  return c.json(
+    {
+      prefs: {
+        cull_type: prefs.cull_type,
+        category: prefs.category,
+        ai_threshold: prefs.ai_threshold,
+        ai_threshold_c2t: prefs.ai_threshold_c2t,
+      },
+    },
+    200,
+  );
+});
+
+const qualityPreferencesPutRoute = createRoute({
+  method: 'put',
+  path: '/cull/quality/preferences',
+  tags: ['cull'],
+  request: { body: { content: jsonBody(CullQualityPreferencesPatch) } },
+  responses: withValidationError({
+    200: { description: 'Updated cull preferences', content: jsonBody(CullQualityPreferencesResponse) },
+  }),
+});
+
+cullReviewRoutes.openapi(qualityPreferencesPutRoute, (c) => {
+  const db = c.get('libraryDb');
+  const patch = c.req.valid('json');
+  const next = libraryWrite(db, () => saveQualityPreferences(db, patch));
+  return c.json(
+    {
+      prefs: {
+        cull_type: next.cull_type,
+        category: next.category,
+        ai_threshold: next.ai_threshold,
+        ai_threshold_c2t: next.ai_threshold_c2t,
+      },
     },
     200,
   );

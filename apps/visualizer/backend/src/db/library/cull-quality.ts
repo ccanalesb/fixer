@@ -5,8 +5,16 @@
 import type { Db } from '../connection.js';
 import { prepareCached } from '../prepare-cached.js';
 import { nowIsoUtc } from '../../utils/datetime.js';
+import { getLibraryMeta, setLibraryMeta } from './bootstrap.js';
 import type { QualityAnalysis } from '../../cull/quality/analysis.js';
-import type { AssetOutcome, Bucket, CullPreferences, CullThresholds } from '../../cull/quality/cull.js';
+import {
+  defaultCullPreferences,
+  sanitizeCullPreferences,
+  type AssetOutcome,
+  type Bucket,
+  type CullPreferences,
+  type CullThresholds,
+} from '../../cull/quality/cull.js';
 
 export const CULL_BUCKETS: readonly Bucket[] = [
   'selected',
@@ -34,7 +42,7 @@ export interface QualityAnalysisRow {
 export interface QualityResultRow {
   image_key: string;
   run_id: number;
-  bucket: Bucket;
+  bucket: Bucket | null;
   flags_json: string;
   sharpness_score: number;
   score: number;
@@ -186,6 +194,35 @@ export function upsertQualityResults(db: Db, runId: number, outcomes: readonly A
       now,
     );
   }
+}
+
+const CULL_QUALITY_PREFERENCES_META_KEY = 'cull_quality_preferences';
+
+/** The library's cull preferences (mode, shoot category, threshold, target), defaulting to auto cull. */
+export function getQualityPreferences(db: Db): CullPreferences {
+  const stored = getLibraryMeta(db, CULL_QUALITY_PREFERENCES_META_KEY);
+  if (!stored) return defaultCullPreferences();
+  try {
+    return sanitizeCullPreferences(JSON.parse(stored) as unknown);
+  } catch {
+    return defaultCullPreferences();
+  }
+}
+
+/** Merge a change into the stored cull preferences and return the full set. Call inside `libraryWrite`. */
+export function saveQualityPreferences(db: Db, patch: Partial<CullPreferences>): CullPreferences {
+  const next = sanitizeCullPreferences({ ...getQualityPreferences(db), ...patch });
+  setLibraryMeta(
+    db,
+    CULL_QUALITY_PREFERENCES_META_KEY,
+    JSON.stringify({
+      cull_type: next.cull_type,
+      category: next.category,
+      ai_threshold: next.ai_threshold,
+      ai_threshold_c2t: next.ai_threshold_c2t,
+    }),
+  );
+  return next;
 }
 
 /** The most recent finished quality run, or null. */

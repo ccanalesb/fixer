@@ -41,12 +41,51 @@ export const CULL_BUCKET_UNRATED = 'Unrated'
 export const CULL_BUCKET_SOFT = 'Soft'
 export const CULL_BUCKET_DUPLICATE_RANK = (rank: number, size: number) => `#${rank} of ${size}`
 export const CULL_BUCKET_SCORE = (score: number) => `${score.toFixed(1)}`
+export const CULL_SETTINGS_PANEL = 'Cull settings'
+export const CULL_MODE_LABEL = 'Cull mode'
+export const CULL_MODE_AUTO = 'Automated'
+export const CULL_MODE_ASSISTED = 'Assisted'
+export const CULL_MODE_MANUAL = 'Manual'
+export const CULL_MODE_ASSISTED_HINT =
+  'Flags blurred, highlighted, closed-eye and duplicate photos; you choose every keeper.'
+export const CULL_MODE_MANUAL_HINT =
+  'Measures scores, blur cuts and duplicate stacks, but applies no picks, stars or labels.'
+export const CULL_CATEGORY_LABEL = 'Shoot category'
+export const CULL_CATEGORY_OPTIONS: readonly { value: string; label: string }[] = [
+  { value: 'none', label: 'None' },
+  { value: 'weddings', label: 'Weddings' },
+  { value: 'engagements', label: 'Engagements' },
+  { value: 'portrait_headshots', label: 'Portrait / Headshots' },
+  { value: 'family_portraits', label: 'Family Portraits' },
+  { value: 'boudoir_photography', label: 'Boudoir' },
+  { value: 'sports_photography', label: 'Sports' },
+  { value: 'school_portraits', label: 'School Portraits' },
+  { value: 'school_events', label: 'School Events' },
+  { value: 'newborn_photography', label: 'Newborn' },
+  { value: 'other', label: 'Other' },
+]
+export const CULL_TARGET_LABEL = 'Cull to target'
+export const CULL_TARGET_HINT = (pct: number) =>
+  `Keeps the best ${pct}% of eligible frames, one best frame per duplicate stack.`
+export const CULL_THRESHOLD_LABEL = 'Strictness'
+export const CULL_THRESHOLD_OPTIONS: readonly { value: string; label: string }[] = [
+  { value: 'extreme', label: 'Extreme (strictest)' },
+  { value: 'few', label: 'Few selects' },
+  { value: 'standard', label: 'Standard' },
+  { value: 'more', label: 'More selects' },
+]
+export const CULL_SETTINGS_SAVE_ERROR = 'Could not save the Cull settings.'
 export const CULL_QUALITY_PANEL = 'Cull picks'
 export const CULL_QUALITY_RUN_ACTION = (n: number) => `Cull ${n.toLocaleString('en-US')} selected`
+export const CULL_QUALITY_RUN_ASSISTED = (n: number) =>
+  `Analyze flags for ${n.toLocaleString('en-US')} selected`
+export const CULL_QUALITY_RUN_MANUAL = 'Manual mode — no picks'
 export const CULL_QUALITY_RUN_SELECT_FIRST = 'Select photos to cull'
 export const CULL_QUALITY_RUN_QUEUED = 'Cull queued — watch Activity.'
 export const CULL_QUALITY_NO_RUN = 'No Cull run yet. Select photos and run Cull.'
-export const CULL_QUALITY_LAST_RUN = (total: number) => `Last run: ${total.toLocaleString('en-US')} photos`
+export const CULL_QUALITY_LAST_RUN = (total: number) => `Last run: ${total.toLocaleString('en-US')} photos checked`
+export const CULL_QUALITY_LAST_RUN_SELECTED = (selected: number, total: number) =>
+  `Last run: ${selected.toLocaleString('en-US')}/${total.toLocaleString('en-US')} selected`
 export const CULL_QUALITY_CUTS = (blur: number, soft: number) => `Blur under ${blur.toFixed(1)} · soft under ${soft.toFixed(1)}`
 export const CULL_QUALITY_DUPLICATES = (groups: number) => `Duplicate groups: ${groups}`
 
