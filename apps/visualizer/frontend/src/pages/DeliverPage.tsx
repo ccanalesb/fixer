@@ -21,8 +21,8 @@ export function DeliverPage() {
         <p className="text-text-secondary">{DELIVER_PAGE_LEAD}</p>
       </div>
 
-      <div className="flex items-start gap-6">
-        <div className="min-w-0 flex-1">
+      <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+        <div className="order-2 min-w-0 flex-1 lg:order-1">
           <Suspense fallback={gridSuspenseFallback}>
             <CatalogTab
               overlayRenderer={(img) => deliverBadges(img)}

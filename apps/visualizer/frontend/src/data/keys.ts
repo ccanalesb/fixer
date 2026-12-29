@@ -220,6 +220,8 @@ const CULLING_CHANGED_PREFIXES: readonly (readonly unknown[])[] = [
   keys.cull.photosAll(),
   prefixOf(keys.cull.detail(''), 1),
   prefixOf(keys.images.catalogMonths(), 1),
+  // The catalog grid carries each photo's pick outcome and decision badges.
+  prefixOf(keys.images.catalogList(''), 1),
   prefixOf(keys.images.detail('catalog', '', ''), 1),
   prefixOf(keys.frameSubstance(''), 1),
   keys.dashboard(),

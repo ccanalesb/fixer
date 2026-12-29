@@ -122,17 +122,24 @@ export function filterOrderKeysInCatalog(
   return keys.filter((k) => matched.has(k));
 }
 
+interface ResolvedCatalogListSql {
+  joinSql: string;
+  joinBindings: Binding[];
+  whereSql: string;
+  bindings: Binding[];
+  orderSql: string;
+  orderBindings: Binding[];
+  total: number;
+}
+
 /**
- * List catalog images with AND-combined filters, SQL-level pagination, and a total.
- *
- * `sortByScore` requires `scorePerspective`; unscored rows for that perspective sort
- * after scored ones in both directions. When both sorts are set, score is the
- * primary key and date the tiebreaker.
+ * Resolve a catalog-list query's JOIN, WHERE, ORDER BY and total. Shared by the row list and the
+ * key list, so both see exactly the same photos in the same order.
  */
-export function queryCatalogImages(
+function resolveCatalogListSql(
   db: Db,
-  opts: QueryCatalogImagesOptions = {},
-): { rows: Row[]; total: number } {
+  opts: QueryCatalogImagesOptions,
+): ResolvedCatalogListSql {
   const { sortByScore = null, sortByDate = null } = opts;
   if (sortByScore !== null && sortByScore !== 'asc' && sortByScore !== 'desc') {
     throw new CatalogQueryError("sort_by_score must be 'asc' or 'desc'");
@@ -209,11 +216,50 @@ export function queryCatalogImages(
     .prepare(`SELECT COUNT(*) AS cnt ${joinSql} ${whereSql}`)
     .get(...joinBindings, ...bindings) as { cnt: number };
 
+  return {
+    joinSql,
+    joinBindings,
+    whereSql,
+    bindings,
+    orderSql,
+    orderBindings,
+    total: Math.trunc(countRow.cnt),
+  };
+}
+
+/**
+ * List catalog images with AND-combined filters, SQL-level pagination, and a total.
+ *
+ * `sortByScore` requires `scorePerspective`; unscored rows for that perspective sort
+ * after scored ones in both directions. When both sorts are set, score is the
+ * primary key and date the tiebreaker.
+ */
+export function queryCatalogImages(
+  db: Db,
+  opts: QueryCatalogImagesOptions = {},
+): { rows: Row[]; total: number } {
+  const { joinSql, joinBindings, whereSql, bindings, orderSql, orderBindings, total } =
+    resolveCatalogListSql(db, opts);
   const rows = db
     .prepare(`SELECT ${SELECT_COLS} ${joinSql} ${whereSql} ${orderSql} LIMIT ? OFFSET ?`)
     .all(...joinBindings, ...bindings, ...orderBindings, opts.limit ?? 50, opts.offset ?? 0) as Row[];
 
-  return { rows: rows.map(deserializeRow), total: Math.trunc(countRow.cnt) };
+  return { rows: rows.map(deserializeRow), total };
+}
+
+/**
+ * Every key the catalog list matches for `opts`, in the list's own order (no pagination).
+ */
+export function queryCatalogImageKeys(
+  db: Db,
+  opts: QueryCatalogImagesOptions = {},
+): string[] {
+  const { joinSql, joinBindings, whereSql, bindings, orderSql, orderBindings } =
+    resolveCatalogListSql(db, opts);
+  const rows = db
+    .prepare(`SELECT i.key AS key ${joinSql} ${whereSql} ${orderSql}`)
+    .all(...joinBindings, ...bindings, ...orderBindings) as { key: string }[];
+  return rows.map((r) => String(r.key));
 }
 
 /**

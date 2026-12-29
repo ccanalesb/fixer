@@ -1,7 +1,7 @@
 import { Suspense } from 'react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { CatalogTab } from '../components/images/CatalogTab'
+import { CatalogTab, type CatalogSelection } from '../components/images/CatalogTab'
 import type { CatalogImage } from '../services/api'
 import { SkeletonGrid } from '../components/ui/page-states'
 import { LibraryEmptyPrompt } from '../components/setup/LibraryEmptyPrompt'
@@ -40,7 +40,7 @@ export function ModulePhotoPage({
   overlayRenderer?: (image: CatalogImage) => ReactNode
   filterKeys?: readonly string[]
   persistKey?: string
-  onSelectionChange?: (keys: readonly string[]) => void
+  onSelectionChange?: (selection: CatalogSelection) => void
   hideDecisionBar?: boolean
 }) {
   const firstRun = useFirstRunSetup()
@@ -57,8 +57,8 @@ export function ModulePhotoPage({
       ) : firstRun.showImagesEmpty ? (
         <LibraryEmptyPrompt hint={FIRST_RUN_PHOTOS_EMPTY_HINT} />
       ) : (
-        <div className="flex items-start gap-6">
-          <div className="min-w-0 flex-1">
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+          <div className="min-w-0 flex-1 lg:order-1">
             {firstRun.showImagesImportBanner ? (
               <p className="mb-4 text-xs text-text-tertiary">
                 {FIRST_RUN_IMPORT_STILL_RUNNING}{' '}

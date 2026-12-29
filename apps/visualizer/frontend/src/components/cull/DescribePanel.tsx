@@ -68,7 +68,7 @@ export function DescribePanel() {
   }
 
   return (
-    <aside className="w-72 shrink-0 space-y-3">
+    <aside className="w-full shrink-0 space-y-3 lg:order-2 lg:w-72">
       <Panel title={DESCRIBE_PANEL_MODEL} hint={DESCRIBE_PANEL_MODEL_HINT}>
         <div className="flex items-center justify-between gap-2 py-2">
           <span className="text-[13px] font-medium text-text">{DESCRIBE_PANEL_DESCRIPTION}</span>

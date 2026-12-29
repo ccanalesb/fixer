@@ -47,8 +47,12 @@ async function withJobsDb<T>(fn: (db: import('../src/db/connection.js').Db) => P
 }
 
 async function runLocalSignals(imageKeys: string[]) {
+  return runLocalSignalsWithMetadata({ image_keys: imageKeys });
+}
+
+async function runLocalSignalsWithMetadata(metadata: Record<string, unknown>) {
   return withJobsDb(async (db) => {
-    const jobId = createJob(db, BATCH_CULL_LOCAL_SIGNALS_JOB_TYPE, { image_keys: imageKeys });
+    const jobId = createJob(db, BATCH_CULL_LOCAL_SIGNALS_JOB_TYPE, metadata);
     await tick(db, new JobRunner(db));
     return getJob(db, jobId)!;
   });
@@ -165,5 +169,51 @@ describe('batch_cull_local_signals', () => {
 
     expect(job.status).toBe('completed');
     expect(job.result).toMatchObject({ total: 1 });
+  });
+
+  it('runs over every photo a catalog_query names — folder scoped, filters and sort applied', async () => {
+    setSharpness(false);
+    for (const [key, filepath] of [
+      ['in-folder-flat', '/shoots/wedding/first.jpg'],
+      ['in-folder-other', '/shoots/wedding/second.jpg'],
+      ['elsewhere', '/shoots/other/third.jpg'],
+    ] as const) {
+      const preview = await writeFlatJpeg(`${key}.jpg`);
+      fx.addImage({ key, filepath });
+      fx.addVisionCache(key, preview);
+    }
+
+    const job = await runLocalSignalsWithMetadata({ catalog_query: { folder: '/shoots/wedding' } });
+
+    expect(job.status).toBe('completed');
+    expect(job.result).toMatchObject({ total: 2, quality: { total: 2 } });
+    expect(
+      fx.query<{ image_key: string }>('SELECT image_key FROM cull_quality_results ORDER BY image_key').map((r) => r.image_key),
+    ).toEqual(['in-folder-flat', 'in-folder-other']);
+  });
+
+  it('keeps a cull pick filter when the catalog_query names one', async () => {
+    setSharpness(false);
+    seedImage('sharp', await writeFlatJpeg('sharp.jpg'));
+    seedImage('flat', await writeFlatJpeg('flat.jpg'));
+    const db = openLibraryDb(fx.dbPath);
+    db.prepare(
+      "INSERT INTO cull_quality_results (image_key, run_id, bucket, flags_json, sharpness_score, score, rating, keywords_json, reasons_json, computed_at) VALUES ('flat', 1, 'blurred', '{}', 0, 1, 0, '[]', '[]', '2026-01-01T00:00:00+00:00')",
+    ).run();
+    db.close();
+
+    const job = await runLocalSignalsWithMetadata({ catalog_query: { cull_bucket: 'blurred' } });
+
+    expect(job.status).toBe('completed');
+    expect(job.result).toMatchObject({ total: 1, quality: { total: 1 } });
+    const rows = fx.query<{ image_key: string }>('SELECT image_key FROM cull_quality_results ORDER BY image_key');
+    expect(rows.map((r) => r.image_key)).toEqual(['flat']);
+  });
+
+  it('fails with a clear warning when the catalog_query is not understood', async () => {
+    const job = await runLocalSignalsWithMetadata({ catalog_query: { sort_by_date: 'sideways' } });
+
+    expect(job.status).toBe('failed');
+    expect(job.error).toContain('sort_by_date');
   });
 });

@@ -150,15 +150,29 @@ export interface CullOutcome {
   assets: AssetOutcome[];
 }
 
-function hamming(aHex: string, bHex: string): number {
-  let x = BigInt('0x' + aHex) ^ BigInt('0x' + bHex);
-  let c = 0;
-  while (x) {
-    x &= x - 1n;
-    c++;
-  }
-  return c;
+const POPCOUNT16 = new Uint8Array(65536);
+for (let i = 1; i < 65536; i++) POPCOUNT16[i] = POPCOUNT16[i >> 1]! + (i & 1);
+
+/** The four 16-bit chunks of a 64-bit difference hash. */
+function dhashChunks(hex: string): [number, number, number, number] {
+  const x = BigInt('0x' + hex);
+  return [
+    Number(x & 0xffffn),
+    Number((x >> 16n) & 0xffffn),
+    Number((x >> 32n) & 0xffffn),
+    Number((x >> 48n) & 0xffffn),
+  ];
 }
+
+/** Every mask of 0, 1 or 2 bits inside one 16-bit chunk. */
+const NEAR_CHUNK_MASKS: readonly number[] = (() => {
+  const masks = [0];
+  for (let a = 0; a < 16; a++) {
+    masks.push(1 << a);
+    for (let b = a + 1; b < 16; b++) masks.push((1 << a) | (1 << b));
+  }
+  return masks;
+})();
 
 function cosine(a: readonly number[], b: readonly number[]): number {
   if (!a || !b || a.length !== b.length) return 0;
@@ -285,33 +299,86 @@ export function runQualityCull(assets: readonly CullAsset[], prefsInput: Partial
   });
 
   // 2. Duplicate grouping: union-find over close appearance, capture time narrowing the looser match.
-  const parent = assets.map((_, i) => i);
-  const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i]!)));
+  // Two hashes at Hamming distance at most 10 differ by at most 2 bits in at least one of their
+  // four 16-bit chunks, so photos are bucketed by chunk and each photo only compares with the
+  // photos sharing a chunk up to two flipped bits — the same pairs, without a full all-pairs scan.
+  const n = assets.length;
+  const parent = new Int32Array(n);
+  for (let i = 0; i < n; i++) parent[i] = i;
+  const find = (i: number): number => {
+    while (parent[i] !== i) {
+      parent[i] = parent[parent[i]!]!;
+      i = parent[i]!;
+    }
+    return i;
+  };
   const union = (i: number, j: number): void => {
     const a = find(i);
     const b = find(j);
     if (a !== b) parent[b] = a;
   };
   const times = assets.map((a) => captureTimeMs(a.dateTimeOriginal));
-  for (let i = 0; i < assets.length; i++) {
-    for (let j = i + 1; j < assets.length; j++) {
-      const da = assets[i]!.analysis;
-      const db = assets[j]!.analysis;
-      if (!da || !db) continue;
+  const chunks = assets.map((a) => (a.analysis ? dhashChunks(a.analysis.dhash) : null));
+  const chunkBuckets: (number[] | undefined)[] = new Array(4 * 65536);
+  const seen = new Int32Array(n);
+  let stamp = 0;
+  const candidates: number[] = [];
+  for (let j = 0; j < n; j++) {
+    const da = assets[j]!.analysis;
+    const cj = chunks[j];
+    if (!da || !cj) continue;
+    stamp += 1;
+    candidates.length = 0;
+    for (let c = 0; c < 4; c++) {
+      const base = c * 65536;
+      const v = cj[c]!;
+      for (let m = 0; m < NEAR_CHUNK_MASKS.length; m++) {
+        const list = chunkBuckets[base + (v ^ NEAR_CHUNK_MASKS[m]!)] as number[] | undefined;
+        if (!list) continue;
+        for (let q = 0; q < list.length; q++) {
+          const i = list[q]!;
+          if (seen[i] !== stamp) {
+            seen[i] = stamp;
+            candidates.push(i);
+          }
+        }
+      }
+    }
+    for (let q = 0; q < candidates.length; q++) {
+      const i = candidates[q]!;
+      const db = assets[i]!.analysis;
+      const ci = chunks[i];
+      if (!db || !ci) continue;
       if (da.workingWidth && db.workingWidth && da.workingWidth !== db.workingWidth) {
         // Different aspect ratios are rarely true duplicate frames.
         const arA = da.workingWidth / da.workingHeight;
         const arB = db.workingWidth / db.workingHeight;
         if (Math.abs(arA - arB) > 0.08) continue;
       }
-      const hd = hamming(da.dhash, db.dhash);
-      const sim = cosine(da.descriptor, db.descriptor);
-      const tA = times[i]!;
-      const tB = times[j]!;
+      const hd =
+        POPCOUNT16[cj[0]! ^ ci[0]!]! +
+        POPCOUNT16[cj[1]! ^ ci[1]!]! +
+        POPCOUNT16[cj[2]! ^ ci[2]!]! +
+        POPCOUNT16[cj[3]! ^ ci[3]!]!;
+      if (hd > DUP_HAMMING_MAX) continue;
+      const a = da.descriptor;
+      const b = db.descriptor;
+      const sim = a && b && a.length === b.length ? cosine(a, b) : 0;
+      const tA = times[j]!;
+      const tB = times[i]!;
       const timeOk = tA && tB ? Math.abs(tA - tB) <= DUP_TIME_WINDOW_MS : true;
       const veryCloseAppearance = hd <= 6 && sim >= 0.96;
       const closeAppearance = hd <= DUP_HAMMING_MAX && sim >= DUP_COSINE_MIN;
       if ((timeOk && closeAppearance) || veryCloseAppearance) union(i, j);
+    }
+    for (let c = 0; c < 4; c++) {
+      const key = c * 65536 + cj[c]!;
+      let list = chunkBuckets[key] as number[] | undefined;
+      if (!list) {
+        list = [];
+        chunkBuckets[key] = list;
+      }
+      list.push(j);
     }
   }
   const groups = new Map<number, number[]>();

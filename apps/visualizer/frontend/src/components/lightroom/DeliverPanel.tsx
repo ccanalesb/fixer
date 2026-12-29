@@ -55,7 +55,7 @@ export function DeliverPanel() {
   const canWrite = (s.write_stars || s.write_reject) && s.catalog_write_available
 
   return (
-    <aside className="w-72 shrink-0 space-y-3">
+    <aside className="w-full shrink-0 space-y-3 lg:order-2 lg:w-72">
       <Panel title={DELIVER_PANEL_WRITE_TITLE}>
         <Row
           name={DELIVER_PANEL_STARS}

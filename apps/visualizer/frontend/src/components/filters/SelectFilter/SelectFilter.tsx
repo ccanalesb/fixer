@@ -1,5 +1,5 @@
 import type { SelectFilterDescriptor } from '../types'
-import { CONTROL } from '../styles'
+import { Select } from '../../ui/Select'
 
 export type SelectFilterProps = {
   descriptor: SelectFilterDescriptor
@@ -14,9 +14,10 @@ function displayValue(value: unknown): string {
 }
 
 export function SelectFilter({ descriptor, value, onChange, disabled }: SelectFilterProps) {
-  const className = [CONTROL, descriptor.className].filter(Boolean).join(' ')
   return (
-    <select
+    <Select
+      wrapperClassName={descriptor.className}
+      className="h-11 sm:h-9"
       value={displayValue(value)}
       onChange={(e) => {
         const raw = e.target.value
@@ -28,13 +29,12 @@ export function SelectFilter({ descriptor, value, onChange, disabled }: SelectFi
       }}
       disabled={disabled}
       aria-label={descriptor.label}
-      className={className}
     >
       {descriptor.options.map((opt) => (
         <option key={opt.value} value={opt.value}>
           {opt.label}
         </option>
       ))}
-    </select>
+    </Select>
   )
 }

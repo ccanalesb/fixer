@@ -5,6 +5,7 @@
 @tailwind utilities;
 
 :root {
+  color-scheme: light;
   --color-background: #ffffff;
   --color-surface: #f6f5f4;
   --color-surface-hover: #f1f0ed;
@@ -22,6 +23,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   --color-background: #191919;
   --color-surface: #31302e;
   --color-surface-hover: #3d3b38;

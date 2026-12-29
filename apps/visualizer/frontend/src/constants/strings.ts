@@ -79,6 +79,14 @@ export const CULL_QUALITY_PANEL = 'Cull picks'
 export const CULL_QUALITY_RUN_ACTION = (n: number) => `Cull ${n.toLocaleString('en-US')} selected`
 export const CULL_QUALITY_RUN_ASSISTED = (n: number) =>
   `Analyze flags for ${n.toLocaleString('en-US')} selected`
+export const CULL_QUALITY_RUN_ALL = (n: number) => `Cull all ${n.toLocaleString('en-US')} photos`
+export const CULL_QUALITY_RUN_ASSISTED_ALL = (n: number) =>
+  `Analyze flags for all ${n.toLocaleString('en-US')} photos`
+export const CATALOG_SELECT_PAGE = 'Select all on this page'
+export const CATALOG_SELECT_ALL = (n: number) => `Select all ${n.toLocaleString('en-US')} photos`
+export const CATALOG_SELECT_ALL_ACTIVE = (n: number) =>
+  `All ${n.toLocaleString('en-US')} photos matching the current view are selected`
+export const CATALOG_SELECT_ALL_CLEAR = 'Clear selection'
 export const CULL_QUALITY_RUN_MANUAL = 'Manual mode — no picks'
 export const CULL_QUALITY_RUN_SELECT_FIRST = 'Select photos to cull'
 export const CULL_QUALITY_RUN_QUEUED = 'Cull queued — watch Activity.'

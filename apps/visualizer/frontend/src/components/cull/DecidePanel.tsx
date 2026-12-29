@@ -94,7 +94,7 @@ export function DecidePanel() {
   }
 
   return (
-    <aside className="w-72 shrink-0 space-y-3">
+    <aside className="w-full shrink-0 space-y-3 lg:order-2 lg:w-72">
       <Panel title={DECIDE_PANEL_PROFILE}>
         <Row
           name={DECIDE_PANEL_PROFILE_ANSWERS}

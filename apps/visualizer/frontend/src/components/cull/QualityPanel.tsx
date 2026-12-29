@@ -1,6 +1,8 @@
 import { Suspense, useState } from 'react'
 import { Button } from '../ui/Button'
+import { Select } from '../ui/Select'
 import { ErrorBoundary } from '../../data'
+import type { CatalogSelection } from '../images/CatalogTab'
 import {
   CullAPI,
   JobsAPI,
@@ -34,7 +36,9 @@ import {
   CULL_QUALITY_NO_RUN,
   CULL_QUALITY_PANEL,
   CULL_QUALITY_RUN_ACTION,
+  CULL_QUALITY_RUN_ALL,
   CULL_QUALITY_RUN_ASSISTED,
+  CULL_QUALITY_RUN_ASSISTED_ALL,
   CULL_QUALITY_RUN_MANUAL,
   CULL_QUALITY_RUN_QUEUED,
   CULL_QUALITY_RUN_SELECT_FIRST,
@@ -56,24 +60,22 @@ const BUCKET_ROWS = [
   ['unrated', CULL_BUCKET_UNRATED],
 ] as const
 
-const SELECT = 'w-full border border-border rounded-base px-2 py-1 bg-bg text-text text-[13px]'
-
 /**
  * The Cull module's right-side panel: the cull settings (mode, shoot category, target share and
  * strictness), the latest quality run (thresholds and how many photos went to each bucket) and the
- * run button for the photos selected in the grid.
+ * run button for the photos selected in the grid — checked one by one or the whole matching view.
  */
-export function QualityPanel({ selection }: { selection: readonly string[] }) {
+export function QualityPanel({ selection }: { selection: CatalogSelection }) {
   return (
     <ErrorBoundary fallback={() => null}>
-      <Suspense fallback={<aside className="w-72 shrink-0" />}>
+      <Suspense fallback={<aside className="w-full shrink-0 lg:order-2 lg:w-72" />}>
         <QualityPanelBody selection={selection} />
       </Suspense>
     </ErrorBoundary>
   )
 }
 
-function QualityPanelBody({ selection }: { selection: readonly string[] }) {
+function QualityPanelBody({ selection }: { selection: CatalogSelection }) {
   const summary = useQuery(keys.cull.qualitySummary(), () => CullAPI.qualitySummary())
   const [prefs, setPrefs] = useState<CullQualityPreferences>(summary.prefs)
   const [saveFailed, setSaveFailed] = useState(false)
@@ -91,7 +93,14 @@ function QualityPanelBody({ selection }: { selection: readonly string[] }) {
 
   const run = async () => {
     try {
-      await JobsAPI.create(CULL_LOCAL_SIGNALS_JOB_TYPE, { image_keys: [...selection] })
+      // A whole-view selection names the view's query; the backend resolves it to the same photos
+      // the grid lists, so the run covers every page without shipping thousands of keys.
+      await JobsAPI.create(
+        CULL_LOCAL_SIGNALS_JOB_TYPE,
+        selection.allMatching
+          ? { catalog_query: selection.catalogQuery }
+          : { image_keys: [...selection.keys] },
+      )
       setRunState('queued')
     } catch {
       setRunState('error')
@@ -100,17 +109,22 @@ function QualityPanelBody({ selection }: { selection: readonly string[] }) {
 
   const isManual = prefs.cull_type === 'manual'
   const isAuto = prefs.cull_type === 'auto'
+  const count = selection.allMatching ? selection.total : selection.keys.length
   const runLabel = isManual
     ? CULL_QUALITY_RUN_MANUAL
-    : selection.length === 0
+    : count === 0
       ? CULL_QUALITY_RUN_SELECT_FIRST
-      : prefs.cull_type === 'assisted'
-        ? CULL_QUALITY_RUN_ASSISTED(selection.length)
-        : CULL_QUALITY_RUN_ACTION(selection.length)
+      : selection.allMatching
+        ? prefs.cull_type === 'assisted'
+          ? CULL_QUALITY_RUN_ASSISTED_ALL(count)
+          : CULL_QUALITY_RUN_ALL(count)
+        : prefs.cull_type === 'assisted'
+          ? CULL_QUALITY_RUN_ASSISTED(count)
+          : CULL_QUALITY_RUN_ACTION(count)
   const last = summary.last_run
   const counts = summary.counts
   return (
-    <aside className="w-72 shrink-0 space-y-3">
+    <aside className="w-full shrink-0 space-y-3 lg:order-2 lg:w-72">
       <div className="rounded-card border border-border bg-surface p-3.5">
         <h3 className="text-[13px] font-semibold text-text">{CULL_SETTINGS_PANEL}</h3>
 
@@ -131,9 +145,10 @@ function QualityPanelBody({ selection }: { selection: readonly string[] }) {
         <label htmlFor="cull-category" className="mt-3 block text-xs text-text-secondary">
           {CULL_CATEGORY_LABEL}
         </label>
-        <select
+        <Select
           id="cull-category"
-          className={`${SELECT} mt-1`}
+          wrapperClassName="mt-1"
+          className="h-11 sm:h-9"
           value={prefs.category}
           onChange={(e) => updatePrefs({ category: e.target.value as CullQualityPreferences['category'] })}
         >
@@ -142,7 +157,7 @@ function QualityPanelBody({ selection }: { selection: readonly string[] }) {
               {o.label}
             </option>
           ))}
-        </select>
+        </Select>
 
         {isAuto ? (
           <>
@@ -164,9 +179,10 @@ function QualityPanelBody({ selection }: { selection: readonly string[] }) {
             <label htmlFor="cull-threshold" className="mt-3 block text-xs text-text-secondary">
               {CULL_THRESHOLD_LABEL}
             </label>
-            <select
+            <Select
               id="cull-threshold"
-              className={`${SELECT} mt-1`}
+              wrapperClassName="mt-1"
+              className="h-11 sm:h-9"
               value={prefs.ai_threshold}
               onChange={(e) => updatePrefs({ ai_threshold: e.target.value as CullQualityPreferences['ai_threshold'] })}
             >
@@ -175,7 +191,7 @@ function QualityPanelBody({ selection }: { selection: readonly string[] }) {
                   {o.label}
                 </option>
               ))}
-            </select>
+            </Select>
           </>
         ) : (
           <p className="mt-2 text-xs text-text-tertiary">
@@ -223,7 +239,7 @@ function QualityPanelBody({ selection }: { selection: readonly string[] }) {
         type="button"
         variant="primary"
         fullWidth
-        disabled={isManual || selection.length === 0}
+        disabled={isManual || count === 0}
         onClick={() => void run()}
       >
         {runLabel}

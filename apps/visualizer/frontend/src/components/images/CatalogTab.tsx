@@ -64,6 +64,10 @@ import {
   CATALOG_MIN_RATING_EMPTY_INTRO,
   CATALOG_MIN_RATING_EMPTY_SOURCE_FOLDER,
   CATALOG_MIN_RATING_EMPTY_SOURCE_LIGHTROOM,
+  CATALOG_SELECT_ALL,
+  CATALOG_SELECT_ALL_ACTIVE,
+  CATALOG_SELECT_ALL_CLEAR,
+  CATALOG_SELECT_PAGE,
   DECISION_CLEAR_SELECTION,
   DECISION_KEEP_N,
   DECISION_KEPT,
@@ -118,6 +122,20 @@ const LIMIT = 50;
 /** The date sort's value for a Rediscover list in its own order; sends no date sort. */
 const RANKED_SORT = 'ranked';
 
+/**
+ * The grid selection a parent module acts on: either the photos checked one by one, or every photo
+ * the current view matches (all pages) — then `catalogQuery` names the view and the backend resolves
+ * it to the same photos the grid lists.
+ */
+export type CatalogSelection = {
+  allMatching: boolean;
+  keys: readonly string[];
+  /** How many photos the current view matches. */
+  total: number;
+  /** The view's query (filters, folder, named list, sort; no paging) when `allMatching`. */
+  catalogQuery: Record<string, unknown> | null;
+};
+
 type CatalogTabProps = {
   /** Fires when the posted / not-posted filter changes (for parent UI, e.g. Analytics cross-link). */
   onPostedFilterChange?: (posted: boolean | undefined) => void;
@@ -138,7 +156,7 @@ type CatalogTabProps = {
   /** Override the footer line under the metadata (default: the decision reason). */
   footerRenderer?: (image: CatalogImage) => ReactNode;
   /** Reports the grid selection up, so a module can run over it (the Cull module's run). */
-  onSelectionChange?: (keys: readonly string[]) => void;
+  onSelectionChange?: (selection: CatalogSelection) => void;
   /** Hide the Keep / Set aside bar; the parent owns the selection action (the Cull module). */
   hideDecisionBar?: boolean;
 };
@@ -166,6 +184,10 @@ export function CatalogTab({ onPostedFilterChange, includeSignals, sortByCull, i
   const setPage = usePageUiStore((s) => s.setPhotosPage);
   const [isPending, startTransition] = useTransition();
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [allMatching, setAllMatching] = useState(false);
+  // Selection changes are tagged with the view they were made in, so a filter or folder change can
+  // tell they no longer describe what the grid shows.
+  const [selectionView, setSelectionView] = useState<string | null>(null);
   const [deciding, setDeciding] = useState(false);
   const [decisionNote, setDecisionNote] = useState<string | null>(null);
   const [decisionError, setDecisionError] = useState<string | null>(null);
@@ -485,7 +507,9 @@ export function CatalogTab({ onPostedFilterChange, includeSignals, sortByCull, i
               rediscoverList.perspectiveSlug,
           );
 
-  const listParams = useMemo(
+  // Everything the view asks for except paging: the grid lists one page of it, and a whole-view
+  // selection hands this same query to a run so it covers every page.
+  const viewParams = useMemo(
     () => ({
       ...toQueryParams(),
       ...(rediscoverList?.kind === 'worth_showing' ? { worth_showing: true } : {}),
@@ -497,10 +521,17 @@ export function CatalogTab({ onPostedFilterChange, includeSignals, sortByCull, i
       ...(sortByCull ? { sort_by_signal: 'cull' as const } : {}),
       ...(includeQuality ? { include_quality: true } : {}),
       ...(sortByQuality ? { sort_by_quality: true } : {}),
+    }),
+    [toQueryParams, rediscoverList, folderFromUrl, includeSignals, sortByCull, includeQuality, sortByQuality],
+  );
+
+  const listParams = useMemo(
+    () => ({
+      ...viewParams,
       limit: LIMIT,
       offset: (page - 1) * LIMIT,
     }),
-    [page, toQueryParams, rediscoverList, folderFromUrl, includeSignals, sortByCull, includeQuality, sortByQuality],
+    [viewParams, page],
   );
 
   const listQueryKey = useMemo(
@@ -557,6 +588,8 @@ export function CatalogTab({ onPostedFilterChange, includeSignals, sortByCull, i
     if (prevFilterSignature.current === filterSignature) return;
     prevFilterSignature.current = filterSignature;
     setSelected(new Set());
+    setAllMatching(false);
+    setSelectionView(null);
     startTransition(() => setPage(1));
   }, [filterSignature, setPage]);
 
@@ -603,18 +636,80 @@ export function CatalogTab({ onPostedFilterChange, includeSignals, sortByCull, i
   // Silence unused-var warning for rawValues destructure — kept for future debug / UAT.
   void filterRawValues;
 
-  const toggleSelected = (key: string, on: boolean) =>
+  const toggleSelected = (key: string, on: boolean) => {
+    setSelectionView(filterSignature);
     setSelected((prev) => {
       const next = new Set(prev);
       if (on) next.add(key);
       else next.delete(key);
       return next;
     });
+  };
 
-  // A module that runs over the selection reads it here; selection changes on filters/page resets too.
+  const togglePage = (on: boolean) => {
+    setSelectionView(filterSignature);
+    if (allMatching) {
+      // The whole-view selection covered this page too; changing the page checkbox works on the
+      // checked keys from here on (clearing when unchecked).
+      setAllMatching(false);
+      setSelected(new Set());
+      return;
+    }
+    setSelected((prev) => {
+      const next = new Set(prev);
+      for (const k of images.map((im) => im.key)) {
+        if (on) next.add(k);
+        else next.delete(k);
+      }
+      return next;
+    });
+  };
+
+  const selectAllMatching = () => {
+    setSelectionView(filterSignature);
+    setAllMatching(true);
+  };
+  // The whole view can only be acted on when the parent listens for it (the Cull run); other
+  // surfaces act on checked keys, so they keep to page-level selection.
+  const canSelectAllMatching = onSelectionChange !== undefined;
+
+  // A selection made in another view (another folder, other filters) no longer describes what the
+  // grid shows, so the parent hears an empty selection rather than a stale one.
+  const selection = useMemo<CatalogSelection>(() => {
+    const stale = selectionView !== null && selectionView !== filterSignature;
+    if (stale || (!allMatching && selected.size === 0)) {
+      return { allMatching: false, keys: [], total, catalogQuery: null };
+    }
+    return {
+      allMatching,
+      keys: allMatching ? [] : [...selected],
+      total,
+      catalogQuery: allMatching ? (viewParams as Record<string, unknown>) : null,
+    };
+  }, [allMatching, selected, total, viewParams, selectionView, filterSignature]);
+
   useEffect(() => {
-    onSelectionChange?.([...selected]);
-  }, [selected, onSelectionChange]);
+    onSelectionChange?.(selection);
+  }, [selection, onSelectionChange]);
+
+  // A stale selection is dropped right away, so "Clear selection" only shows for the current view.
+  useEffect(() => {
+    if (selectionView !== null && selectionView !== filterSignature) {
+      setSelected(new Set());
+      setAllMatching(false);
+      setSelectionView(null);
+    }
+  }, [filterSignature, selectionView]);
+
+  const clearSelection = () => {
+    setSelected(new Set());
+    setAllMatching(false);
+    setSelectionView(null);
+  };
+
+  const pageKeys = images.map((im) => im.key);
+  const pageAllSelected = allMatching || (pageKeys.length > 0 && pageKeys.every((k) => selected.has(k)));
+  const pageSomeSelected = allMatching || pageKeys.some((k) => selected.has(k));
 
   const decide = async (to: 'keep' | 'set_aside') => {
     const keys = [...selected];
@@ -630,6 +725,7 @@ export function CatalogTab({ onPostedFilterChange, includeSignals, sortByCull, i
         setDecisionNote(DECISION_SET_ASIDE_RESULT(r.set_aside.length));
       }
       setSelected(new Set());
+      setAllMatching(false);
     } catch (e) {
       setDecisionError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -731,15 +827,67 @@ export function CatalogTab({ onPostedFilterChange, includeSignals, sortByCull, i
         </div>
       ) : (
         <>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <label className="inline-flex cursor-pointer items-center gap-2 py-1 text-sm text-text">
+              <input
+                type="checkbox"
+                className="h-5 w-5 cursor-pointer accent-accent sm:h-4 sm:w-4"
+                checked={pageAllSelected}
+                ref={(el) => {
+                  if (el) el.indeterminate = pageSomeSelected && !pageAllSelected;
+                }}
+                disabled={pageKeys.length === 0}
+                onChange={(e) => togglePage(e.target.checked)}
+              />
+              {CATALOG_SELECT_PAGE}
+            </label>
+            {canSelectAllMatching && !allMatching && total > 0 ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="min-h-9 touch-manipulation"
+                onClick={selectAllMatching}
+              >
+                {CATALOG_SELECT_ALL(total)}
+              </Button>
+            ) : null}
+            {allMatching ? (
+              <p className="text-sm text-text-secondary" role="status">
+                {CATALOG_SELECT_ALL_ACTIVE(total)}
+              </p>
+            ) : null}
+            {allMatching || selected.size > 0 ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="min-h-9 touch-manipulation"
+                onClick={clearSelection}
+              >
+                {CATALOG_SELECT_ALL_CLEAR}
+              </Button>
+            ) : null}
+          </div>
+
           <div className={`relative transition-opacity duration-150${isPending ? ' opacity-50 pointer-events-none' : ''}`}>
             <TileGrid>
               {images.map((image) => (
                 <div key={image.id != null ? String(image.id) : image.key} className="relative">
                   <input
                     type="checkbox"
-                    className="absolute left-2 top-2 z-10 h-4 w-4 accent-accent"
-                    checked={selected.has(image.key)}
-                    onChange={(e) => toggleSelected(image.key, e.target.checked)}
+                    className="absolute left-2 top-2 z-10 h-5 w-5 cursor-pointer accent-accent sm:h-4 sm:w-4"
+                    checked={allMatching || selected.has(image.key)}
+                    onChange={(e) => {
+                      if (allMatching) {
+                        // Checking one photo leaves the whole-view selection for that photo.
+                        setSelectionView(filterSignature);
+                        setAllMatching(false);
+                        setSelected(new Set([image.key]));
+                      } else {
+                        toggleSelected(image.key, e.target.checked);
+                      }
+                    }}
                     aria-label={DECISION_SELECT_PHOTO(image.filename ?? image.key)}
                   />
                   <ImageTile
@@ -806,7 +954,7 @@ export function CatalogTab({ onPostedFilterChange, includeSignals, sortByCull, i
             >
               {DECISION_SET_ASIDE_N(selected.size)}
             </Button>
-            <Button type="button" variant="ghost" size="sm" onClick={() => setSelected(new Set())}>
+            <Button type="button" variant="ghost" size="sm" onClick={clearSelection}>
               {DECISION_CLEAR_SELECTION}
             </Button>
             <p className="w-full text-center text-xs text-text-tertiary">{DECISION_OVERRULE_HINT}</p>

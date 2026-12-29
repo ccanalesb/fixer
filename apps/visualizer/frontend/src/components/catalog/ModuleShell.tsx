@@ -8,7 +8,7 @@ import { LibraryPanel } from './LibraryPanel'
  */
 export function ModuleShell({ children }: { children: ReactNode }) {
   return (
-    <div className="flex items-start gap-6">
+    <div className="flex flex-col items-stretch gap-6 lg:flex-row lg:items-start">
       <LibraryPanel />
       <div className="min-w-0 flex-1">{children}</div>
     </div>

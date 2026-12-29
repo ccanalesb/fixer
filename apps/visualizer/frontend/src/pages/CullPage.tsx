@@ -1,7 +1,7 @@
-import { Suspense, useState } from 'react'
+import { Suspense, useCallback, useState } from 'react'
 import { ModuleShell } from '../components/catalog/ModuleShell'
 import { QualityPanel } from '../components/cull/QualityPanel'
-import { CatalogTab } from '../components/images/CatalogTab'
+import { CatalogTab, type CatalogSelection } from '../components/images/CatalogTab'
 import { cullQualityBadges } from '../components/cull/CullQualityBadges'
 import { SkeletonGrid } from '../components/ui/page-states'
 import { FILTER_PERSIST_KEYS } from '../stores/pageUiStore'
@@ -17,7 +17,13 @@ const gridSuspenseFallback = <SkeletonGrid count={12} />
  * Closed eyes, Unrated).
  */
 export function CullPage() {
-  const [selection, setSelection] = useState<readonly string[]>([])
+  const [selection, setSelection] = useState<CatalogSelection>({
+    allMatching: false,
+    keys: [],
+    total: 0,
+    catalogQuery: null,
+  })
+  const onSelectionChange = useCallback((next: CatalogSelection) => setSelection(next), [])
 
   return (
     <ModuleShell>
@@ -26,8 +32,8 @@ export function CullPage() {
         <p className="text-text-secondary">{CULL_PAGE_LEAD}</p>
       </div>
 
-      <div className="flex items-start gap-6">
-        <div className="min-w-0 flex-1">
+      <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+        <div className="order-2 min-w-0 flex-1 lg:order-1">
           <Suspense fallback={gridSuspenseFallback}>
             <CatalogTab
               includeQuality
@@ -35,7 +41,7 @@ export function CullPage() {
               filterKeys={['cullBucket']}
               persistKey={FILTER_PERSIST_KEYS.cull}
               overlayRenderer={(img) => cullQualityBadges(img)}
-              onSelectionChange={setSelection}
+              onSelectionChange={onSelectionChange}
               hideDecisionBar
             />
           </Suspense>

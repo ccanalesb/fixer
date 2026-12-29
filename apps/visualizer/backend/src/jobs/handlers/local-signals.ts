@@ -35,6 +35,9 @@ import {
 import { noteRunPhotos } from './run-scope.js';
 import { classifyPath } from './path-diagnostics.js';
 import { runQualityCullOverKeys } from '../../cull/quality/run.js';
+import { queryCatalogImageKeys } from '../../db/library/catalog-query.js';
+import { resolveCatalogListQuery } from '../../api/images/list-selection.js';
+import { parseCatalogListParams } from '../../api/images/query-params.js';
 
 export interface LocalSignalDetectionResult {
   frame_substance: boolean;
@@ -185,6 +188,45 @@ async function ensureSelectedPreviews(
 
 export const BATCH_CULL_LOCAL_SIGNALS_JOB_TYPE = 'batch_cull_local_signals';
 
+/**
+ * The keys a `catalog_query` names: the same photos, in the same order, that the catalog grid lists
+ * for those query parameters (filters, folder, search and sort). Used when the photographer selects
+ * every photo in the current view, so the job carries the query instead of thousands of keys.
+ */
+function keysFromCatalogQuery(
+  db: Db,
+  raw: unknown,
+): { keys: string[] } | { error: string } {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { error: 'catalog_query must be an object' };
+  }
+  const record = raw as Record<string, unknown>;
+  const read = (name: string): string | undefined => {
+    const v = record[name];
+    if (typeof v === 'string') return v;
+    if (typeof v === 'number' || typeof v === 'boolean') return String(v);
+    return undefined;
+  };
+  const parsed = parseCatalogListParams({ query: read, queries: () => undefined });
+  if (!parsed.ok) return { error: parsed.error };
+  const resolved = resolveCatalogListQuery(db, parsed.value);
+  if (!resolved.ok) return { error: resolved.error };
+  const { filters, keysIn, sortByCull, sortByQuality, scorePerspective, sortByScore, sortByDate } =
+    resolved.query;
+  return {
+    keys: queryCatalogImageKeys(db, {
+      ...filters,
+      keysIn,
+      orderByKeys: keysIn,
+      sortByCull,
+      sortByQuality,
+      scorePerspective,
+      sortByScore,
+      sortByDate,
+    }),
+  };
+}
+
 export interface LocalSignalRunResult extends VerdictTally {
   total: number;
   measured: LocalSignalDetectionResult;
@@ -269,7 +311,20 @@ export async function handleBatchCullLocalSignals(
     const dbPath = resolveLibraryDbOrFail(runner, jobId);
     if (dbPath === null) return;
     await withLibraryDb(dbPath, async (db) => {
-      const keys = readImageKeysFromMetadata(metadata['image_keys']) ?? [];
+      const explicitKeys = readImageKeysFromMetadata(metadata['image_keys']);
+      let keys: string[];
+      if (explicitKeys !== null) {
+        keys = explicitKeys;
+      } else if (metadata['catalog_query'] !== undefined) {
+        const scoped = keysFromCatalogQuery(db, metadata['catalog_query']);
+        if ('error' in scoped) {
+          runner.failJob(jobId, scoped.error, 'warning');
+          return;
+        }
+        keys = scoped.keys;
+      } else {
+        keys = [];
+      }
       if (keys.length === 0) {
         runner.completeJob(jobId, {
           total: 0,

@@ -1,8 +1,9 @@
 import { useState, type ReactElement } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { keys, useQuery } from '../../data'
 import { ReviewAndStartAPI } from '../../services/api'
 import type { PhotoFolder } from '../../services/api'
+import { Select } from '../ui/Select'
 import { NAV_LIBRARY } from '../../constants/strings'
 
 /** A node in the folder tree: a directory, or a folder that holds photos (which may also hold subfolders). */
@@ -53,6 +54,7 @@ function buildFolderTree(folders: PhotoFolder[]): FolderNode {
  */
 export function LibraryPanel() {
   const location = useLocation()
+  const navigate = useNavigate()
   const { folders } = useQuery(keys.folders(), () => ReviewAndStartAPI.folders().catch(() => ({ folders: [] })), {
     initialValue: { folders: [] },
   })
@@ -62,6 +64,17 @@ export function LibraryPanel() {
     const raw = new URLSearchParams(location.search).get('folder') ?? ''
     return raw.trim() || null
   })()
+
+  // Small screens have no room for the folder tree: a picker over the same folders filters the
+  // grid the same way.
+  const pickFolder = (path: string) => {
+    const sp = new URLSearchParams(location.search)
+    if (path === '') sp.delete('folder')
+    else sp.set('folder', path)
+    const q = sp.toString()
+    navigate({ pathname: location.pathname, search: q ? `?${q}` : '' })
+  }
+  const sortedFolders = [...folders].sort((a, b) => a.path.localeCompare(b.path))
 
   const folderLink = (path: string | null) => {
     const sp = new URLSearchParams(location.search)
@@ -132,24 +145,44 @@ export function LibraryPanel() {
   }
 
   return (
-    <aside
-      aria-label={NAV_LIBRARY}
-      className="hidden lg:block w-56 shrink-0 overflow-y-auto border-r border-border bg-surface py-3"
-    >
-      <h2 className="px-4 pb-2 text-xs font-semibold text-text-secondary">{NAV_LIBRARY}</h2>
-      <nav className="space-y-0.5 px-2">
-        <Link
-          to={folderLink(null)}
-          className={`block rounded-base px-3 py-1.5 text-sm ${
-            current === null
-              ? 'bg-accent-light text-accent font-semibold'
-              : 'text-text-secondary hover:bg-surface-hover hover:text-text'
-          }`}
+    <>
+      <div className="mb-4 lg:hidden">
+        <label htmlFor="library-folder-picker" className="mb-1.5 block text-xs font-medium text-text-tertiary">
+          {NAV_LIBRARY}
+        </label>
+        <Select
+          id="library-folder-picker"
+          className="h-11"
+          value={current ?? ''}
+          onChange={(e) => pickFolder(e.target.value)}
         >
-          All photos
-        </Link>
-        {tree.children.map((c) => renderNode(c, 0))}
-      </nav>
-    </aside>
+          <option value="">All photos</option>
+          {sortedFolders.map((f) => (
+            <option key={f.path} value={f.path}>
+              {f.path} ({f.photos.toLocaleString('en-US')})
+            </option>
+          ))}
+        </Select>
+      </div>
+      <aside
+        aria-label={NAV_LIBRARY}
+        className="hidden lg:block w-56 shrink-0 overflow-y-auto border-r border-border bg-surface py-3"
+      >
+        <h2 className="px-4 pb-2 text-xs font-semibold text-text-secondary">{NAV_LIBRARY}</h2>
+        <nav className="space-y-0.5 px-2">
+          <Link
+            to={folderLink(null)}
+            className={`block rounded-base px-3 py-1.5 text-sm ${
+              current === null
+                ? 'bg-accent-light text-accent font-semibold'
+                : 'text-text-secondary hover:bg-surface-hover hover:text-text'
+            }`}
+          >
+            All photos
+          </Link>
+          {tree.children.map((c) => renderNode(c, 0))}
+        </nav>
+      </aside>
+    </>
   )
 }
