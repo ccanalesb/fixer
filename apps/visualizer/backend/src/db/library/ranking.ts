@@ -2,7 +2,7 @@
  * The ranking signal's database read: assemble the keepers with their deterministic `p8` baseline and
  * their features, fit the learned ranker from opt-in `cull_user_actions`, and return the ordered keys.
  *
- * Read-only and non-filtering by design (#640): ranking orders keepers, never changes a verdict and
+ * Read-only and non-filtering by design: ranking orders keepers, never changes a verdict and
  * never writes. With fewer than the label floor the ranker is `null` and the order is exactly `p8`.
  */
 import type { Db } from '../connection.js';

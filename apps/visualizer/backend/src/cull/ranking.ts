@@ -1,10 +1,10 @@
 /**
- * The learned ranking signal (ADR-0024 / #655): a `priority` module that orders keepers, never
+ * The learned ranking signal (ADR-0024): a `priority` module that orders keepers, never
  * filters and never writes. It starts deterministic on the Score forecast `p8` (already near-perfect
  * for passed/filtered on the catalog) and only once enough opt-in feedback exists does a local linear
  * enrichment model blend the learned score with `p8`.
  *
- * Calibration is deterministic; only the ranking learns (#640). The sole preference signal that
+ * Calibration is deterministic; only the ranking learns. The sole preference signal that
  * trains the ranker is `cull_user_actions` (agree / should-have-been-filtered / sent-by-hand), mapped
  * to a keeper/reject label. With sparse labels the ranker stays `null` and the order is exactly `p8`.
  */

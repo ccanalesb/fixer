@@ -59,7 +59,7 @@ export interface ScoreForecastSetting {
 
 /**
  * One local vision signal's module block in the pipeline setting's "Local signals" section: the one
- * reusable per-signal shape for config and UI (`{id, on/off, threshold}`), from ADR-0024 / #645.
+ * reusable per-signal shape for config and UI (`{id, on/off, threshold}`), from ADR-0024.
  * Only `filter` signals take a `threshold`; the block stays `{id, enabled}` for priority and
  * annotation signals.
  */

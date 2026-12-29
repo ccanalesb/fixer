@@ -1,5 +1,5 @@
 /**
- * The local vision-signal layer (ADR-0024 / #645): a set of independent signal modules behind one
+ * The local vision-signal layer (ADR-0024): a set of independent signal modules behind one
  * interface, run in the cull pass after frame substance and independent of the System One stages.
  *
  * A **signal module** produces one per-photo signal. Its `role` is declared, not runtime config:
@@ -81,11 +81,11 @@ export const eyeStateSignalKey = (): string => `${EYE_STATE_ID}@${EYE_STATE_VERS
  */
 export const EYE_STATE_CLOSED_DEFAULT = 0.5;
 
-/** REA's `moderate` preset: `blurred < 10`, `soft < 25`. The blurred cut is the filter threshold. */
+/** The default sharpness cuts: `blurred < 10`, `soft < 25`. The blurred cut is the filter threshold. */
 export const SHARPNESS_BLURRED_DEFAULT = 10;
 export const SHARPNESS_SOFT_DEFAULT = 25;
 
-/** The adaptive blurred cut floors: `clamp(median × 0.42, 8, 36)`, from REA's Aftershoot calibration. */
+/** The adaptive blurred cut floors: `clamp(median × 0.42, 8, 36)`. */
 export const SHARPNESS_ADAPTIVE_MIN = 8;
 export const SHARPNESS_ADAPTIVE_MAX = 36;
 export const SHARPNESS_ADAPTIVE_RATIO = 0.42;
@@ -102,7 +102,7 @@ export interface SharpnessReadout {
 }
 
 /**
- * The soft cut tracks the blurred cut at REA's ratio (soft/blurred = 25/10), so a lower filter threshold
+ * The soft cut tracks the blurred cut at the default ratio (soft/blurred = 25/10), so a lower filter threshold
  * lowers the annotation boundary with it. The `soft` tier never filters — only `blurred` does.
  */
 export function sharpnessCuts(threshold: number): { blurredCut: number; softCut: number } {

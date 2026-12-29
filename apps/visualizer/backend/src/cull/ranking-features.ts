@@ -1,11 +1,11 @@
 /**
- * Feature extraction and label mapping for the learned ranking (#640 / #655). Pure: reads the already
+ * Feature extraction and label mapping for the learned ranking. Pure: reads the already
  * stored per-photo readouts (frame substance, faces+pose) and maps `cull_user_actions` to a keeper/reject
  * label. No pixel work, no model call.
  *
  * The only preference signal that trains the ranker is `cull_user_actions`: a keeper is the user sending
  * the photo by hand; a reject is the user agreeing it was filtered, saying it should have been filtered,
- * or setting it aside. Lightroom rejects/picks are deliberately NOT labels until #335's burst separation
+ * or setting it aside. Lightroom rejects/picks are deliberately NOT labels until burst separation
  * and the pick-flag contamination check resolve.
  */
 import type { CullUserAction } from '../db/library/cull-user-actions.js';

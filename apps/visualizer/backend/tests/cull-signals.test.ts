@@ -1,5 +1,5 @@
 /**
- * The sharpness signal module: REA thresholds, tiering, and how a readout's state gates filtering.
+ * The sharpness signal module: default thresholds, tiering, and how a readout's state gates filtering.
  * Pure — the `decide.ts` integration (opt-in default-off, sent-by-hand exempt, stale annotates only)
  * lives in `cull-decide.test.ts`.
  */
@@ -25,7 +25,7 @@ const block = (enabled: boolean, threshold?: number): LocalSignalBlock => ({
 });
 
 describe('sharpness cuts', () => {
-  it('tracks the soft cut at the REA ratio from the blurred cut', () => {
+  it('tracks the soft cut at the default ratio from the blurred cut', () => {
     expect(sharpnessCuts(SHARPNESS_BLURRED_DEFAULT)).toEqual({ blurredCut: 10, softCut: 25 });
     expect(sharpnessCuts(20)).toEqual({ blurredCut: 20, softCut: 50 });
   });
@@ -65,7 +65,7 @@ describe('decide sharpness', () => {
     expect(decideSharpness({ state: 'present', lapVar: 15 }, block(true, 10)).filtered).toBe(false);
   });
 
-  it('carries the REA adaptive floors as constants', () => {
+  it('carries the adaptive floors as constants', () => {
     expect(SHARPNESS_ADAPTIVE_MIN).toBe(8);
     expect(SHARPNESS_ADAPTIVE_MAX).toBe(36);
     expect(SHARPNESS_ADAPTIVE_RATIO).toBe(0.42);
