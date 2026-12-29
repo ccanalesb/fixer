@@ -111,6 +111,7 @@ function cullDetail(overrides: Partial<CullReviewDetail> = {}): CullReviewDetail
     decided_by_signal: null,
     decided_by_signal_threshold: null,
     criterion: null,
+    quality: null,
     ...overrides,
   }
 }
@@ -240,6 +241,35 @@ describe('ImageDetailModal', () => {
     expect(await screen.findByTestId('culling-tab')).toBeInTheDocument()
     expect(await screen.findByText(DECISION_SET_ASIDE)).toBeInTheDocument()
     expect(tabNames()[0]).toBe('Decision')
+  })
+
+  it('shows the Cull pick badge beside the decision under the photo', async () => {
+    vi.spyOn(ImagesAPI, 'getImageDetail').mockResolvedValue(buildDetail())
+    vi.mocked(CullAPI.photoDetail).mockResolvedValue(
+      cullDetail({
+        decision: 'not_checked',
+        decided_by: null,
+        quality: {
+          image_key: 'k1',
+          bucket: 'selected',
+          score: 95.6,
+          rating: 5,
+          label: 'Green',
+          keywords: ['selected'],
+          flags: { blurred: false, soft: false, highlights: false, closedEyes: false },
+          sharpness: 'sharp',
+          duplicate_group_id: null,
+          duplicate_rank: null,
+          duplicate_best: false,
+          duplicate_group_size: null,
+          reasons: ['score 95.6: sharpness 100, exposure 100, color 41.0'],
+          computed_at: '2026-01-01T00:00:00+00:00',
+        },
+      }),
+    )
+    renderModal({ ...modalPropsFor('catalog') })
+    expect(await screen.findByText('Selected')).toBeInTheDocument()
+    expect(screen.getByText('95.6')).toBeInTheDocument()
   })
 
   it('falls back to the first tab when the photo has no tab to open on', async () => {

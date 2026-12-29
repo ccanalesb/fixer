@@ -71,6 +71,7 @@ function detail(overrides: Partial<CullReviewDetail>): CullReviewDetail {
     decided_by_signal: null,
     decided_by_signal_threshold: null,
     criterion: null,
+    quality: null,
     ...overrides,
   }
 }

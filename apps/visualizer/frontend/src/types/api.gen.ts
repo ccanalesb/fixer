@@ -9079,6 +9079,7 @@ export interface components {
             decided_by_signal: string | null;
             decided_by_signal_threshold: number | null;
             criterion: components["schemas"]["DecidingCriterion"];
+            quality: components["schemas"]["QualityOutcomeResponse"];
         };
         /** @description The Decide profile or Forecast version that set it aside */
         DecidingCriterion: {

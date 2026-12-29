@@ -121,7 +121,7 @@ Query keys are built in `src/data/keys.ts`. A mutation in `services/api.ts` inva
 
 | Tab | Shows | Shown when |
 |---|---|---|
-| **Decision** | Verdict, frame substance, local signal that set it aside, Decide profile readings, Score forecast | In Decide views, or when frame substance has something to say |
+| **Decision** | Verdict, the Cull quality pass's pick and its reasons, frame substance, local signal that set it aside, Decide profile readings, Score forecast | In Decide views, or when frame substance has something to say |
 | **AI** | Description and perspective scores | Always |
 | **Lightroom** | Stars, flag and keywords in Lightroom Classic, including what the app wrote | Always |
 | **File** | Filename, date, path, dimensions, caption, Posted | Always |

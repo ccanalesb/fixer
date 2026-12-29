@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import type { ImageView } from '../../services/api'
 import { CullAPI, ImagesAPI } from '../../services/api'
 import { DecisionBadge } from '../photos/DecisionBadge'
+import { CullQualityBadges } from '../cull/CullQualityBadges'
 import { useBodyScrollLock, useFocusTrap } from '../../hooks'
 import {
   CULL_MODAL_NEXT,
@@ -121,7 +122,12 @@ function DetailLayout({ photo, panel }: { photo: ReactNode; panel: ReactNode }) 
 
 function CullVerdictBadge({ imageKey }: { imageKey: string }) {
   const detail = useQuery(keys.cull.detail(imageKey), () => CullAPI.photoDetail(imageKey))
-  return <DecisionBadge decision={detail} />
+  return (
+    <>
+      <DecisionBadge decision={detail} />
+      <CullQualityBadges quality={detail.quality} />
+    </>
+  )
 }
 
 function ImageDetailModalFallback({ imageKey }: { imageKey: string }) {

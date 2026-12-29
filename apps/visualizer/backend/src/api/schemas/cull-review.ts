@@ -1,4 +1,5 @@
 import { z } from '@hono/zod-openapi';
+import { QualityOutcomeResponse } from './catalog.js';
 
 export const CullUserActionSchema = z.enum([
   'sent_by_hand',
@@ -194,6 +195,8 @@ export const CullReviewDetail = z
     criterion: DecidingCriterionSchema.nullable().openapi({
       description: 'The Decide profile or Forecast version that set it aside',
     }),
+    /** The Cull quality pass's outcome and its reasons; null when Cull never checked the photo. */
+    quality: QualityOutcomeResponse.nullable(),
   })
   .strict()
   .openapi('CullReviewDetail');

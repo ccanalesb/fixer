@@ -96,6 +96,12 @@ export const CULL_QUALITY_LAST_RUN_SELECTED = (selected: number, total: number) 
   `Last run: ${selected.toLocaleString('en-US')}/${total.toLocaleString('en-US')} selected`
 export const CULL_QUALITY_CUTS = (blur: number, soft: number) => `Blur under ${blur.toFixed(1)} · soft under ${soft.toFixed(1)}`
 export const CULL_QUALITY_DUPLICATES = (groups: number) => `Duplicate groups: ${groups}`
+export const CULL_RESULT_NO_PICK = 'Checked — no pick made'
+export const CULL_RESULT_NOT_CHECKED = 'Cull has not checked this photo yet.'
+export const CULL_RESULT_WHY = 'Why this result'
+export const CULL_RESULT_RATING = 'Stars'
+export const CULL_RESULT_LABEL = 'Color label'
+export const CULL_RESULT_CHECKED_AT = (when: string) => `Cull checked this photo ${when}.`
 
 // Decide module — the culling controls the prototype puts in the left panel (ADR-0024).
 export const DECIDE_PANEL_PROFILE = 'Decide profile'

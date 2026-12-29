@@ -6,13 +6,20 @@ import {
   LrWritebackAPI,
   type CullReviewDetail,
   type FrameSubstanceResponse,
+  type QualityBucket,
 } from '../../../services/api'
 import { ErrorBoundary, useQuery } from '../../../data'
 import { keys } from '../../../data/keys'
 import { Button } from '../../ui/Button'
 import { levelHighlightClass } from '../../cull/cullHighlight'
+import { cullQualityPickLabel } from '../../cull/CullQualityBadges'
 import { criterionName, decisionLabel, decisionReason } from '../../photos/decision'
 import {
+  CULL_RESULT_CHECKED_AT,
+  CULL_RESULT_LABEL,
+  CULL_RESULT_NO_PICK,
+  CULL_RESULT_RATING,
+  CULL_RESULT_WHY,
   CULL_SCORE_FORECAST,
   CULLING_PROFILES_ROUTE,
   criterionVersionRoute,
@@ -43,10 +50,11 @@ import {
   KEEP_REMOVE_REJECT,
   KEEP_REMOVE_REJECT_LABEL,
   KEEP_REMOVE_REJECT_LABEL_FILES,
+  LABEL_KEYWORDS,
   SCORE_FORECAST_DOES_NOT_APPLY,
   SCORE_FORECAST_QUESTIONS_ROUTE,
 } from '../../../constants/strings'
-import { ActionArea, ActionRow, BlockHeading, StatusBlock } from '../detail-blocks'
+import { ActionArea, ActionRow, BlockHeading, Fact, FactsBlock, StatusBlock } from '../detail-blocks'
 import { WritePreviewDialog } from '../../lightroom/WritePreviewDialog'
 import { fetchWritebackReadout } from './writebackReadout'
 import { frameHeldBack, frameSaysNothing, frameSubstanceQuery, frameVerdictSummary } from './frameSubstance'
@@ -188,6 +196,49 @@ function Decision({ detail }: { detail: CullReviewDetail }) {
       </p>
       {detail.criterion ? <Criterion criterion={detail.criterion} /> : null}
     </StatusBlock>
+  )
+}
+
+const QUALITY_TONE: Record<QualityBucket, 'success' | 'warning' | 'error' | 'neutral'> = {
+  selected: 'success',
+  highlights: 'warning',
+  maybe: 'warning',
+  duplicates: 'warning',
+  blurred: 'error',
+  closed_eyes: 'error',
+  unrated: 'neutral',
+}
+
+/**
+ * The Cull quality pass's record for this photo: the pick it made (or none) and the reasons it
+ * wrote for that pick, with the stars, colour label and keywords the pick maps to.
+ */
+function CullResult({ quality }: { quality: NonNullable<CullReviewDetail['quality']> }) {
+  const pick = cullQualityPickLabel(quality)
+  const tone = quality.bucket !== null ? QUALITY_TONE[quality.bucket] : 'neutral'
+  return (
+    <>
+      <StatusBlock tone={tone} title={pick ?? CULL_RESULT_NO_PICK}>
+        {quality.reasons.length > 0 ? (
+          <div>
+            <p className="text-xs font-medium text-text-tertiary">{CULL_RESULT_WHY}</p>
+            <ul className="list-disc space-y-0.5 pl-4 text-xs text-text-secondary">
+              {quality.reasons.map((r, i) => (
+                <li key={i}>{r}</li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        <p className="text-xs text-text-tertiary">
+          {CULL_RESULT_CHECKED_AT(new Date(quality.computed_at).toLocaleString())}
+        </p>
+      </StatusBlock>
+      <FactsBlock>
+        <Fact label={CULL_RESULT_RATING} value={quality.rating > 0 ? `${quality.rating}★` : null} />
+        <Fact label={CULL_RESULT_LABEL} value={quality.label} />
+        <Fact label={LABEL_KEYWORDS} value={quality.keywords.length > 0 ? quality.keywords.join(', ') : null} />
+      </FactsBlock>
+    </>
   )
 }
 
@@ -338,6 +389,7 @@ function CullingTabContent({ imageKey, detail }: { imageKey: string; detail: Cul
   return (
     <>
       {detail ? <Decision detail={detail} /> : null}
+      {detail?.quality ? <CullResult quality={detail.quality} /> : null}
       {showFrame ? <FrameStatus frame={frame} /> : null}
       {detail ? <ProfileReadings profile={detail.profile} /> : null}
       {detail ? <ScoreForecast forecast={detail.score_forecast} boldTop={detail.verdict === 'passed'} /> : null}

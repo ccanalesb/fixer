@@ -586,6 +586,45 @@ describe('GET /api/cull/photos/{image_key}', () => {
     const body = await json<Readings>(await app.request('/api/cull/photos/passed-b'));
     for (const set of body.profile.level_sets) for (const d of set.dimensions) expect(d.levels).toEqual([]);
   });
+
+  type QualityBody = {
+    quality: {
+      bucket: string | null;
+      score: number;
+      sharpness: string;
+      duplicate_rank: number | null;
+      duplicate_group_size: number | null;
+      reasons: string[];
+      flags: { blurred: boolean; soft: boolean; highlights: boolean; closedEyes: boolean };
+    } | null;
+  };
+
+  it('carries the Cull quality outcome and the reasons behind it', async () => {
+    fx.exec(
+      `INSERT INTO cull_quality_results
+         (image_key, run_id, bucket, flags_json, sharpness_score, score, rating, label, keywords_json,
+          reasons_json, computed_at)
+       VALUES (?, 1, 'selected', '{"blurred":false,"soft":false,"highlights":false,"closedEyes":false}',
+               3, 95.6, 5, 'Green', '["selected"]', '["score 95.6: sharpness 100, exposure 100, color 41.0","selected: rank 8/38, top 25.0% target (10 of 38 eligible)"]', '2026-01-01T00:00:00Z')`,
+      'passed-b',
+    );
+    const body = await json<QualityBody>(await app.request('/api/cull/photos/passed-b'));
+    expect(body.quality).toMatchObject({
+      bucket: 'selected',
+      score: 95.6,
+      sharpness: 'sharp',
+      flags: { blurred: false, soft: false, highlights: false, closedEyes: false },
+    });
+    expect(body.quality!.reasons).toEqual([
+      'score 95.6: sharpness 100, exposure 100, color 41.0',
+      'selected: rank 8/38, top 25.0% target (10 of 38 eligible)',
+    ]);
+  });
+
+  it('reads quality as null for a photo Cull never checked', async () => {
+    const body = await json<QualityBody>(await app.request('/api/cull/photos/filtered-a'));
+    expect(body.quality).toBeNull();
+  });
 });
 
 describe('cull review GETs never touch stage versions', () => {

@@ -19,8 +19,10 @@ import {
   countQualityByBucket,
   getLatestQualityRun,
   getQualityPreferences,
+  loadQualityResults,
   saveQualityPreferences,
 } from '../db/library/cull-quality.js';
+import { qualityOutcomeApiShape } from './quality-shape.js';
 import { libraryWrite } from '../db/library/write.js';
 import { loadCurrentStageAnswers, loadStageAnswersAt } from '../db/library/cull-stages.js';
 import { getForecastQuestions } from '../db/library/score-forecast-questions.js';
@@ -429,6 +431,7 @@ cullReviewRoutes.openapi(detailRoute, (c) => {
   const actions = listCullUserActions(db, imageKey).map((a) => ({ action: a.action, acted_at: a.acted_at }));
   const sentByHand = isSentByHand(db, imageKey);
   const needs_send_work = batchKeysWithSendWork(db, [imageKey]).has(imageKey);
+  const qualityRow = loadQualityResults(db, [imageKey]).get(imageKey);
   return c.json(
     {
       image_key: imageKey,
@@ -450,6 +453,7 @@ cullReviewRoutes.openapi(detailRoute, (c) => {
       verdict: v?.verdict ?? ('none' as const),
       ...loadPhotoDecision(db, imageKey),
       criterion: v ? decidingCriterion(db, v) : null,
+      quality: qualityRow ? qualityOutcomeApiShape(qualityRow) : null,
     },
     200,
   );
