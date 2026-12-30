@@ -68,11 +68,15 @@ export function mockImageDetailModalDeps() {
     profile: { slug: '', name: '', level_sets: [] },
     user_actions: [],
     filtered_by: null,
+    filtered_by_signal: null,
     score_forecast_p8: null,
     decision: 'kept',
     decided_by: 'fixer',
     decided_by_profile: null,
+    decided_by_signal: null,
+    decided_by_signal_threshold: null,
     criterion: null,
+    quality: null,
   })
 }
 

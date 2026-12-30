@@ -36,7 +36,7 @@ const MODEL_FILES = ['decoder.onnx', 'model.json', 'tokenizer/tokenizer.json', '
 const isInstallInProgress = (name: string) => name.startsWith('.');
 
 export function setupErrorMessage(problem: string): string {
-  return `${problem}. Add it in Processing → Settings → Culling models, or from the repo root: ${APP_MODEL_SETUP_COMMAND}`;
+  return `${problem}. Add it in Processing → Settings → Decide models, or from the repo root: ${APP_MODEL_SETUP_COMMAND}`;
 }
 
 interface ModelJson {

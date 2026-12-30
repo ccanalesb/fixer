@@ -17,6 +17,13 @@ import { upgradeDefaultProfileSlug } from './cull-default-profile-v18.js';
 import { upgradeFolderCatalogSyncColumns } from './folder-catalog-v19.js';
 import { upgradeFolderCatalogSidecarSigColumn } from './folder-catalog-v20.js';
 import { CULL_USER_ACTIONS_TABLE_SQL, upgradeCullUserActionsSetAside } from './cull-user-actions-v22.js';
+import { upgradeCullVerdictSignal } from './cull-verdict-signal-v23.js';
+import { upgradeFacePose } from './face-pose-v24.js';
+import { upgradeEyeState } from './eye-state-v25.js';
+import { upgradeEmotion } from './emotion-v26.js';
+import { upgradeAesthetics } from './aesthetics-v27.js';
+import { CULL_QUALITY_SQL, upgradeCullQuality } from './cull-quality-v28.js';
+import { upgradeCullQualityBucketNullable } from './cull-quality-v29.js';
 import { upgradeSimilaritySeededTable } from './similarity-seeded-v21.js';
 import { syncCurrentStagesAfterLibraryWrite } from './cull-sync-stages.js';
 import { seedCullingDefaults } from './cull-profiles.js';
@@ -32,7 +39,7 @@ import { libraryWrite } from './write.js';
 export { perspectivePromptsDir, perspectiveSeedDescription } from './perspective-seeds.js';
 
 /** `PRAGMA user_version` for a database created by this module. */
-export const LIBRARY_SCHEMA_VERSION = 22;
+export const LIBRARY_SCHEMA_VERSION = 29;
 
 /** The oldest version `upgradeLibrarySchema` can bring forward. */
 const OLDEST_UPGRADABLE_VERSION = 17;
@@ -155,6 +162,8 @@ CREATE TABLE IF NOT EXISTS cull_verdicts (
     verdict TEXT NOT NULL CHECK (verdict IN ('filtered','passed','pending')),
     filtered_by TEXT CHECK (filtered_by IN ('culling_profile','score_forecast')),
     filtered_by_stage_key TEXT,
+    -- The local vision signal that set the photo aside (id@version), when a filter signal decided it.
+    filtered_by_signal TEXT,
     sent_by_hand INTEGER NOT NULL DEFAULT 0,
     pending_stages TEXT NOT NULL DEFAULT '[]',
     pending_reason TEXT NOT NULL DEFAULT '',
@@ -407,6 +416,49 @@ CREATE TABLE IF NOT EXISTS image_frame_substance (
     run_id INTEGER NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS image_face_pose (
+    image_key TEXT PRIMARY KEY,
+    face_count INTEGER,
+    max_abs_yaw REAL,
+    face_x REAL,
+    face_y REAL,
+    face_w REAL,
+    face_h REAL,
+    detector_version TEXT NOT NULL,
+    judged_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS image_eye_state (
+    image_key TEXT PRIMARY KEY,
+    left_eye_open REAL,
+    right_eye_open REAL,
+    detector_version TEXT NOT NULL,
+    judged_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS image_emotion (
+    image_key TEXT PRIMARY KEY,
+    dominant TEXT,
+    dominant_prob REAL,
+    anger REAL,
+    contempt REAL,
+    disgust REAL,
+    fear REAL,
+    happiness REAL,
+    neutral REAL,
+    sadness REAL,
+    surprise REAL,
+    detector_version TEXT NOT NULL,
+    judged_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS image_aesthetics (
+    image_key TEXT PRIMARY KEY,
+    score REAL,
+    detector_version TEXT NOT NULL,
+    judged_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE TABLE IF NOT EXISTS frame_substance_overrides (
     image_key TEXT PRIMARY KEY,
     overridden_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -434,6 +486,8 @@ CREATE TABLE IF NOT EXISTS library_meta (
 );
 
 ${CULL_SQL}
+
+${CULL_QUALITY_SQL}
 
 ${LR_WRITEBACK_SQL}
 
@@ -592,6 +646,13 @@ export function upgradeLibrarySchema(db: Db): void {
     if (version < 20) upgradeFolderCatalogSidecarSigColumn(db);
     if (version < 21) upgradeSimilaritySeededTable(db);
     if (version < 22) upgradeCullUserActionsSetAside(db);
+    if (version < 23) upgradeCullVerdictSignal(db);
+    if (version < 24) upgradeFacePose(db);
+    if (version < 25) upgradeEyeState(db);
+    if (version < 26) upgradeEmotion(db);
+    if (version < 27) upgradeAesthetics(db);
+    if (version < 28) upgradeCullQuality(db);
+    if (version < 29) upgradeCullQualityBucketNullable(db);
     db.pragma(`user_version = ${LIBRARY_SCHEMA_VERSION}`);
     if (version < FIRST_IMPORT_META_SINCE_VERSION) backfillFirstCatalogImportMeta(db);
   }).immediate();

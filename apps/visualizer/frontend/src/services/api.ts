@@ -336,6 +336,16 @@ export const PerspectivesAPI = {
 
 export const CULLING_JOB_TYPE = 'batch_cull_photos_before_scoring' as const
 
+/** The Cull module's run: measures the enabled local signals over a selection and decides it, no model. */
+export const CULL_LOCAL_SIGNALS_JOB_TYPE = 'batch_cull_local_signals' as const
+/** The buckets the Cull quality pass assigns. */
+/** A pick bucket; a photo with no pick (manual mode, unflagged in assisted mode) has `null`. */
+export type QualityBucket = NonNullable<NonNullable<components['schemas']['QualityOutcomeResponse']>['bucket']>
+export type QualityOutcome = components['schemas']['QualityOutcomeResponse']
+export type CullQualityPreferences = components['schemas']['CullQualityPreferences']
+export type CullQualityPreferencesPatch = components['schemas']['CullQualityPreferencesPatch']
+export type CullQualitySummary = components['schemas']['CullQualitySummaryResponse']
+
 /** Runs: what Fixer is doing and has done. Stop and Resume are `JobsAPI.cancel` and `JobsAPI.retry`. */
 export const RunsAPI = {
   list: (params: { state: 'active' | 'past'; limit?: number; offset?: number }) => {
@@ -532,8 +542,20 @@ export type CatalogListQueryParams = {
   run_decision?: RunDecision
   /** Only the Worth showing list. */
   worth_showing?: boolean
+  /** Only photos under this folder, at any depth. */
+  folder?: string
   /** Only the photos this perspective carries in Your style. */
   strongest_for?: string
+  /** Attach the local-signal readouts to each row (the Cull gallery). */
+  include_signals?: boolean
+  /** Order photos by the Cull entry order (never-culled first, then set aside, then kept). */
+  sort_by_signal?: 'cull'
+  /** Attach the Cull quality pass outcome to each row (the Cull gallery). */
+  include_quality?: boolean
+  /** Only photos the quality pass put in this bucket. */
+  cull_bucket?: QualityBucket
+  /** Order photos by their quality score, highest first. */
+  sort_by_quality?: boolean
 } & Pick<CatalogListQueryFromOpenApi, 'catalog_presence' | 'decision' | 'why'>
 
 function appendCatalogListSearchParams(
@@ -583,6 +605,12 @@ function appendCatalogListSearchParams(
   if (params.run_decision) searchParams.set('run_decision', params.run_decision)
   if (params.worth_showing === true) searchParams.set('worth_showing', 'true')
   if (params.strongest_for) searchParams.set('strongest_for', params.strongest_for)
+  if (params.folder) searchParams.set('folder', params.folder)
+  if (params.include_signals === true) searchParams.set('include_signals', 'true')
+  if (params.sort_by_signal === 'cull') searchParams.set('sort_by_signal', 'cull')
+  if (params.include_quality === true) searchParams.set('include_quality', 'true')
+  if (params.cull_bucket) searchParams.set('cull_bucket', params.cull_bucket)
+  if (params.sort_by_quality === true) searchParams.set('sort_by_quality', 'true')
 }
 
 export const SystemAPI = {
@@ -1072,11 +1100,29 @@ export type CullReviewDetail = components['schemas']['CullReviewDetail']
 export type CullProfileDetail = components['schemas']['CullProfileDetail']
 export type CullProfileSummary = components['schemas']['CullProfileSummary']
 export type PipelineSettingResponse = components['schemas']['PipelineSettingResponse']
+export type SignalStatus = components['schemas']['SignalStatusResponse'][number]
 /** A new pipeline-setting version, and the re-decide job that applies it to every photo. */
 export type PipelineChangeResponse = { version: number; redecide_job_id: string | null }
 
 export const CullAPI = {
   summary: () => request<CullReviewSummary>('/cull/summary'),
+  qualitySummary: () => request<CullQualitySummary>('/cull/quality'),
+  qualityPreferences: () =>
+    request<components['schemas']['CullQualityPreferencesResponse']>('/cull/quality/preferences'),
+  saveQualityPreferences: async (patch: CullQualityPreferencesPatch) => {
+    const result = await request<components['schemas']['CullQualityPreferencesResponse']>(
+      '/cull/quality/preferences',
+      { method: 'PUT', body: JSON.stringify(patch) },
+    )
+    const summaryKey = JSON.stringify(keys.cull.qualitySummary())
+    patchMatching(
+      (k) => k === summaryKey,
+      (raw) => ({ ...(raw as CullQualitySummary), prefs: result.prefs }),
+    )
+    const prefsKey = JSON.stringify(keys.cull.qualityPreferences())
+    patchMatching((k) => k === prefsKey, () => result)
+    return result
+  },
   listPhotos: (params?: { tab?: string; limit?: number; offset?: number }) => {
     const sp = new URLSearchParams()
     if (params?.tab) sp.set('tab', params.tab)
@@ -1197,6 +1243,7 @@ export const CullingProfilesAPI = {
     return result
   },
   getPipeline: () => request<PipelineSettingResponse>('/culling-profiles/pipeline'),
+  getSignalStatus: () => request<SignalStatus[]>('/culling-profiles/signal-status'),
   saveCullingProfileSwitches: async (body: { enabled?: boolean; filter_enabled?: boolean }) => {
     const result = await request<PipelineChangeResponse>('/culling-profiles/pipeline/culling-profiles', {
       method: 'PUT',
@@ -1208,6 +1255,15 @@ export const CullingProfilesAPI = {
   },
   saveScoreForecast: async (body: { enabled?: boolean; threshold?: number; high_from_level?: number }) => {
     const result = await request<PipelineChangeResponse>('/culling-profiles/pipeline/score-forecast', {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    })
+    cullingProfilesChanged()
+    cullingChanged()
+    return result
+  },
+  saveLocalSignal: async (body: { id: string; enabled?: boolean; threshold?: number }) => {
+    const result = await request<PipelineChangeResponse>('/culling-profiles/pipeline/local-signals', {
       method: 'PUT',
       body: JSON.stringify(body),
     })

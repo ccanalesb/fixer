@@ -370,6 +370,105 @@ describe('Photos decision filters', () => {
   });
 });
 
+describe('Photos set aside by a local signal', () => {
+  const signalVerdict = (imageKey: string, signalKey: string, pipelineSettingVersion = 1): CullVerdictInput => ({
+    imageKey,
+    verdict: 'filtered',
+    filteredBy: null,
+    filteredByStageKey: null,
+    filteredBySignal: signalKey,
+    cullingProfileVerdict: null,
+    sentByHand: false,
+    pendingStages: [],
+    pendingReason: '',
+    scoreForecastOff: true,
+    scoreForecastP8: null,
+    pipelineSettingVersion,
+    stageVersionIds: [],
+    runId: null,
+  });
+
+  beforeEach(() => {
+    fx.addImages('signal-sharp', 'signal-eyes', 'signal-yaw');
+    seedVerdict(fx, signalVerdict('signal-sharp', 'sharpness@v1'));
+    seedVerdict(fx, signalVerdict('signal-eyes', 'eye state@v1'));
+    seedVerdict(fx, signalVerdict('signal-yaw', 'faces+pose@v1'));
+  });
+
+  it('reads who set it aside: the signal and its cut, not a culling profile', async () => {
+    const detail = await json<{
+      filtered_by: string | null;
+      filtered_by_signal: string | null;
+      decision: string;
+      decided_by: string | null;
+      decided_by_profile: string | null;
+      decided_by_signal: string | null;
+      decided_by_signal_threshold: number | null;
+      criterion: unknown;
+    }>(await app.request('/api/cull/photos/signal-sharp'));
+    expect(detail).toMatchObject({
+      filtered_by: null,
+      filtered_by_signal: 'sharpness@v1',
+      decision: 'set_aside',
+      decided_by: 'signal',
+      decided_by_profile: null,
+      decided_by_signal: 'sharpness',
+      decided_by_signal_threshold: 10,
+      criterion: null,
+    });
+  });
+
+  it('gives each signal its own cut', async () => {
+    const eyes = await json<{ decided_by_signal: string; decided_by_signal_threshold: number }>(
+      await app.request('/api/cull/photos/signal-eyes'),
+    );
+    const yaw = await json<{ decided_by_signal: string; decided_by_signal_threshold: number }>(
+      await app.request('/api/cull/photos/signal-yaw'),
+    );
+    expect(eyes).toMatchObject({ decided_by_signal: 'eye state', decided_by_signal_threshold: 0.5 });
+    expect(yaw).toMatchObject({ decided_by_signal: 'faces+pose', decided_by_signal_threshold: 30 });
+  });
+
+  it('shows the same signal decision on the catalog row', async () => {
+    const body = await json<{
+      images: {
+        key: string;
+        decision: string;
+        decided_by: string | null;
+        decided_by_profile: string | null;
+        decided_by_signal: string | null;
+        decided_by_signal_threshold: number | null;
+      }[];
+    }>(await app.request('/api/images/catalog/'));
+    const byKey = Object.fromEntries(body.images.map((i) => [i.key, i]));
+    expect(byKey['signal-sharp']).toMatchObject({
+      decision: 'set_aside',
+      decided_by: 'signal',
+      decided_by_profile: null,
+      decided_by_signal: 'sharpness',
+      decided_by_signal_threshold: 10,
+    });
+    expect(byKey['filtered-a']).toMatchObject({ decided_by: 'culling_profile', decided_by_signal: null });
+  });
+
+  it('filters by why=signal, apart from the System One stages', async () => {
+    const keys = async (qs: string) =>
+      (
+        await json<{ images: { key: string }[] }>(await app.request(`/api/images/catalog/?${qs}`))
+      ).images.map((i) => i.key).sort();
+    expect(await keys('why=signal')).toEqual(['signal-eyes', 'signal-sharp', 'signal-yaw']);
+    expect(await keys('why=culling_profile')).toEqual(['filtered-a']);
+  });
+
+  it('keeps your own decision over the signal', async () => {
+    await post('/api/cull/photos/keep', ['signal-sharp']);
+    const detail = await json<{ decision: string; decided_by: string; decided_by_signal: string | null }>(
+      await app.request('/api/cull/photos/signal-sharp'),
+    );
+    expect(detail).toMatchObject({ decision: 'kept', decided_by: 'you', decided_by_signal: null });
+  });
+});
+
 describe('POST /api/cull/photos/{image_key}/actions', () => {
   it('stores answered_verdict on agrees_with_filter', async () => {
     const res = await app.request('/api/cull/photos/filtered-a/actions', {
@@ -486,6 +585,45 @@ describe('GET /api/cull/photos/{image_key}', () => {
   it('a question with no stored answer reads as not answered, not as level 0', async () => {
     const body = await json<Readings>(await app.request('/api/cull/photos/passed-b'));
     for (const set of body.profile.level_sets) for (const d of set.dimensions) expect(d.levels).toEqual([]);
+  });
+
+  type QualityBody = {
+    quality: {
+      bucket: string | null;
+      score: number;
+      sharpness: string;
+      duplicate_rank: number | null;
+      duplicate_group_size: number | null;
+      reasons: string[];
+      flags: { blurred: boolean; soft: boolean; highlights: boolean; closedEyes: boolean };
+    } | null;
+  };
+
+  it('carries the Cull quality outcome and the reasons behind it', async () => {
+    fx.exec(
+      `INSERT INTO cull_quality_results
+         (image_key, run_id, bucket, flags_json, sharpness_score, score, rating, label, keywords_json,
+          reasons_json, computed_at)
+       VALUES (?, 1, 'selected', '{"blurred":false,"soft":false,"highlights":false,"closedEyes":false}',
+               3, 95.6, 5, 'Green', '["selected"]', '["score 95.6: sharpness 100, exposure 100, color 41.0","selected: rank 8/38, top 25.0% target (10 of 38 eligible)"]', '2026-01-01T00:00:00Z')`,
+      'passed-b',
+    );
+    const body = await json<QualityBody>(await app.request('/api/cull/photos/passed-b'));
+    expect(body.quality).toMatchObject({
+      bucket: 'selected',
+      score: 95.6,
+      sharpness: 'sharp',
+      flags: { blurred: false, soft: false, highlights: false, closedEyes: false },
+    });
+    expect(body.quality!.reasons).toEqual([
+      'score 95.6: sharpness 100, exposure 100, color 41.0',
+      'selected: rank 8/38, top 25.0% target (10 of 38 eligible)',
+    ]);
+  });
+
+  it('reads quality as null for a photo Cull never checked', async () => {
+    const body = await json<QualityBody>(await app.request('/api/cull/photos/filtered-a'));
+    expect(body.quality).toBeNull();
   });
 });
 

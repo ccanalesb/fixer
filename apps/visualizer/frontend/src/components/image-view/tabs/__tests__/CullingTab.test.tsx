@@ -5,7 +5,7 @@ import { deleteMatching } from '../../../../data/cache'
 import { useQuery } from '../../../../data'
 import { cullingChanged, keys } from '../../../../data/keys'
 import { MemoryRouter } from 'react-router-dom'
-import { CullAPI, CullingModelsAPI, type FrameSubstanceResponse } from '../../../../services/api'
+import { CullAPI, CullingModelsAPI, type CullReviewDetail, type FrameSubstanceResponse } from '../../../../services/api'
 import { CullingTab } from '../CullingTab'
 
 const mockGet = vi.fn()
@@ -211,11 +211,15 @@ describe('CullingTab — Keep in any AI state', () => {
       profile: { slug: '', name: '', level_sets: [] },
       user_actions: [],
       filtered_by: 'culling_profile',
+      filtered_by_signal: null,
       score_forecast_p8: null,
       decision: 'set_aside',
       decided_by: 'culling_profile',
       decided_by_profile: 'Default culling profile',
+      decided_by_signal: null,
+      decided_by_signal_threshold: null,
       criterion: null,
+      quality: null,
     })
   })
 
@@ -263,6 +267,62 @@ describe('CullingTab — Keep in any AI state', () => {
   })
 })
 
+describe('CullingTab — set aside by a local signal', () => {
+  beforeEach(() => {
+    deleteMatching(() => true)
+    mockGet.mockReset()
+    mockGet.mockResolvedValue(frame({ verdict: 'ok', flagged: false, restore_tier: null, instrument: null }))
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+    deleteMatching(() => true)
+  })
+
+  function renderWithSignal(signal: string, threshold: number) {
+    vi.spyOn(CullAPI, 'photoDetail').mockResolvedValue({
+      image_key: KEY,
+      filename: 'soft-one.jpg',
+      verdict: 'filtered',
+      sent_by_hand: false,
+      completion: 'none',
+      needs_send_work: false,
+      score_forecast: [],
+      profile: { slug: '', name: '', level_sets: [] },
+      user_actions: [],
+      filtered_by: null,
+      filtered_by_signal: `${signal}@v1`,
+      score_forecast_p8: null,
+      decision: 'set_aside',
+      decided_by: 'signal',
+      decided_by_profile: null,
+      decided_by_signal: signal,
+      decided_by_signal_threshold: threshold,
+      criterion: null,
+      quality: null,
+    })
+    render(
+      <MemoryRouter>
+        <Suspense fallback={null}>
+          <CullingTab imageKey={KEY} showVerdict />
+        </Suspense>
+      </MemoryRouter>,
+    )
+  }
+
+  it('names the signal and its cut instead of a culling profile', async () => {
+    renderWithSignal('sharpness', 10)
+    expect(await screen.findByText(/Sharpness: too blurred \(cut 10\)/)).toBeInTheDocument()
+    expect(screen.queryByText(/Culling profile/)).not.toBeInTheDocument()
+  })
+
+  it('names the eye-state cut', async () => {
+    renderWithSignal('eye state', 0.6)
+    expect(await screen.findByText(/Eye state: eyes closed \(cut 0\.6\)/)).toBeInTheDocument()
+  })
+})
+
 describe('CullingTab — profile readings', () => {
   const dims = (levels: { level: number; fails: boolean; strong: boolean }[]) => [
     { slug: 'impact', name: 'Immediate impact', levels },
@@ -281,11 +341,15 @@ describe('CullingTab — profile readings', () => {
       profile: { slug: 'default', name: 'Default culling profile', level_sets },
       user_actions: [],
       filtered_by: null,
+      filtered_by_signal: null,
       score_forecast_p8: null,
       decision: 'kept',
       decided_by: 'culling_profile',
       decided_by_profile: 'Default culling profile',
+      decided_by_signal: null,
+      decided_by_signal_threshold: null,
       criterion: null,
+      quality: null,
     })
   }
 
@@ -323,5 +387,95 @@ describe('CullingTab — profile readings', () => {
     renderWithVerdict()
     expect(await screen.findByRole('button', { name: 'Set aside' })).toBeInTheDocument()
     expect(screen.queryByText('Profile readings')).not.toBeInTheDocument()
+  })
+})
+
+describe('CullingTab — the Cull result record', () => {
+  const quality = {
+    image_key: KEY,
+    bucket: 'selected' as const,
+    score: 95.6,
+    rating: 5,
+    label: 'Green',
+    keywords: ['selected'],
+    flags: { blurred: false, soft: false, highlights: false, closedEyes: false },
+    sharpness: 'sharp' as const,
+    duplicate_group_id: null,
+    duplicate_rank: null,
+    duplicate_best: false,
+    duplicate_group_size: null,
+    reasons: [
+      'score 95.6: sharpness 100, exposure 100, color 41.0',
+      'selected: rank 8/38, top 25.0% target (10 of 38 eligible)',
+    ],
+    computed_at: '2026-01-01T00:00:00+00:00',
+  }
+
+  function renderWithQuality(q: CullReviewDetail['quality']) {
+    vi.spyOn(CullAPI, 'photoDetail').mockResolvedValue({
+      image_key: KEY,
+      filename: 'kept-one.jpg',
+      verdict: 'none',
+      sent_by_hand: false,
+      completion: 'none',
+      needs_send_work: false,
+      score_forecast: [],
+      profile: { slug: '', name: '', level_sets: [] },
+      user_actions: [],
+      filtered_by: null,
+      filtered_by_signal: null,
+      score_forecast_p8: null,
+      decision: 'not_checked',
+      decided_by: null,
+      decided_by_profile: null,
+      decided_by_signal: null,
+      decided_by_signal_threshold: null,
+      criterion: null,
+      quality: q,
+    })
+    render(
+      <MemoryRouter>
+        <Suspense fallback={null}>
+          <CullingTab imageKey={KEY} showVerdict />
+        </Suspense>
+      </MemoryRouter>,
+    )
+  }
+
+  beforeEach(() => {
+    deleteMatching(() => true)
+    mockGet.mockReset()
+    mockGet.mockResolvedValue(frame({ verdict: 'ok', flagged: false, restore_tier: null, instrument: null }))
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+    deleteMatching(() => true)
+  })
+
+  it('shows the pick, why the Cull pass made it, and the stars, label and keywords it maps to', async () => {
+    renderWithQuality(quality)
+    expect(await screen.findByText('Selected')).toBeInTheDocument()
+    expect(screen.getByText('Why this result')).toBeInTheDocument()
+    expect(screen.getByText('score 95.6: sharpness 100, exposure 100, color 41.0')).toBeInTheDocument()
+    expect(screen.getByText('selected: rank 8/38, top 25.0% target (10 of 38 eligible)')).toBeInTheDocument()
+    expect(screen.getByText('5★')).toBeInTheDocument()
+    expect(screen.getByText('Green')).toBeInTheDocument()
+    expect(screen.getByText('selected')).toBeInTheDocument()
+    expect(screen.getByText(/Cull checked this photo/)).toBeInTheDocument()
+  })
+
+  it('says a checked photo got no pick when the run made none', async () => {
+    renderWithQuality({ ...quality, bucket: null, reasons: ['score 81.2: sharpness 80, exposure 90, color 20.0'], rating: 0, label: null, keywords: [] })
+    expect(await screen.findByText('Checked — no pick made')).toBeInTheDocument()
+    expect(screen.queryByText('Why this result')).toBeInTheDocument()
+  })
+
+  it('shows no Cull result block for a photo the Cull pass never checked', async () => {
+    renderWithQuality(null)
+    expect(await screen.findByText('Not checked yet')).toBeInTheDocument()
+    expect(screen.queryByText('Why this result')).not.toBeInTheDocument()
+    expect(screen.queryByText('Checked — no pick made')).not.toBeInTheDocument()
   })
 })

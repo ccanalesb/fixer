@@ -61,6 +61,14 @@ export const ScoreForecastSettingSchema = z
   })
   .strict();
 
+export const LocalSignalBlockSchema = z
+  .object({
+    id: z.string(),
+    enabled: z.boolean(),
+    threshold: z.number().optional(),
+  })
+  .strict();
+
 export const PipelineSettingResponse = z
   .object({
     version: z.number().int(),
@@ -74,7 +82,21 @@ export const PipelineSettingResponse = z
         }),
       ),
       score_forecast: ScoreForecastSettingSchema,
+      local_signals: z.array(LocalSignalBlockSchema).optional(),
     }),
   })
   .strict()
   .openapi('PipelineSettingResponse');
+
+export const SignalStatusResponse = z
+  .array(
+    z.object({
+      id: z.string(),
+      role: z.enum(['filter', 'priority', 'annotation']),
+      model: z.string(),
+      state: z.enum(['not_installed', 'not_computed', 'computed']),
+      count: z.number().int().nullable(),
+      learned: z.boolean().nullable(),
+    }),
+  )
+  .openapi('SignalStatusResponse');

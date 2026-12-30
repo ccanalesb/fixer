@@ -23,6 +23,9 @@ import {
 import { getBestCurrentCatalogScore } from '../../db/library/catalog-best-score.js';
 import { getImageDescription } from '../../db/library/descriptions.js';
 import { getCurrentScoresForImage } from '../../db/library/scores.js';
+import { loadSignalReadouts } from '../../db/library/signal-readouts.js';
+import { loadQualityResults } from '../../db/library/cull-quality.js';
+import { qualityOutcomeApiShape } from '../quality-shape.js';
 import {
   getCatalogSimilarityGroupsPaginated,
   getSimilarityCandidatesForGroup,
@@ -58,9 +61,7 @@ import { catalogThumbnailRoots, isPathUnderAllowedRoots } from './common.js';
 import { buildFolderXmpDetail } from '../../folder/xmp-detail.js';
 import { registerFrameSubstanceRoutes } from './frame-substance.js';
 import { parseCatalogListParams, parseCatalogSimilarParams } from './query-params.js';
-import { runPhotoKeysForRun } from '../../runs/run-photos-filter.js';
-import { worthShowingKeys } from '../../identity/suggest-post.js';
-import { lensExemplarKeys } from '../../identity/mirror.js';
+import { resolveCatalogListQuery } from './list-selection.js';
 import {
   catalogThumbnailUrl,
   clipSimilarityWhyMatchedLine,
@@ -161,59 +162,23 @@ function listCatalogImages(c: Parameters<Parameters<typeof catalogRoutes.openapi
     queries: (n: string) => c.req.queries(n),
   });
   if (!parsed.ok) return c.json({ error: parsed.error }, 400);
-  const {
-    filters,
-    scorePerspectiveRaw,
-    sortByScore,
-    sortByDate,
-    worthShowing,
-    strongestForRaw,
-    limitRaw,
-    offsetRaw,
-    runId,
-    runDecision,
-  } = parsed.value;
+  const { includeSignals, includeQuality, limitRaw, offsetRaw } = parsed.value;
 
-  if (runId !== null) {
-    const keys = runPhotoKeysForRun(db, runId, runDecision);
-    if (keys === null) return c.json({ error: 'Run not found' }, 404);
-    filters.onlyKeys = keys;
-  }
-
-  const sp = validateScorePerspectiveExists(db, scorePerspectiveRaw || null);
-  if (sp.error) return c.json({ error: sp.error }, 400);
-
-  // These two rules are checked against the *validated* slug, so an unknown
-  // perspective reports the unknown-perspective error rather than this one.
-  if (sortByScore && !sp.slug) {
-    return c.json({ error: 'sort_by_score requires score_perspective' }, 400);
-  }
-  if (filters.minScore !== null && filters.minScore !== undefined && !sp.slug) {
-    return c.json({ error: 'min_score requires score_perspective' }, 400);
-  }
+  const resolved = resolveCatalogListQuery(db, parsed.value);
+  if (!resolved.ok) return c.json({ error: resolved.error }, resolved.status);
+  const { filters, keysIn, sortByCull, sortByQuality, scorePerspective, sortByScore, sortByDate } =
+    resolved.query;
 
   const { limit, offset } = clampPagination(limitRaw, offsetRaw);
-
-  let keysIn: string[] | null = null;
-  if (worthShowing) keysIn = worthShowingKeys(db);
-  if (strongestForRaw) {
-    let strongest: string[];
-    try {
-      strongest = lensExemplarKeys(db, strongestForRaw);
-    } catch (e) {
-      if (e instanceof RangeError) return c.json({ error: e.message }, 400);
-      throw e;
-    }
-    const inList = keysIn === null ? null : new Set(keysIn);
-    keysIn = inList === null ? strongest : strongest.filter((k) => inList.has(k));
-  }
 
   try {
     const { rows, total } = queryCatalogImages(db, {
       ...filters,
       keysIn,
       orderByKeys: keysIn,
-      scorePerspective: sp.slug,
+      sortByCull,
+      sortByQuality,
+      scorePerspective,
       sortByScore,
       sortByDate,
       limit,
@@ -222,11 +187,18 @@ function listCatalogImages(c: Parameters<Parameters<typeof catalogRoutes.openapi
     const rowKeys = rows.map((r) => String(r.key));
     const manualKeys = batchCullManuallySent(db, rowKeys);
     const decisions = loadPhotoDecisions(db, rowKeys);
-    const images = rowsToCatalogApiImages(rows).map((img) => ({
-      ...img,
-      cull_manually_sent: manualKeys.has(img.key),
-      ...decisions.get(img.key),
-    }));
+    const signals = includeSignals ? loadSignalReadouts(db, rowKeys) : null;
+    const quality = includeQuality ? loadQualityResults(db, rowKeys) : null;
+    const images = rowsToCatalogApiImages(rows).map((img) => {
+      const q = quality?.get(img.key);
+      return {
+        ...img,
+        cull_manually_sent: manualKeys.has(img.key),
+        ...decisions.get(img.key),
+        ...(signals ? { signals: signals.get(img.key) ?? null } : {}),
+        ...(quality ? { quality: q ? qualityOutcomeApiShape(q) : null } : {}),
+      };
+    });
     return c.json({ total, images }, 200);
   } catch (e) {
     // Only the caller-error case is caught; anything else reaches the app's 500

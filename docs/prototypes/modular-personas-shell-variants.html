@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PROTOTYPE — Fixer as personas around a constant catalog</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#ffffff; --surf:#f6f5f4; --surf2:#f1f0ed;
+    --ink:rgba(0,0,0,0.95); --ink2:#4a4642; --ink3:#847f7a;
+    --bord:rgba(0,0,0,0.12); --bord2:rgba(0,0,0,0.2);
+    --acc:#0075de; --acc2:#005bab; --acclight:#f2f9ff;
+    --ok:#1aae39; --warn:#dd5b00; --err:#e03e3e;
+  }
+  .dark {
+    --bg:#191919; --surf:#31302e; --surf2:#3d3b38;
+    --ink:#f7f6f5; --ink2:#b8b7b4; --ink3:#8a8985;
+    --bord:rgba(255,255,255,0.12); --bord2:rgba(255,255,255,0.25);
+    --acc:#4A9EFF; --acc2:#7AB8FF; --acclight:rgba(74,158,255,0.15);
+    --ok:#3db39a; --warn:#ff8c42; --err:#ff6b6b;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Inter,-apple-system,system-ui,'Segoe UI',sans-serif;
+    background:var(--bg);color:var(--ink);font-size:15px;line-height:1.5;padding-bottom:84px}
+  p{margin:0}
+
+  header.app{position:sticky;top:0;z-index:50;background:var(--bg);border-bottom:1px solid var(--bord)}
+  .hdr{display:flex;align-items:center;height:56px;gap:20px;padding:0 16px}
+  .brand{font-size:18px;font-weight:600;flex:none}
+  .ptabs{display:flex;align-items:center;gap:2px;flex:1;min-width:0}
+  .ptab{background:none;border:0;border-bottom:3px solid transparent;padding:14px 14px 11px;
+    font:600 14px Inter,sans-serif;color:var(--ink2);cursor:pointer;white-space:nowrap}
+  .ptab.on{color:var(--acc);border-bottom-color:var(--acc)}
+  .ptab .kick{display:block;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--ink3)}
+  .libchip{margin-left:auto;display:flex;align-items:center;gap:8px;flex:none;border:1px solid var(--bord);
+    border-radius:8px;padding:5px 10px;font-size:12px;color:var(--ink2)}
+  .libchip .dot{width:8px;height:8px;border-radius:99px;background:var(--ok)}
+  .gtools{display:flex;align-items:center;gap:2px}
+  .gbtn{background:none;border:0;font:500 13px Inter,sans-serif;color:var(--ink2);cursor:pointer;padding:6px 10px;border-radius:8px;white-space:nowrap}
+  .gbtn:hover{background:var(--surf)}
+
+  .ws{display:flex;height:calc(100vh - 56px);overflow:hidden}
+  .tools{flex:none;overflow-y:auto;border-right:1px solid var(--bord);background:var(--surf);padding:14px;width:300px}
+  .ws.tools-right .tools{border-right:0;border-left:1px solid var(--bord)}
+  .panel{background:var(--bg);border:1px solid var(--bord);border-radius:12px;padding:14px;margin-bottom:12px;
+    box-shadow:rgba(0,0,0,.03) 0 3px 12px}
+  .panel h4{margin:0 0 6px;font-size:13px;font-weight:600}
+  .hint{font-size:12px;color:var(--ink3);margin-top:4px}
+  .field{margin-bottom:12px}
+  .field label{display:block;font-size:12px;font-weight:500;color:var(--ink2);margin-bottom:4px}
+  select.field{width:100%;font:400 13px Inter,sans-serif;border:1px solid var(--bord);border-radius:8px;
+    background:var(--bg);color:var(--ink);padding:6px 8px}
+
+  .sigrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--bord)}
+  .sigrow:last-child{border-bottom:0}
+  .signame{font-size:13px;font-weight:500}
+  .sigsub{font-size:11px;color:var(--ink3)}
+  .sw{position:relative;width:34px;height:19px;flex:none;border:0;background:none;padding:0;cursor:pointer;display:inline-block}
+  .sw .track{position:absolute;inset:0;border-radius:99px;background:var(--bord2);transition:background .15s}
+  .sw .knob{position:absolute;left:2px;top:2px;width:15px;height:15px;border-radius:99px;background:#fff;transition:transform .15s}
+  .sw.on .track{background:var(--acc)}
+  .sw.on .knob{transform:translateX(15px)}
+  .sw.off{opacity:.55}
+  .stepper{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--bord);border-radius:7px;overflow:hidden}
+  .stepper button{width:24px;height:24px;border:0;background:var(--surf);cursor:pointer;font-weight:600}
+  .stepper .val{min-width:34px;text-align:center;font:600 13px Inter,sans-serif;font-variant-numeric:tabular-nums}
+  button.btn{font:500 13px Inter,sans-serif;border-radius:8px;padding:6px 12px;cursor:pointer;
+    background:var(--surf);color:var(--ink);border:1px solid var(--bord)}
+  button.btn.primary{background:var(--acc);color:#fff;border:2px solid var(--bg);font-weight:600;width:100%}
+  button.btn.primary:hover{background:var(--acc2)}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chip{font-size:12px;font-weight:600;padding:3px 10px;border-radius:99px;border:1px solid var(--bord);
+    background:var(--surf);color:var(--ink2);cursor:pointer}
+  .chip.on{background:var(--acclight);color:var(--acc);border-color:rgba(0,117,222,.3)}
+
+  .content{flex:1;overflow-y:auto;padding:16px;min-width:0}
+  .gridhead{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:12px}
+  .gridhead h2{margin:0;font-size:16px;font-weight:600}
+  .gridhead span{font-size:12px;color:var(--ink3)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+  .tile{border:1px solid var(--bord);border-radius:12px;overflow:hidden;cursor:pointer;background:var(--bg)}
+  .tile:hover{border-color:var(--bord2)}
+  .tile.on{border-color:var(--acc)}
+  .thumb{aspect-ratio:4/3;background:linear-gradient(135deg,var(--surf),var(--surf2));
+    display:flex;align-items:center;justify-content:center;color:var(--ink3);font-size:22px;position:relative}
+  .thumb .top{position:absolute;top:6px;right:6px;display:flex;gap:4px}
+  .tile .body{padding:8px 10px}
+  .tname{font-size:12px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tmeta{font-size:11px;color:var(--ink3)}
+  .catbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--bord)}
+  .search{font:400 13px Inter,sans-serif;border:1px solid var(--bord);border-radius:8px;background:var(--bg);color:var(--ink);padding:6px 10px;min-width:180px}
+  .search::placeholder{color:var(--ink3)}
+  .pill{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;padding:1px 8px;border-radius:99px;border:1px solid}
+  .pill.green{background:#e8f8ec;color:var(--ok);border-color:rgba(26,174,57,.3)}
+  .pill.red{background:#fdecec;color:var(--err);border-color:rgba(224,62,62,.3)}
+  .pill.amber{background:#fdf1e6;color:var(--warn);border-color:rgba(221,91,0,.3)}
+  .pill.grey{background:var(--surf);color:var(--ink2);border-color:var(--bord)}
+  .loupe{display:flex;flex-direction:column;height:100%;gap:10px}
+  .loupebar{display:flex;align-items:center;gap:8px}
+  .loupeimg{flex:1;border:1px solid var(--bord);border-radius:12px;display:flex;align-items:center;justify-content:center;
+    color:var(--ink3);font-size:34px;min-height:240px;background:linear-gradient(135deg,var(--surf),var(--surf2))}
+  .loupemeta{display:flex;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--ink2)}
+  .strip{flex:none;height:88px;display:flex;gap:6px;align-items:center;padding:8px 12px;border-top:1px solid var(--bord);
+    background:var(--surf);overflow-x:auto}
+  .strip .si{flex:none;width:64px;height:64px;border-radius:8px;border:2px solid transparent;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;color:var(--ink3);font-size:14px;
+    background:linear-gradient(135deg,var(--surf2),var(--surf))}
+  .strip .si.on{border-color:var(--acc)}
+
+  .more{max-width:64rem;margin:16px auto 0;padding:0 16px;font-size:12px;color:var(--ink3)}
+  .more b{color:var(--ink2)}
+
+  #err{display:none;position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:200;background:var(--err);color:#fff;
+    padding:8px 14px;border-radius:8px;font-size:13px;max-width:80%}
+  #err.show{display:block}
+
+  .switcher{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:100;
+    display:flex;align-items:center;gap:6px;background:rgba(25,25,25,.92);color:#fff;
+    padding:6px 8px;border-radius:99px;box-shadow:0 8px 30px rgba(0,0,0,.3)}
+  .switcher button{background:none;border:0;color:#fff;cursor:pointer;font:700 15px Inter,sans-serif;width:30px;height:30px;border-radius:99px}
+  .switcher button:hover{background:rgba(255,255,255,.15)}
+  .switcher .lbl{padding:0 12px;white-space:nowrap;font-size:13px}
+  .switcher .lbl em{font-style:normal;opacity:.55;font-weight:500}
+  .switcher .sep{width:1px;height:18px;background:rgba(255,255,255,.2)}
+  .switcher .ttl{font:600 10px Inter,sans-serif;text-transform:uppercase;letter-spacing:.06em;opacity:.6;padding:0 6px}
+</style>
+</head>
+<body>
+  <div id="err"></div>
+  <header class="app"><div class="hdr" id="hdr"></div></header>
+  <div id="ws" class="ws"></div>
+  <div class="more" id="more"></div>
+  <div class="switcher" id="switcher"></div>
+
+<script>
+"use strict";
+
+/* If anything throws, show the message on screen instead of a silent black blob. */
+window.onerror = function (msg, src, line) {
+  var d = document.getElementById("err");
+  d.className = "show";
+  d.textContent = "Script error: " + msg + "  (line " + line + ")";
+  return false;
+};
+
+var PERSONAS = [
+  { id: "cull",     kick: "1", name: "Cull",     hint: "local neural module — sets aside & ranks" },
+  { id: "decide",   kick: "2", name: "Decide",   hint: "laya — filtered / passed / pending" },
+  { id: "describe", kick: "3", name: "Describe", hint: "heavy model — description + score" },
+  { id: "deliver",  kick: "4", name: "Deliver",  hint: "write stars / reject to Lightroom" }
+];
+
+var CATALOG = [
+  { n: "IMG_2031.jpg", v: "passed",   star: 5, sel: true },
+  { n: "IMG_2032.jpg", v: "passed",   star: 4 },
+  { n: "IMG_2033.jpg", v: "filtered", star: 0 },
+  { n: "IMG_2034.jpg", v: "passed",   star: 3 },
+  { n: "IMG_2035.jpg", v: "pending",  star: 0 },
+  { n: "IMG_2036.jpg", v: "passed",   star: 5, sel: true },
+  { n: "IMG_2037.jpg", v: "filtered", star: 2 },
+  { n: "IMG_2038.jpg", v: "passed",   star: 4 },
+  { n: "IMG_2039.jpg", v: "pending",  star: 0 },
+  { n: "IMG_2040.jpg", v: "passed",   star: 3, sel: true },
+  { n: "IMG_2041.jpg", v: "filtered", star: 0 },
+  { n: "IMG_2042.jpg", v: "passed",   star: 2 }
+];
+
+var VERDICT = {
+  passed:   { label: "Passed",    cls: "green" },
+  filtered: { label: "Set aside", cls: "red" },
+  pending:  { label: "Pending",   cls: "amber" }
+};
+
+function esc(s) {
+  return String(s).replace(/[&<>"]/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+  });
+}
+
+var variant = (function () {
+  var k = new URLSearchParams(location.search).get("variant");
+  var i = ["A", "B", "C"].indexOf(String(k || "").toUpperCase());
+  return i === -1 ? 2 : i;   // default to C
+})();
+
+var S = {
+  persona: "cull",
+  drilled: null,
+  browse: "folders",
+  type: "Wedding",
+  signals: {
+    sharpness: { on: true, v: 10 },
+    eyes: { on: true },
+    faces: { on: true },
+    rank: { on: true },
+    aesthetic: { on: true }
+  }
+};
+
+function renderHeader() {
+  var tabs = PERSONAS.map(function (p) {
+    return '<button class="ptab' + (S.persona === p.id ? " on" : "") + '" data-a="persona" data-k="' + p.id + '">' +
+      '<span class="kick">' + p.kick + "</span>" + p.name + "</button>";
+  }).join("");
+  var globals = ["Activity", "Rediscover", "AI helpers", "Settings"].map(function (g) {
+    return '<button class="gbtn" data-a="noop">' + g + "</button>";
+  }).join("");
+  document.getElementById("hdr").innerHTML =
+    '<div class="brand">Fixer</div><div class="ptabs">' + tabs + "</div>" +
+    '<div class="gtools">' + globals + "</div>" +
+    '<div class="libchip"><span class="dot"></span>Bodas · 2026 · 12 photos</div>';
+}
+
+function switchHtml(id, on) {
+  return '<button class="sw ' + (on ? "on" : "off") + '" data-a="sig" data-k="' + id + '" aria-label="' + id + '">' +
+    '<span class="track"></span><span class="knob"></span></button>';
+}
+
+function toolsCull() {
+  var s = S.signals;
+  function row(id, name, sub, extra) {
+    return '<div class="sigrow"><div><div class="signame">' + name + '</div><div class="sigsub">' + sub + "</div></div>" +
+      (extra || "") + switchHtml(id, s[id].on) + "</div>";
+  }
+  return '<div class="panel"><h4>Shoot type</h4>' +
+    '<select class="field" data-a="type">' +
+    ["Wedding", "Portrait", "Sports", "School", "Newborn", "Street", "Other"].map(function (t) {
+      return "<option" + (S.type === t ? " selected" : "") + ">" + t + "</option>";
+    }).join("") +
+    '</select><div class="hint">Fills the starting point for the set-aside signals below.</div></div>' +
+    '<div class="panel"><h4>Signals (local, on this Mac)</h4>' +
+    row("sharpness", "Sharpness", "set aside when too soft",
+      '<span class="stepper"><button data-a="dec" data-k="sharpness">-</button><span class="val">' + s.sharpness.v + '</span><button data-a="inc" data-k="sharpness">+</button></span>') +
+    row("eyes", "Eye state", "set aside when eyes are closed") +
+    row("faces", "Faces & pose", "set aside when face/pose is wrong") +
+    row("rank", "Ranking", "orders the keepers") +
+    row("aesthetic", "Aesthetics", "shows on the photo") +
+    "</div>" +
+    '<button class="btn primary" data-a="noop">Run Cull</button>';
+}
+
+function toolsDecide() {
+  return '<div class="panel"><h4>Culling profile</h4>' +
+    '<div class="sigrow"><div><div class="signame">Profile answers</div><div class="sigsub">questions + rule</div></div>' + switchHtml("prof", true) + "</div>" +
+    '<div class="sigrow"><div><div class="signame">Filter with the rule</div></div>' + switchHtml("proffilt", true) + "</div></div>" +
+    '<div class="panel"><h4>Score forecast</h4>' +
+    '<div class="sigrow"><div><div class="signame">Forecast</div><div class="sigsub">P(score >= 8)</div></div>' + switchHtml("fc", true) + "</div>" +
+    '<div class="field"><label>Threshold</label><span class="stepper"><button data-a="dec" data-k="th">-</button><span class="val">0.111</span><button data-a="inc" data-k="th">+</button></span></div></div>' +
+    '<div class="panel"><h4>Verdicts</h4><div class="chips">' +
+    '<span class="chip on">Passed · 9</span><span class="chip">Set aside · 3</span><span class="chip">Pending · 0</span></div></div>' +
+    '<button class="btn primary" data-a="noop">Re-decide</button>';
+}
+
+function toolsDescribe() {
+  return '<div class="panel"><h4>Heavy model</h4><div class="hint">Runs only on photos that passed.</div>' +
+    '<div class="sigrow"><div><div class="signame">Description</div></div>' + switchHtml("desc", true) + "</div>" +
+    '<div class="sigrow"><div><div class="signame">AI score</div></div>' + switchHtml("score", true) + "</div></div>" +
+    '<div class="panel"><h4>Perspectives</h4><div class="chips">' +
+    '<span class="chip on">Composition</span><span class="chip on">Emotion</span><span class="chip">Light</span></div></div>' +
+    '<button class="btn primary" data-a="noop">Describe 9 photos</button>';
+}
+
+function toolsDeliver() {
+  return '<div class="panel"><h4>Write to Lightroom</h4><div class="hint">Only with your confirmation.</div>' +
+    '<div class="sigrow"><div><div class="signame">Stars from strong dimensions</div></div>' + switchHtml("wstars", true) + "</div>" +
+    '<div class="sigrow"><div><div class="signame">Reject where set aside</div></div>' + switchHtml("wrej", true) + "</div></div>" +
+    '<div class="panel"><h4>What would be written</h4>' +
+    '<div class="hint">5 photos get stars · 3 get the reject · none are your own picks.</div></div>' +
+    '<button class="btn primary" data-a="noop">Write to Lightroom…</button>';
+}
+
+function renderTools() {
+  var map = { cull: toolsCull, decide: toolsDecide, describe: toolsDescribe, deliver: toolsDeliver };
+  var t = map[S.persona]();
+  var hint = PERSONAS.filter(function (p) { return p.id === S.persona; })[0].hint;
+  return '<aside class="tools"><div style="font-size:13px;font-weight:600;margin:2px 2px 12px">' + hint + "</div>" + t + "</aside>";
+}
+
+function pill(v) {
+  var d = VERDICT[v];
+  return '<span class="pill ' + d.cls + '">' + d.label + "</span>";
+}
+function stars(n) { return n ? new Array(n + 1).join("★") : ""; }
+
+function renderGrid() {
+  var heading = (S.drilled === null) ? "All photos" : "One photo";
+  var catbar =
+    '<div class="catbar">' +
+    '<span class="chip' + (S.browse === "folders" ? " on" : "") + '" data-a="browse" data-k="folders">Folders</span>' +
+    '<span class="chip' + (S.browse === "collections" ? " on" : "") + '" data-a="browse" data-k="collections">Collections</span>' +
+    '<span class="pill grey">2026 → Bodas → Ceremonia</span>' +
+    '<input class="search" type="text" placeholder="Search this catalog…">' +
+    '<span style="flex:1"></span>' +
+    '<span class="chip">All</span>' +
+    '<span class="chip on">Passed · 9</span>' +
+    '<span class="chip">Set aside · 3</span>' +
+    '<span class="chip">Stacks · 4</span>' +
+    '<span class="chip">Similar · 6</span>' +
+    '<span style="flex:1"></span>' +
+    '<button class="btn primary" style="width:auto" data-a="noop">Review and start</button>' +
+    "</div>";
+  var tiles = CATALOG.map(function (c, i) {
+    return '<div class="tile' + (S.drilled === i ? " on" : "") + '" data-a="drill" data-k="' + i + '">' +
+      '<div class="thumb">◪<div class="top">' + pill(c.v) + "</div></div>" +
+      '<div class="body"><div class="tname">' + esc(c.n) + '</div><div class="tmeta">' + stars(c.star) + (c.sel ? " · ✓" : "") + "</div></div></div>";
+  }).join("");
+  return '<div class="content">' + catbar +
+    '<div class="gridhead"><h2>' + heading + '</h2><span>click a photo to drill in</span></div>' +
+    '<div class="grid">' + tiles + "</div></div>";
+}
+
+function renderLoupe() {
+  var c = CATALOG[S.drilled];
+  return '<div class="content"><div class="loupe">' +
+    '<div class="loupebar"><button class="btn" data-a="back">← All photos</button>' +
+    '<span style="font-size:13px;font-weight:600">' + esc(c.n) + "</span>" + pill(c.v) + "</div>" +
+    '<div class="loupeimg">◪ ' + esc(c.n) + "</div>" +
+    '<div class="loupemeta">' + pill(c.v) + '<span class="pill grey">' + stars(c.star) + "</span>" +
+    (c.sel ? '<span class="pill green">kept</span>' : "") + "</div></div></div>";
+}
+
+function renderStrip() {
+  var items = CATALOG.map(function (c, i) {
+    return '<div class="si' + (S.drilled === i ? " on" : "") + '" data-a="drill" data-k="' + i + '" title="' + esc(c.n) + '">' +
+      (S.drilled === i ? "◉" : "◪") + "</div>";
+  }).join("");
+  return '<div class="strip">' + items + "</div>";
+}
+
+function renderWorkspace() {
+  var v = ["A", "B", "C"][variant];
+  var tools = renderTools();
+  var content = (S.drilled === null) ? renderGrid() : renderLoupe();
+  var strip = renderStrip();
+  var ws = document.getElementById("ws");
+  if (v === "A") {
+    ws.className = "ws";
+    ws.innerHTML = tools + '<div style="flex:1;display:flex;flex-direction:column;min-width:0">' + content + strip + "</div>";
+  } else if (v === "B") {
+    ws.className = "ws";
+    ws.innerHTML = tools + content;
+  } else {
+    ws.className = "ws tools-right";
+    // C: tools right, grid center-left, and a filmstrip appears at the bottom
+    // only while a single photo is open (Lightroom loupe).
+    var col = '<div style="flex:1;display:flex;flex-direction:column;min-width:0;order:0">' +
+      content + (S.drilled !== null ? strip : "") + "</div>";
+    ws.innerHTML = col + tools;
+  }
+}
+
+var VARIANTS = {
+  A: "Tools left · grid center · filmstrip bottom",
+  B: "Tools left sidebar · grid fills",
+  C: "Tools right · grid center-left"
+};
+
+function render() {
+  renderHeader();
+  renderWorkspace();
+  document.getElementById("switcher").innerHTML =
+    '<span class="ttl">Prototype</span>' +
+    '<button data-a="prev" aria-label="Previous variant">‹</button>' +
+    '<span class="lbl">' + ["A", "B", "C"][variant] + ' <em>— ' + esc(VARIANTS[["A", "B", "C"][variant]]) + "</em></span>" +
+    '<button data-a="next" aria-label="Next variant">›</button>' +
+    '<span class="sep"></span>' +
+    '<button data-a="theme" aria-label="Toggle dark mode">◑</button>';
+}
+
+function setVariant(i) {
+  variant = (i + 3) % 3;
+  try {
+    var u = new URL(location.href);
+    u.searchParams.set("variant", ["A", "B", "C"][variant]);
+    history.replaceState(null, "", u);
+  } catch (e) { /* file:// blocks replaceState */ }
+  render();
+}
+
+document.addEventListener("keydown", function (e) {
+  var t = e.target;
+  if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+  if (e.key === "ArrowLeft") setVariant(variant - 1);
+  if (e.key === "ArrowRight") setVariant(variant + 1);
+  if (e.key === "Escape" && S.drilled !== null) { S.drilled = null; render(); }
+});
+
+document.addEventListener("click", function (e) {
+  var b = e.target.closest("[data-a]");
+  if (!b) return;
+  var a = b.getAttribute("data-a");
+  var k = b.getAttribute("data-k");
+  if (a === "prev") return setVariant(variant - 1);
+  if (a === "next") return setVariant(variant + 1);
+  if (a === "theme") { document.documentElement.classList.toggle("dark"); return; }
+  // A native <select> must not re-render on click: rebuilding the DOM mid-click
+  // closes the dropdown before it opens. Its selection is handled by "change".
+  if (a === "type") return;
+  if (a === "noop") return;
+  var changed = true;
+  if (a === "persona") S.persona = k;
+  else if (a === "browse") S.browse = k;
+  else if (a === "drill") S.drilled = Number(k);
+  else if (a === "back") S.drilled = null;
+  else if (a === "sig") { var sig = S.signals[k]; if (sig) sig.on = !sig.on; }
+  else if (a === "inc" || a === "dec") { if (k === "sharpness") S.signals.sharpness.v += (a === "inc" ? 1 : -1); }
+  else changed = false;
+  if (changed) render();
+});
+
+document.addEventListener("change", function (e) {
+  if (e.target.getAttribute && e.target.getAttribute("data-a") === "type") S.type = e.target.value;
+  render();
+});
+
+render();
+</script>
+</body>
+</html>

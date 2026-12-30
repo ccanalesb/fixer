@@ -2,7 +2,7 @@ import { Suspense, act } from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
-import { CatalogTab } from '../CatalogTab'
+import { CatalogTab, type CatalogSelection } from '../CatalogTab'
 import {
   CATALOG_FILTER_LABEL_KEYWORD,
   CATALOG_FILTER_LABEL_CATALOG,
@@ -17,7 +17,12 @@ import type { CatalogImageInput } from '../../../services/api'
 import { deleteMatching, setEntry } from '../../../data/cache'
 import { keys, cullingChanged } from '../../../data/keys'
 import {
+  CATALOG_SELECT_ALL,
+  CATALOG_SELECT_ALL_ACTIVE,
+  CATALOG_SELECT_ALL_CLEAR,
+  CATALOG_SELECT_PAGE,
   CULL_MODAL_NEXT,
+  DECISION_CLEAR_SELECTION,
   CULL_MODAL_PREV,
   DECISION_KEEP_N,
   DECISION_KEPT_BY_YOU,
@@ -284,6 +289,62 @@ describe('CatalogTab', () => {
     expect(params).not.toHaveProperty('keyword')
   })
 
+  it('requests quality outcomes sorted by score and filters by cull pick when asked', async () => {
+    apiMocks.listCatalogMock.mockImplementation(async (params: Record<string, unknown> = {}) => {
+      if (params.limit === 0) return { images: [], total: 0 }
+      return {
+        images: [
+          {
+            ...catalogRow('picked', 1),
+            quality: {
+              image_key: 'picked',
+              bucket: 'selected',
+              score: 91.5,
+              rating: 5,
+              label: 'Green',
+              keywords: ['selected'],
+              flags: { blurred: false, soft: false, highlights: false, closedEyes: false },
+              sharpness: 'sharp',
+              duplicate_group_id: null,
+              duplicate_rank: null,
+              duplicate_best: false,
+              duplicate_group_size: null,
+              reasons: [],
+              computed_at: '2026-01-01T00:00:00+00:00',
+            },
+          },
+        ],
+        total: 1,
+      }
+    })
+
+    render(
+      <MemoryRouter>
+        <Suspense fallback={null}>
+          <CatalogTab
+            includeQuality
+            sortByQuality
+            filterKeys={['cullBucket']}
+            overlayRenderer={(image) =>
+              image.quality ? <span data-testid="quality-badge">{image.quality.bucket}</span> : null
+            }
+          />
+        </Suspense>
+      </MemoryRouter>,
+    )
+
+    await waitFor(() => {
+      expect(screen.getByTestId('quality-badge')).toHaveTextContent('selected')
+    })
+    const pageCall = apiMocks.listCatalogMock.mock.calls.find(
+      (call) => (call[0] as { limit?: number }).limit === 50,
+    )
+    expect(pageCall?.[0]).toMatchObject({ include_quality: true, sort_by_quality: true })
+    // Only the Cull pick filter shows in the Cull module's bar.
+    expect(screen.getByLabelText('Cull pick')).toBeInTheDocument()
+    expect(screen.queryByText(CATALOG_FILTER_LABEL_KEYWORD)).toBeNull()
+  })
+
   it('sends description_search in listCatalog after debounce when description search is committed', async () => {
     render(
       <MemoryRouter>
@@ -446,6 +507,25 @@ describe('CatalogTab', () => {
     expect(document.querySelector('[data-image-key="mine"]')).toHaveTextContent(DECISION_KEPT_BY_YOU)
   })
 
+  it('says which signal set a photo aside, and filters by it', async () => {
+    apiMocks.listCatalogMock.mockResolvedValue({
+      images: [
+        {
+          ...catalogRow('soft', 1),
+          decision: 'set_aside',
+          decided_by: 'signal',
+          decided_by_profile: null,
+          decided_by_signal: 'sharpness',
+          decided_by_signal_threshold: 10,
+        },
+      ],
+      total: 1,
+    })
+    renderPhotos('/photos?why=signal')
+    expect(await screen.findByText('Sharpness: too blurred (cut 10)')).toBeInTheDocument()
+    await waitFor(() => expect(pageCalls().some((p) => p.why === 'signal')).toBe(true))
+  })
+
   it('opens filtered by the decision a link names', async () => {
     renderPhotos('/photos?decision=set_aside&why=score_forecast')
     await waitFor(() =>
@@ -575,5 +655,90 @@ describe('CatalogTab', () => {
     fireEvent.click(screen.getByRole('button', { name: DECISION_SET_ASIDE_N(1) }))
     await waitFor(() => expect(apiMocks.setAsidePhotosMock).toHaveBeenCalledWith(['cat-b']))
     expect(await screen.findByText('Set aside 1 photo. Nothing was written to Lightroom.')).toBeInTheDocument()
+  })
+  it('selects every photo on the page at once and clears the selection', async () => {
+    const photos = ['cat-a', 'cat-b', 'cat-c']
+    apiMocks.listCatalogMock.mockResolvedValue({
+      images: photos.map((key, i) => catalogRow(key, i + 1)),
+      total: 3,
+    })
+    renderPhotos()
+    await waitFor(() => expect(screen.getAllByTestId('image-tile')).toHaveLength(3))
+    const pageBox = screen.getByRole('checkbox', { name: CATALOG_SELECT_PAGE })
+    fireEvent.click(pageBox)
+    for (const key of photos) {
+      expect(screen.getByRole('checkbox', { name: DECISION_SELECT_PHOTO(`${key}.jpg`) })).toBeChecked()
+    }
+    expect(pageBox).toBeChecked()
+    expect(screen.getByRole('button', { name: DECISION_KEEP_N(3) })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: DECISION_CLEAR_SELECTION }))
+    for (const key of photos) {
+      expect(screen.getByRole('checkbox', { name: DECISION_SELECT_PHOTO(`${key}.jpg`) })).not.toBeChecked()
+    }
+  })
+
+  it('offers the whole view to a module that listens, and hands it the view query', async () => {
+    apiMocks.listCatalogMock.mockResolvedValue({
+      images: [catalogRow('cat-a', 1), catalogRow('cat-b', 2)],
+      total: 42040,
+    })
+    const onSelectionChange = vi.fn()
+    render(
+      <MemoryRouter initialEntries={['/cull?folder=%2Fshoots%2Fwedding']}>
+        <Suspense fallback={null}>
+          <CatalogTab onSelectionChange={onSelectionChange} hideDecisionBar />
+        </Suspense>
+      </MemoryRouter>,
+    )
+    const selectAll = await screen.findByRole('button', { name: CATALOG_SELECT_ALL(42040) })
+    fireEvent.click(selectAll)
+    expect(await screen.findByText(CATALOG_SELECT_ALL_ACTIVE(42040))).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: DECISION_SELECT_PHOTO('cat-a.jpg') })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: CATALOG_SELECT_PAGE })).toBeChecked()
+    const last = onSelectionChange.mock.calls.at(-1)?.[0] as CatalogSelection
+    expect(last.allMatching).toBe(true)
+    expect(last.total).toBe(42040)
+    expect(last.keys).toEqual([])
+    expect(last.catalogQuery).toMatchObject({ folder: '/shoots/wedding' })
+    expect(last.catalogQuery).not.toHaveProperty('limit')
+    expect(last.catalogQuery).not.toHaveProperty('offset')
+
+    fireEvent.click(screen.getByRole('button', { name: CATALOG_SELECT_ALL_CLEAR }))
+    await waitFor(() => expect(onSelectionChange.mock.calls.at(-1)?.[0]).toMatchObject({ allMatching: false, keys: [] }))
+  })
+
+  it('drops a selection made in another folder when the folder changes', async () => {
+    apiMocks.listCatalogMock.mockResolvedValue({
+      images: [catalogRow('cat-a', 1)],
+      total: 42040,
+    })
+    const onSelectionChange = vi.fn()
+    function FolderLink() {
+      const navigate = useNavigate()
+      return (
+        <button type="button" onClick={() => navigate('/cull?folder=%2Fshoots%2Fother')}>
+          other folder
+        </button>
+      )
+    }
+    render(
+      <MemoryRouter initialEntries={['/cull?folder=%2Fshoots%2Fwedding']}>
+        <FolderLink />
+        <Suspense fallback={null}>
+          <CatalogTab onSelectionChange={onSelectionChange} hideDecisionBar />
+        </Suspense>
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: CATALOG_SELECT_ALL(42040) }))
+    expect(await screen.findByText(CATALOG_SELECT_ALL_ACTIVE(42040))).toBeInTheDocument()
+    expect((onSelectionChange.mock.calls.at(-1)?.[0] as CatalogSelection).allMatching).toBe(true)
+
+    fireEvent.click(screen.getByRole('button', { name: 'other folder' }))
+    await waitFor(() => {
+      const last = onSelectionChange.mock.calls.at(-1)?.[0] as CatalogSelection
+      expect(last.allMatching).toBe(false)
+    })
+    expect(screen.queryByText(CATALOG_SELECT_ALL_ACTIVE(42040))).not.toBeInTheDocument()
   })
 })

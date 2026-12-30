@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import type { ToggleFilterDescriptor, ToggleOption } from '../types'
-import { CONTROL } from '../styles'
+import { Select } from '../../ui/Select'
 import { indexOfToken, indexOfValue, tokenForIndex } from './optionTokens'
 
 export type ToggleFilterProps = {
@@ -46,12 +46,12 @@ export function ToggleFilter({ descriptor, value, onChange, disabled }: ToggleFi
   }, [hasOverride, descriptor.options, descriptor.serialize, descriptor.deserialize])
 
   return (
-    <select
+    <Select
+      className="h-11 sm:h-9"
       value={codec.serialize(value)}
       onChange={(e) => onChange(codec.deserialize(e.target.value))}
       disabled={disabled}
       aria-label={descriptor.label}
-      className={CONTROL}
     >
       {descriptor.options.map((opt, i) => {
         const v = codec.optionValue(opt, i)
@@ -61,6 +61,6 @@ export function ToggleFilter({ descriptor, value, onChange, disabled }: ToggleFi
           </option>
         )
       })}
-    </select>
+    </Select>
   )
 }

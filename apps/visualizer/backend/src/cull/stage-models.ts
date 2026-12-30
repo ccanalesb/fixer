@@ -25,7 +25,7 @@ import { cullingStageErrorForProblem, type ResolvedStages } from './stage-resolv
 import type { PipelineSettingConfig, ResolvedStage, StageAnswers, StageKind, StageProblem } from './types.js';
 
 export const STAGE_NAMES: Record<StageKind, string> = {
-  culling_profile: 'Culling profile',
+  culling_profile: 'Decide profile',
   score_forecast: 'Score forecast',
 };
 

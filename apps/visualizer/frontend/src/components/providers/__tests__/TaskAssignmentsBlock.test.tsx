@@ -205,7 +205,7 @@ describe('TaskAssignmentsBlock', () => {
     const cull = await row('culling_profile')
     await waitFor(() => expect(within(cull).getByRole('option', { name: 'my-run-best' })).toBeInTheDocument())
     fireEvent.change(control(cull, 'Model'), { target: { value: 'my-run-best' } })
-    expect(await within(cull).findByText('Culling profile now uses my-run-best.')).toBeInTheDocument()
+    expect(await within(cull).findByText('Decide profile now uses my-run-best.')).toBeInTheDocument()
     expect(CullingModelsAPI.save).toHaveBeenCalledWith('culling_profile', { model: 'my-run-best' })
     fireEvent.click(within(cull).getByRole('button', { name: MODEL_CHANGE_PROCESS }))
     expect(screen.getByTestId('where')).toHaveTextContent(REVIEW_AND_START_ROUTE)
@@ -258,7 +258,7 @@ describe('TaskAssignmentsBlock', () => {
     vi.spyOn(ProvidersAPI, 'update').mockResolvedValue({ provider: {} as never })
     renderBlock()
     const cull = await row('culling_profile')
-    expect(desc(cull)).toContain(STAGE_PARKED('Ollama', 'the culling profile'))
+    expect(desc(cull)).toContain(STAGE_PARKED('Ollama', 'the Decide profile'))
     fireEvent.click(within(cull).getByRole('button', { name: STAGE_TURN_PROVIDER_BACK_ON('Ollama') }))
     await waitFor(() => expect(ProvidersAPI.update).toHaveBeenCalledWith(PROVIDER_ID, { enabled: true }))
   })
@@ -345,7 +345,7 @@ describe('TaskAssignmentsBlock', () => {
     )
     await ProvidersAPI.update(PROVIDER_ID, { enabled: false })
     await waitFor(() =>
-      expect(desc(cull)).toContain(STAGE_PARKED('Ollama', 'the culling profile')),
+      expect(desc(cull)).toContain(STAGE_PARKED('Ollama', 'the Decide profile')),
     )
   })
 })

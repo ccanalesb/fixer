@@ -25,6 +25,66 @@ export const IdentityPerPerspectiveScore = z
   .strict()
   .openapi('IdentityPerPerspectiveScore');
 
+/** Per-photo local-signal readouts, attached to a catalog row only for the Cull gallery. */
+export const SignalReadoutResponse = z
+  .object({
+    image_key: z.string(),
+    sharpness: z.object({
+      state: z.enum(['not_computed', 'stale', 'present']),
+      tier: z.enum(['sharp', 'soft', 'blurred', 'unknown']),
+      lap_var: z.number().nullish(),
+    }),
+    facesPose: z.object({
+      state: z.enum(['not_computed', 'stale', 'present']),
+      face_count: z.number().nullish(),
+      max_abs_yaw: z.number().nullish(),
+      non_frontal: z.boolean(),
+    }),
+    eyeState: z.object({
+      state: z.enum(['not_computed', 'stale', 'present']),
+      left_eye_open: z.number().nullish(),
+      right_eye_open: z.number().nullish(),
+      closed: z.boolean(),
+    }),
+    aesthetics: z.object({
+      state: z.enum(['not_computed', 'stale', 'present']),
+      score: z.number().nullish(),
+    }),
+    emotion: z.object({
+      state: z.enum(['not_computed', 'stale', 'present']),
+      dominant: z.string().nullish(),
+      dominant_prob: z.number().nullish(),
+    }),
+    rank: z.number().int().nullish(),
+  })
+  .openapi('SignalReadoutResponse');
+
+/** Per-photo outcome of the Cull quality pass, attached to a catalog row only when the list asked for it. */
+export const QualityOutcomeResponse = z
+  .object({
+    image_key: z.string(),
+    /** The pick; null when the run made none (manual mode, or an unflagged photo in assisted mode). */
+    bucket: z.enum(['selected', 'highlights', 'duplicates', 'blurred', 'closed_eyes', 'maybe', 'unrated']).nullable(),
+    score: z.number(),
+    rating: z.int(),
+    label: z.string().nullable(),
+    keywords: z.array(z.string()),
+    flags: z.object({
+      blurred: z.boolean(),
+      soft: z.boolean(),
+      highlights: z.boolean(),
+      closedEyes: z.boolean(),
+    }),
+    sharpness: z.enum(['blur', 'soft', 'sharp']),
+    duplicate_group_id: z.string().nullable(),
+    duplicate_rank: z.int().nullable(),
+    duplicate_best: z.boolean(),
+    duplicate_group_size: z.int().nullable(),
+    reasons: z.array(z.string()),
+    computed_at: z.string(),
+  })
+  .openapi('QualityOutcomeResponse');
+
 /** Catalog list / search row shape (`queryCatalogImages` plus API transforms). */
 export const CatalogImage = z
   .object({
@@ -75,11 +135,19 @@ export const CatalogImage = z
     score: z.number().nullish(),
     cull_manually_sent: z.boolean().nullish(),
     decision: z.enum(['kept', 'set_aside', 'not_checked']).nullish(),
-    decided_by: z.enum(['you', 'culling_profile', 'score_forecast', 'fixer']).nullish(),
+    decided_by: z.enum(['you', 'culling_profile', 'score_forecast', 'signal', 'fixer']).nullish(),
     /** The culling profile that set it aside, by name. */
     decided_by_profile: z.string().nullish(),
+    /** The local signal that set it aside, by module id; null for any other decision. */
+    decided_by_signal: z.string().nullish(),
+    /** The cut that signal applied when it decided the photo; null for any other decision. */
+    decided_by_signal_threshold: z.number().nullish(),
     /** ISO timestamp when the photo was last seen missing from its catalog or folder. */
     catalog_missing_since: z.string().nullish(),
+    /** Local-signal readouts; present only when the list asked for `include_signals`. */
+    signals: SignalReadoutResponse.nullish(),
+    /** The Cull quality pass outcome; present only when the list asked for `include_quality`. */
+    quality: QualityOutcomeResponse.nullish(),
   })
   .strict()
   .openapi('CatalogImage');
@@ -98,7 +166,7 @@ export const CatalogListQuery = z
   .object({
     catalog_presence: z.enum(['present', 'missing']).optional(),
     decision: z.enum(['kept', 'set_aside', 'not_checked']).optional(),
-    why: z.enum(['you', 'culling_profile', 'score_forecast']).optional(),
+    why: z.enum(['you', 'culling_profile', 'score_forecast', 'signal']).optional(),
     kept_by_you: z.enum(['true', 'false']).optional(),
     /** A run's id: only the photos it works on. */
     run: z.string().optional(),
@@ -106,6 +174,18 @@ export const CatalogListQuery = z
     run_decision: z.enum(['kept', 'set_aside', 'to_do']).optional(),
     worth_showing: z.enum(['true']).optional(),
     strongest_for: z.string().optional(),
+    /** Only photos under this folder, at any depth. */
+    folder: z.string().optional(),
+    /** Attach the local-signal readouts to each row (the Cull gallery). */
+    include_signals: z.enum(['true']).optional(),
+    /** Order photos by the Cull entry order (never-culled first, then set aside, then kept). */
+    sort_by_signal: z.enum(['cull']).optional(),
+    /** Attach the Cull quality pass outcome to each row (the Cull gallery). */
+    include_quality: z.enum(['true']).optional(),
+    /** Only photos the quality pass put in this bucket. */
+    cull_bucket: z.enum(['selected', 'highlights', 'duplicates', 'blurred', 'closed_eyes', 'maybe', 'unrated']).optional(),
+    /** Order photos by their quality score, highest first. */
+    sort_by_quality: z.enum(['true']).optional(),
   })
   .passthrough()
   .openapi('CatalogListQuery');

@@ -98,7 +98,7 @@ const getRoute = createRoute({
   path: '/culling-models',
   tags: ['culling-models'],
   responses: withValidationError({
-    200: { description: 'Each culling stage’s endpoint and model', content: jsonBody(CullingModelsResponse) },
+    200: { description: 'Each Decide stage’s endpoint and model', content: jsonBody(CullingModelsResponse) },
   }),
 });
 
@@ -166,7 +166,7 @@ const usableRoute = createRoute({
   path: '/culling-models/usable',
   tags: ['culling-models'],
   responses: withValidationError({
-    200: { description: 'Whether each culling stage that is on can run', content: jsonBody(CullingModelsUsableResponse) },
+    200: { description: 'Whether each Decide stage that is on can run', content: jsonBody(CullingModelsUsableResponse) },
   }),
 });
 

@@ -48,7 +48,8 @@ export type RunStatus = 'queued' | 'running' | 'paused' | 'waiting' | 'stopped' 
 
 /** Run types that decide photos, describe them, or score them. */
 const REDECIDE = 'batch_redecide_cull_verdicts_from_stored_answers';
-const CULLS = new Set(['batch_analyze', 'batch_cull_photos_before_scoring']);
+const CULL_LOCAL_SIGNALS = 'batch_cull_local_signals';
+const CULLS = new Set(['batch_analyze', 'batch_cull_photos_before_scoring', CULL_LOCAL_SIGNALS]);
 const DESCRIBES = new Set(['batch_analyze', 'batch_describe']);
 const SCORES = new Set(['batch_analyze', 'batch_score']);
 
@@ -281,7 +282,7 @@ function runPipelineConfig(
  * now, when no library is open to tell.
  */
 export function runDecides(db: Db | null, job: Pick<JobRow, 'id' | 'type' | 'metadata'>): boolean {
-  if (job.type === REDECIDE) return true;
+  if (job.type === REDECIDE || job.type === CULL_LOCAL_SIGNALS) return true;
   if (!isPhotoRunType(job.type)) return false;
   const recorded = job.metadata?.[RUN_DECIDES_META_KEY];
   if (typeof recorded === 'boolean') return recorded;
@@ -292,7 +293,7 @@ export function runDecides(db: Db | null, job: Pick<JobRow, 'id' | 'type' | 'met
 
 /** What the run decided under once it started culling; before, what it will use. */
 export function runCullingProfiles(db: Db, job: Pick<JobRow, 'id' | 'type' | 'metadata'>): RunCullingProfiles | null {
-  if (!isPhotoRunType(job.type)) return null;
+  if (!isPhotoRunType(job.type) || job.type === CULL_LOCAL_SIGNALS) return null;
   const { config, chosen } = runPipelineConfig(db, job);
   if (!config.culling_profiles_enabled || config.culling_profiles.length === 0) return null;
   const names = config.culling_profiles.map(

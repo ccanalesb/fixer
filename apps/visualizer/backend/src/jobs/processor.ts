@@ -215,7 +215,7 @@ export async function releaseWaitingJobs(
       // Prepared, or its preparation stopped: either way the run goes on and says which.
       const model = wait.model ?? '';
       due = !(opts.cullingModelPreparing ?? cullingModelPreparing)(db, model);
-      message = `${model || 'The culling model'} is ready; continuing`;
+      message = `${model || 'The Decide model'} is ready; continuing`;
     } else if (wait?.reason === 'reading') {
       // A reading that stopped on a problem keeps the run waiting: it must not start with part of its photos.
       due = (opts.filesRead ?? libraryFilesRead)();

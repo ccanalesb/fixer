@@ -67,7 +67,7 @@ export function ProviderRemoveConfirm({
         {cullingStageNames && cullingStageNames.length > 0 ? (
           <li>
             {cullingStageNames.join(' and ')} use this endpoint today. They will have no endpoint until you choose
-            another in Culling models.
+            another in Decide models.
           </li>
         ) : null}
         {models.length > 0 ? (

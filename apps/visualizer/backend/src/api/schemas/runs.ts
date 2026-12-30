@@ -85,7 +85,7 @@ export const Run = z
     provider_model: z.string().nullable(),
     photo_run: z.boolean(),
     decides: z.boolean().openapi({
-      description: 'Whether the run keeps or sets aside its photos: its culling stages are on, or it re-decides',
+      description: 'Whether the run keeps or sets aside its photos: its Decide stages are on, or it re-decides',
     }),
     summary: RunSummary.nullable(),
     criteria: CriteriaMadeUnder.nullable().openapi({
@@ -98,7 +98,7 @@ export const Run = z
         chosen_for_run: z.boolean().openapi({ description: 'Chosen in Review and start for this run only' }),
       })
       .nullable()
-      .openapi({ description: "On a run's own page: the culling profiles the run uses; null when it runs none" }),
+      .openapi({ description: "On a run's own page: the Decide profiles the run uses; null when it runs none" }),
     follow_ups: z.array(RunFollowUp),
     pause: RunPause.nullable(),
     wait: RunWait.nullable(),

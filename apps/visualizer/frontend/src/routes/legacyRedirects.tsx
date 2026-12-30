@@ -4,16 +4,22 @@ import {
   AI_HELPERS_ROUTE,
   CATALOG_CACHE_SECTION_ID,
   CRITERIA_ROUTE,
-  PHOTOS_ROUTE,
   REDISCOVER_ROUTE,
   REVIEW_AND_START_ROUTE,
   SETTINGS_ROUTE,
+  DECIDE_ROUTE,
 } from '../constants/strings'
 import { photosSearchForImagesLink } from './photosLink'
 
+/** Photos became Decide (ADR-0024); keep the search so filters and lists carry over. */
+export function PhotosRedirect() {
+  const { search } = useLocation()
+  return <Navigate to={{ pathname: DECIDE_ROUTE, search }} replace />
+}
+
 export function ImagesRedirect() {
   const { search } = useLocation()
-  return <Navigate to={{ pathname: PHOTOS_ROUTE, search: photosSearchForImagesLink(search) }} replace />
+  return <Navigate to={{ pathname: DECIDE_ROUTE, search: photosSearchForImagesLink(search) }} replace />
 }
 
 /** Identity became Rediscover. */
@@ -33,7 +39,7 @@ export function ProcessingRoute() {
   const params = new URLSearchParams(search)
   const tab = params.get('tab')
   if (tab === 'cull') {
-    return <Navigate to={{ pathname: PHOTOS_ROUTE, search: '?decision=set_aside' }} replace />
+    return <Navigate to={{ pathname: DECIDE_ROUTE, search: '?decision=set_aside' }} replace />
   }
   if (tab === 'analyze') return <Navigate to={REVIEW_AND_START_ROUTE} replace />
   if (tab === 'jobs') return <Navigate to={ACTIVITY_ROUTE} replace />

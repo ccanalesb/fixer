@@ -52,7 +52,7 @@ function strongDimensionsLine(decision: ReturnType<typeof decideWriteback>['star
     case 'set_aside_by_hand':
       return 'No stars: you set it aside';
     case 'profile_off':
-      return 'No stars: the culling profile is off';
+      return 'No stars: the Decide profile is off';
     case 'none':
       return `Strong dimensions (${decision.profileName}): none`;
     case 'strong':

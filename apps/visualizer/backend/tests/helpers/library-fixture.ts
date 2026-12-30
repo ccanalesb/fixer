@@ -262,6 +262,24 @@ export class LibraryFixture {
   }
 
   /** Condemn a frame, which removes it from suggestions and the flagged filter. */
+  /**
+   * A cull verdict row, the same shape `upsertCullVerdict` writes. The route's
+   * entry order reads `cull_verdicts.verdict` through `photoDecisionSql`, so tests
+   * can seed a photo as passed (kept) or filtered (set aside) with a direct insert.
+   */
+  addCullVerdict(imageKey: string, verdict: 'passed' | 'filtered'): this {
+    this.exec(
+      `INSERT INTO cull_verdicts
+         (image_key, verdict, filtered_by, filtered_by_stage_key, sent_by_hand, pending_stages, pending_reason,
+          score_forecast_off, score_forecast_p8, pipeline_setting_version, stage_version_ids, run_id, decided_at)
+       VALUES (?, ?, NULL, NULL, 0, '[]', '', 0, NULL, 1, '[]', NULL, ?)`,
+      imageKey,
+      verdict,
+      nowIsoUtc(),
+    );
+    return this;
+  }
+
   addFrameSubstance(imageKey: string, verdict: 'void' | 'illegible' | 'ok' | 'unknown'): this {
     const db = this.open();
     db.prepare(

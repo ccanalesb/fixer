@@ -15,6 +15,15 @@ import { readCurrentStages } from '../cull/stages.js';
 import { getCurrentPipelineSetting } from '../db/library/cull-pipeline.js';
 import { getCullVerdict } from '../db/library/cull-verdicts.js';
 import { getCullReviewSummary, listCullReviewPhotos } from '../db/library/cull-review.js';
+import {
+  countQualityByBucket,
+  getLatestQualityRun,
+  getQualityPreferences,
+  loadQualityResults,
+  saveQualityPreferences,
+} from '../db/library/cull-quality.js';
+import { qualityOutcomeApiShape } from './quality-shape.js';
+import { libraryWrite } from '../db/library/write.js';
 import { loadCurrentStageAnswers, loadStageAnswersAt } from '../db/library/cull-stages.js';
 import { getForecastQuestions } from '../db/library/score-forecast-questions.js';
 import { listPerspectives } from '../db/library/scores.js';
@@ -47,6 +56,9 @@ import { createOpenApiApp } from './openapi.js';
 import { jsonBody, redirectToTrailingSlash, withValidationError } from './route-helpers.js';
 import { ErrorBody } from './schemas/errors.js';
 import {
+  CullQualityPreferencesPatch,
+  CullQualityPreferencesResponse,
+  CullQualitySummaryResponse,
   CullReviewDetail,
   CullReviewListResponse,
   CullReviewSummaryResponse,
@@ -56,7 +68,7 @@ import { compactJobPayload } from './schemas/jobs.js';
 
 export const cullReviewRoutes = createOpenApiApp<LibraryEnv>();
 
-cullReviewRoutes.use('/cull/*', libraryDb({ writeForMethods: ['POST', 'DELETE'] }));
+cullReviewRoutes.use('/cull/*', libraryDb({ writeForMethods: ['POST', 'DELETE', 'PUT'] }));
 redirectToTrailingSlash(cullReviewRoutes, '/cull');
 
 /** Not catalog image keys — must not match `/cull/photos/{image_key}`. */
@@ -77,7 +89,8 @@ function shapeReviewRow(
     image_key: string;
     filename: string;
     date_taken: string | null;
-    filtered_by: import('../cull/types.js').StageKind;
+    filtered_by: import('../cull/types.js').StageKind | null;
+    filtered_by_signal: string | null;
     filtered_by_stage_key: string | null;
     score_forecast_p8: number | null;
   },
@@ -93,7 +106,8 @@ function shapeReviewRow(
     image_key: row.image_key,
     filename: row.filename,
     date_taken: row.date_taken,
-    filtered_by: row.filtered_by as 'culling_profile' | 'score_forecast',
+    filtered_by: row.filtered_by as 'culling_profile' | 'score_forecast' | null,
+    filtered_by_signal: row.filtered_by_signal,
     score_forecast_p8: row.score_forecast_p8,
     profile: profileBlock,
     completion: completionByKey.get(row.image_key) ?? 'none',
@@ -114,6 +128,114 @@ const summaryRoute = createRoute({
 cullReviewRoutes.openapi(summaryRoute, (c) => {
   const db = c.get('libraryDb');
   return c.json(getCullReviewSummary(db), 200);
+});
+
+const qualitySummaryRoute = createRoute({
+  method: 'get',
+  path: '/cull/quality',
+  tags: ['cull'],
+  responses: withValidationError({
+    200: { description: 'The latest Cull quality run and the bucket counts of the current outcomes', content: jsonBody(CullQualitySummaryResponse) },
+  }),
+});
+
+function runPrefs(run: { prefs_json: string }): { cull_type: 'auto' | 'assisted' | 'manual' | null; category: string | null } {
+  try {
+    const parsed = JSON.parse(run.prefs_json) as { cull_type?: unknown; category?: unknown };
+    const cull_type =
+      parsed.cull_type === 'auto' || parsed.cull_type === 'assisted' || parsed.cull_type === 'manual'
+        ? parsed.cull_type
+        : null;
+    const category = typeof parsed.category === 'string' ? parsed.category : null;
+    return { cull_type, category };
+  } catch {
+    return { cull_type: null, category: null };
+  }
+}
+
+cullReviewRoutes.openapi(qualitySummaryRoute, (c) => {
+  const db = c.get('libraryDb');
+  const run = getLatestQualityRun(db);
+  const prefs = getQualityPreferences(db);
+  return c.json(
+    {
+      last_run: run
+        ? {
+            run_id: run.run_id,
+            job_id: run.job_id,
+            finished_at: run.finished_at,
+            total: run.total,
+            skipped: run.skipped,
+            median_lap: run.median_lap,
+            blur_cut: run.blur_cut,
+            soft_cut: run.soft_cut,
+            duplicate_groups: run.duplicate_groups,
+            selected_count: run.selected_count,
+            ...runPrefs(run),
+          }
+        : null,
+      prefs: {
+        cull_type: prefs.cull_type,
+        category: prefs.category,
+        ai_threshold: prefs.ai_threshold,
+        ai_threshold_c2t: prefs.ai_threshold_c2t,
+      },
+      counts: countQualityByBucket(db),
+    },
+    200,
+  );
+});
+
+const qualityPreferencesRoute = createRoute({
+  method: 'get',
+  path: '/cull/quality/preferences',
+  tags: ['cull'],
+  responses: withValidationError({
+    200: { description: "The library's cull preferences", content: jsonBody(CullQualityPreferencesResponse) },
+  }),
+});
+
+cullReviewRoutes.openapi(qualityPreferencesRoute, (c) => {
+  const db = c.get('libraryDb');
+  const prefs = getQualityPreferences(db);
+  return c.json(
+    {
+      prefs: {
+        cull_type: prefs.cull_type,
+        category: prefs.category,
+        ai_threshold: prefs.ai_threshold,
+        ai_threshold_c2t: prefs.ai_threshold_c2t,
+      },
+    },
+    200,
+  );
+});
+
+const qualityPreferencesPutRoute = createRoute({
+  method: 'put',
+  path: '/cull/quality/preferences',
+  tags: ['cull'],
+  request: { body: { content: jsonBody(CullQualityPreferencesPatch) } },
+  responses: withValidationError({
+    200: { description: 'Updated cull preferences', content: jsonBody(CullQualityPreferencesResponse) },
+  }),
+});
+
+cullReviewRoutes.openapi(qualityPreferencesPutRoute, (c) => {
+  const db = c.get('libraryDb');
+  const patch = c.req.valid('json');
+  const next = libraryWrite(db, () => saveQualityPreferences(db, patch));
+  return c.json(
+    {
+      prefs: {
+        cull_type: next.cull_type,
+        category: next.category,
+        ai_threshold: next.ai_threshold,
+        ai_threshold_c2t: next.ai_threshold_c2t,
+      },
+    },
+    200,
+  );
 });
 
 const listRoute = createRoute({
@@ -309,11 +431,13 @@ cullReviewRoutes.openapi(detailRoute, (c) => {
   const actions = listCullUserActions(db, imageKey).map((a) => ({ action: a.action, acted_at: a.acted_at }));
   const sentByHand = isSentByHand(db, imageKey);
   const needs_send_work = batchKeysWithSendWork(db, [imageKey]).has(imageKey);
+  const qualityRow = loadQualityResults(db, [imageKey]).get(imageKey);
   return c.json(
     {
       image_key: imageKey,
       filename: image?.filename ?? imageKey,
       filtered_by: v?.filtered_by ?? null,
+      filtered_by_signal: v?.filtered_by_signal ?? null,
       score_forecast_p8: v?.score_forecast_p8 ?? null,
       profile: profileBlock,
       score_forecast: scoreForecastByQuestion(
@@ -329,6 +453,7 @@ cullReviewRoutes.openapi(detailRoute, (c) => {
       verdict: v?.verdict ?? ('none' as const),
       ...loadPhotoDecision(db, imageKey),
       criterion: v ? decidingCriterion(db, v) : null,
+      quality: qualityRow ? qualityOutcomeApiShape(qualityRow) : null,
     },
     200,
   );

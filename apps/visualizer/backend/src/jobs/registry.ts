@@ -22,6 +22,14 @@ import {
 } from './handlers/describe.js';
 import { BATCH_EMBED_IMAGE_CHECKPOINT_MISMATCH, handleBatchEmbedImage } from './handlers/embed.js';
 import { handleBatchFrameSubstance } from './handlers/frame-substance.js';
+import { handleBatchFacesPose } from './handlers/faces-pose.js';
+import { handleBatchEyeState } from './handlers/eye-state.js';
+import { handleBatchEmotion } from './handlers/emotion.js';
+import { handleBatchAesthetics } from './handlers/aesthetics.js';
+import {
+  BATCH_CULL_LOCAL_SIGNALS_JOB_TYPE,
+  handleBatchCullLocalSignals,
+} from './handlers/local-signals.js';
 import { handleAppModelInstall } from './handlers/app-model-install.js';
 import { LR_WRITEBACK_JOB_TYPE, handleLrWriteback } from './handlers/lr-writeback.js';
 import { APP_MODEL_INSTALL_JOB_TYPE } from '../app-models/install.js';
@@ -138,11 +146,52 @@ export const JOB_TYPES: readonly JobType[] = [
     checkpointMismatchMessage: null,
   },
   {
+    name: 'batch_faces_pose',
+    handler: handleBatchFacesPose,
+    // Reads only the vision cache, but the cache check before it needs the catalog.
+    requiresCatalog: true,
+    needsCatalogCache: true,
+    checkpointMismatchMessage: null,
+  },
+  {
+    name: 'batch_eye_state',
+    handler: handleBatchEyeState,
+    // Depends on faces+pose's dominant box, so it needs the catalog cache and the face-pose rows.
+    requiresCatalog: true,
+    needsCatalogCache: true,
+    checkpointMismatchMessage: null,
+  },
+  {
+    name: 'batch_emotion',
+    handler: handleBatchEmotion,
+    // Depends on faces+pose's dominant box, so it needs the catalog cache and the face-pose rows.
+    requiresCatalog: true,
+    needsCatalogCache: true,
+    checkpointMismatchMessage: null,
+  },
+  {
+    name: 'batch_aesthetics',
+    handler: handleBatchAesthetics,
+    // Scores the whole image (no face crop), so it needs only the catalog cache.
+    requiresCatalog: true,
+    needsCatalogCache: true,
+    checkpointMismatchMessage: null,
+  },
+  {
     name: BATCH_CULL_JOB_TYPE,
     handler: handleBatchCullPhotosBeforeScoring,
     requiresCatalog: true,
     needsCatalogCache: true,
     checkpointMismatchMessage: BATCH_CULL_CHECKPOINT_MISMATCH,
+  },
+  {
+    name: BATCH_CULL_LOCAL_SIGNALS_JOB_TYPE,
+    handler: handleBatchCullLocalSignals,
+    // Prepares only the selected photos' previews itself, so it does not need the whole catalog's
+    // cache built first.
+    requiresCatalog: true,
+    needsCatalogCache: false,
+    checkpointMismatchMessage: null,
   },
   {
     name: BATCH_REDECIDE_JOB_TYPE,

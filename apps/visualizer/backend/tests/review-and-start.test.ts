@@ -213,7 +213,7 @@ describe('the plan for a folder', () => {
     expect(plan.cull).toMatchObject({ on: true, forecast: true, reused: 0, new: 412, left: 0 });
     expect(plan.cull.profiles.length).toBeGreaterThan(0);
     expect(plan.cull.profiles[0]!.version).toBeGreaterThan(0);
-    expect(plan.cull.readiness).toMatchObject({ ready: false, message: 'The culling profile has no model yet.', repair: 'ai_helpers' });
+    expect(plan.cull.readiness).toMatchObject({ ready: false, message: 'The Decide profile has no model yet.', repair: 'ai_helpers' });
     expect(plan.ready).toBe(false);
   });
 
@@ -331,7 +331,7 @@ describe('the plan for a folder', () => {
       const plan = await json<WorkPlan>(await send(app, 'POST', '/plan', cullOnly()));
       expect(plan.cull.readiness).toMatchObject({
         ready: false,
-        message: 'Cull host is not answering, so the culling profile cannot run.',
+        message: 'Cull host is not answering, so the decide profile cannot run.',
         repair: 'ai_helpers',
       });
       expect(plan.ready).toBe(false);
@@ -345,7 +345,7 @@ describe('the plan for a folder', () => {
       const plan = await json<WorkPlan>(await send(createApp(), 'POST', '/plan', cullOnly()));
       expect(plan.cull.readiness).toMatchObject({
         ready: false,
-        message: 'Cull host does not offer cull-model, so the culling profile cannot run.',
+        message: 'Cull host does not offer cull-model, so the decide profile cannot run.',
         repair: 'ai_helpers',
       });
     });

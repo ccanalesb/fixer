@@ -342,6 +342,24 @@ describe('GET /api/images/catalog', () => {
     });
   });
 
+  describe('cull entry ordering', () => {
+    it('lists never-culled first, then set-aside, then kept', async () => {
+      // Three distinct decision states, seeded so their date order would sort
+      // differently: the entry order must win over recency.
+      fx.addImage({ key: 'kept', date_taken: '2026-03-03T00:00:00' });
+      fx.addImage({ key: 'aside', date_taken: '2026-03-02T00:00:00' });
+      fx.addImage({ key: 'fresh', date_taken: '2026-03-01T00:00:00' });
+      fx.addCullVerdict('kept', 'passed');
+      fx.addCullVerdict('aside', 'filtered');
+      // `fresh` has no verdict row: it never passed through cull.
+
+      const body = await json<ListBody>(
+        await app.request('/api/images/catalog?sort_by_signal=cull'),
+      );
+      expect(body.images.map((i) => i.key)).toEqual(['fresh', 'aside', 'kept']);
+    });
+  });
+
   describe('errors', () => {
     it.each([
       ['?sort_by_score=sideways', 'sort_by_score must be asc or desc'],

@@ -14,6 +14,7 @@
  * `min_rating` silently becomes null when unparseable; `min_score` returns 400.
  */
 import type { CatalogImageFilters } from '../../db/library/catalog-query.js';
+import { isCullBucket } from '../../db/library/cull-quality.js';
 import type { SortByDate, SortByScore } from '../../db/library/catalog-query.js';
 
 /** A 400 the caller should return verbatim. */
@@ -109,6 +110,7 @@ function commonFilters(q: QuerySource): {
       analyzed: boolTriState(q.query('analyzed')),
       descriptionSearch: descriptionSearch(q.query('description_search')),
       catalogPresence: catalogPresence(q.query('catalog_presence')),
+      folder: (q.query('folder') ?? '').trim() || null,
     },
     scorePerspectiveRaw: (q.query('score_perspective') ?? '').trim(),
   };
@@ -123,6 +125,14 @@ export interface CatalogListParams {
   scorePerspectiveRaw: string;
   sortByScore: SortByScore | null;
   sortByDate: SortByDate | null;
+  /** `include_signals=true`: attach the local-signal readouts for the Cull gallery. */
+  includeSignals: boolean;
+  /** `sort_by_signal=cull`: order photos by the Cull entry order (never-culled first). */
+  sortBySignal: 'cull' | null;
+  /** `include_quality=true`: attach the Cull quality pass outcome for the Cull gallery. */
+  includeQuality: boolean;
+  /** `sort_by_quality=true`: order photos by their quality score, highest first. */
+  sortByQuality: boolean;
   /** `worth_showing=true`: only the Worth showing list. */
   worthShowing: boolean;
   /** `strongest_for=<slug>`: only the photos that carry this perspective in Your style. */
@@ -158,6 +168,12 @@ export function parseCatalogListParams(q: QuerySource): Parsed<CatalogListParams
   const minScoreOnActive = scoreBound(q.query('min_score_on_active'), 'min_score_on_active');
   if (!minScoreOnActive.ok) return minScoreOnActive;
 
+  const sortSignalRaw = (q.query('sort_by_signal') ?? '').trim().toLowerCase();
+  const sortBySignal = sortSignalRaw === 'cull' ? 'cull' : null;
+
+  const cullBucketRaw = (q.query('cull_bucket') ?? '').trim();
+  const cullBucket = cullBucketRaw && isCullBucket(cullBucketRaw) ? cullBucketRaw : null;
+
   const runId = (q.query('run') ?? '').trim() || null;
   const runDecisionRaw = (q.query('run_decision') ?? '').trim();
   let runDecision: CatalogListParams['runDecision'] = null;
@@ -178,16 +194,21 @@ export function parseCatalogListParams(q: QuerySource): Parsed<CatalogListParams
         ...filters,
         cullCatalog: boolTriState(q.query('cull_catalog')),
         decision: oneOf(q.query('decision'), ['kept', 'set_aside', 'not_checked'] as const),
-        why: oneOf(q.query('why'), ['you', 'culling_profile', 'score_forecast'] as const),
+        why: oneOf(q.query('why'), ['you', 'culling_profile', 'score_forecast', 'signal'] as const),
         keptByYou: boolTriState(q.query('kept_by_you')),
         minScore: minScore.value,
         minScoreOnActive: minScoreOnActive.value,
         burstStack: boolTriState(q.query('burst_stack')),
         flagged: boolTriState(q.query('flagged')),
+        cullBucket,
       },
       scorePerspectiveRaw,
       sortByScore,
       sortByDate,
+      includeSignals: q.query('include_signals') === 'true',
+      sortBySignal,
+      includeQuality: q.query('include_quality') === 'true',
+      sortByQuality: q.query('sort_by_quality') === 'true',
       worthShowing: q.query('worth_showing') === 'true',
       strongestForRaw: (q.query('strongest_for') ?? '').trim(),
       limitRaw: q.query('limit'),

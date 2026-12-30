@@ -77,7 +77,7 @@ describe('a run’s results page', () => {
     renderResult()
 
     expect(await screen.findByTestId('run-culling-profiles')).toHaveTextContent(
-      'Culling profiles: Weddings · chosen for this run',
+      'Decide profiles: Weddings · chosen for this run',
     )
   })
 

@@ -99,21 +99,21 @@ describe('A run that pauses instead of failing', () => {
     showActive(
       makeRun({
         status: 'failed',
-        error: 'Culling profile: Cull host does not answer (fetch failed: connect ECONNREFUSED 127.0.0.1:11510)',
+        error: 'Decide profile: Cull host does not answer (fetch failed: connect ECONNREFUSED 127.0.0.1:11510)',
         problem: {
           ...PAUSE_BASE,
           layer: 'address',
           provider_name: 'Cull host',
-          message: "Culling profile: Cull host isn't answering on this Mac; it may have been closed.",
+          message: "Decide profile: Cull host isn't answering on this Mac; it may have been closed.",
           stage: 'culling_profile',
         },
       }),
     )
 
     const run = await card()
-    expect(within(run).getByText('Stopped, the culling model isn’t answering · 185 still to do')).toBeTruthy()
+    expect(within(run).getByText('Stopped, the Decide model isn’t answering · 185 still to do')).toBeTruthy()
     expect(within(run).getByText('Address')).toBeTruthy()
-    expect(within(run).getByText(/Culling profile: Cull host isn't answering on this Mac/)).toBeTruthy()
+    expect(within(run).getByText(/Decide profile: Cull host isn't answering on this Mac/)).toBeTruthy()
     expect(within(run).getByRole('link', { name: 'Open AI helpers' }).getAttribute('href')).toBe('/ai-helpers')
   })
 

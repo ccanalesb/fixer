@@ -119,7 +119,7 @@ describe('ProvidersTab', () => {
     });
     mocks.addressChangeImpact.mockResolvedValue({
       photos: 12,
-      stages: [{ kind: 'culling_profile', name: 'Culling profile' }],
+      stages: [{ kind: 'culling_profile', name: 'Decide profile' }],
     });
     mocks.getActive.mockResolvedValue([]);
     mocks.probe.mockReset().mockResolvedValue(undefined);
@@ -137,7 +137,7 @@ describe('ProvidersTab', () => {
     expect(screen.getByRole('heading', { name: THIS_APP_CARD_TITLE, level: 3 })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Ollama Available/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Studio Available/ })).toBeInTheDocument();
-    expect(screen.getByText(/Used by Culling profile/)).toBeInTheDocument();
+    expect(screen.getByText(/Used by Decide profile/)).toBeInTheDocument();
   });
 
   it('asks each provider in use again on opening, rather than saying it was reachable when added', async () => {

@@ -52,7 +52,7 @@ export function StageFixLink({
   )
 }
 
-/** Before a job that runs culling first: a stage that is on cannot run. */
+/** Before a job that runs Decide first: a stage that is on cannot run. */
 export function CullingStageDialog({
   stage,
   usable,

@@ -115,7 +115,7 @@ function ModelSummaryLine({ stage, view }: { stage: Stage; view: StageView }) {
   )
 }
 
-/** Processing → Settings → Culling: stage switches, filter, and Score forecast level, threshold and questions. */
+/** Processing → Settings → Decide: Decide profile switches, filter, and Score forecast level, threshold and questions. */
 function CullingModelsSectionInner() {
   const catalogKind = useCatalogKind()
   const { config, savedConfig, pending, show: showConfig } = useOptimisticPipeline()

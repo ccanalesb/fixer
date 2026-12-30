@@ -44,7 +44,7 @@ export interface ResolveStagesInput {
   thisAppFetch?: typeof fetch;
 }
 
-const TURN_OFF: Record<StageKind, string> = { culling_profile: 'the culling profile', score_forecast: 'the Score forecast' };
+const TURN_OFF: Record<StageKind, string> = { culling_profile: 'the Decide profile', score_forecast: 'the Score forecast' };
 
 const named = (kind: StageKind, message: string) => `${STAGE_NAMES[kind]}: ${message}`;
 
@@ -137,7 +137,7 @@ export function cullingStageErrorForProblem(
       return new CullingStageError(
         kind,
         'no_model',
-        named(kind, `no model chosen. Choose one in Processing → Settings → Culling models, or turn ${TURN_OFF[kind]} off`),
+        named(kind, `no model chosen. Choose one in Processing → Settings → Decide models, or turn ${TURN_OFF[kind]} off`),
       );
     case 'converting':
       return new CullingStageError(

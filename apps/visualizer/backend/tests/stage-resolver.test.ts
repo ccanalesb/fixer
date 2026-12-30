@@ -205,7 +205,7 @@ describe('resolveStage', () => {
     });
     const err = cullingStageErrorForProblem('culling_profile', 'no_model', r);
     expect(err.failure).toBe('not_listed');
-    expect(err.message).toBe(`Culling profile: ${setupErrorMessage('missing-model is not listed by this app')}`);
+    expect(err.message).toBe(`Decide profile: ${setupErrorMessage('missing-model is not listed by this app')}`);
   });
 
   it('a parked provider is reported without calling the endpoint', async () => {

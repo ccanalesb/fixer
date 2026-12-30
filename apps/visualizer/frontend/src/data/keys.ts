@@ -7,6 +7,8 @@ export function prefixOf<T extends readonly unknown[]>(key: T, length: number): 
 export const keys = {
   cull: {
     summary: () => ['cull.summary'] as const,
+    qualitySummary: () => ['cull.quality-summary'] as const,
+    qualityPreferences: () => ['cull.quality-preferences'] as const,
     photosAll: () => ['cull.photos'] as const,
     photos: (tab: string, page: number) => ['cull.photos', tab, page] as const,
     detail: (imageKey: string) => ['cull.detail', imageKey] as const,
@@ -27,6 +29,7 @@ export const keys = {
     list: () => ['culling-profiles.list'] as const,
     detail: (slug: string) => ['culling-profiles.detail', slug] as const,
     pipeline: () => ['culling-profiles.pipeline'] as const,
+    signalStatus: () => ['culling-profiles.signal-status'] as const,
   },
   scoreForecastQuestions: () => ['score-forecast-questions'] as const,
   criteria: {
@@ -42,6 +45,7 @@ export const keys = {
     scopes: () => ['onboarding', 'scopes'] as const,
   },
   newShoot: () => ['review-and-start.new-shoot'] as const,
+  folders: () => ['review-and-start.folders'] as const,
   identity: {
     mirror: () => ['identity', 'mirror'] as const,
     postNextAll: () => ['identity', 'post-next'] as const,
@@ -212,9 +216,12 @@ export function imageDetailChanged(imageKey: string): void {
 
 const CULLING_CHANGED_PREFIXES: readonly (readonly unknown[])[] = [
   keys.cull.summary(),
+  keys.cull.qualitySummary(),
   keys.cull.photosAll(),
   prefixOf(keys.cull.detail(''), 1),
   prefixOf(keys.images.catalogMonths(), 1),
+  // The catalog grid carries each photo's pick outcome and decision badges.
+  prefixOf(keys.images.catalogList(''), 1),
   prefixOf(keys.images.detail('catalog', '', ''), 1),
   prefixOf(keys.frameSubstance(''), 1),
   keys.dashboard(),

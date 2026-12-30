@@ -13,6 +13,137 @@ export const REDISCOVER_ROUTE = '/rediscover'
 export const NAV_SETTINGS = 'Settings'
 export const NAV_AI_HELPERS = 'AI helpers'
 
+// Module navigation (ADR-0024): four pipeline modules over a constant Library.
+export const NAV_CULL = 'Cull'
+export const NAV_DECIDE = 'Decide'
+export const NAV_DESCRIBE = 'Describe'
+export const NAV_DELIVER = 'Deliver'
+export const NAV_LIBRARY = 'Library'
+export const CULL_ROUTE = '/cull'
+export const DECIDE_ROUTE = '/decide'
+export const DESCRIBE_ROUTE = '/describe'
+export const DELIVER_ROUTE = '/deliver'
+
+// Module pages (ADR-0024): one entry per pipeline module.
+export const CULL_PAGE_LEAD =
+  'The local, offline quality layer. Select photos and run Cull to score them, cut blurred shots, group duplicates and pick the keepers.'
+
+// Cull quality pass — buckets, the gallery's filter/badges and the run panel (ADR-0024 Cull module).
+export const CULL_FILTER_BUCKET = 'Cull pick'
+export const CULL_BUCKET_ALL = 'Any'
+export const CULL_BUCKET_SELECTED = 'Selected'
+export const CULL_BUCKET_HIGHLIGHTS = 'Highlights'
+export const CULL_BUCKET_MAYBE = 'Maybe'
+export const CULL_BUCKET_DUPLICATES = 'Duplicates'
+export const CULL_BUCKET_BLURRED = 'Blurred'
+export const CULL_BUCKET_CLOSED_EYES = 'Closed eyes'
+export const CULL_BUCKET_UNRATED = 'Unrated'
+export const CULL_BUCKET_SOFT = 'Soft'
+export const CULL_BUCKET_DUPLICATE_RANK = (rank: number, size: number) => `#${rank} of ${size}`
+export const CULL_BUCKET_SCORE = (score: number) => `${score.toFixed(1)}`
+export const CULL_SETTINGS_PANEL = 'Cull settings'
+export const CULL_MODE_LABEL = 'Cull mode'
+export const CULL_MODE_AUTO = 'Automated'
+export const CULL_MODE_ASSISTED = 'Assisted'
+export const CULL_MODE_MANUAL = 'Manual'
+export const CULL_MODE_ASSISTED_HINT =
+  'Flags blurred, highlighted, closed-eye and duplicate photos; you choose every keeper.'
+export const CULL_MODE_MANUAL_HINT =
+  'Measures scores, blur cuts and duplicate stacks, but applies no picks, stars or labels.'
+export const CULL_CATEGORY_LABEL = 'Shoot category'
+export const CULL_CATEGORY_OPTIONS: readonly { value: string; label: string }[] = [
+  { value: 'none', label: 'None' },
+  { value: 'weddings', label: 'Weddings' },
+  { value: 'engagements', label: 'Engagements' },
+  { value: 'portrait_headshots', label: 'Portrait / Headshots' },
+  { value: 'family_portraits', label: 'Family Portraits' },
+  { value: 'boudoir_photography', label: 'Boudoir' },
+  { value: 'sports_photography', label: 'Sports' },
+  { value: 'school_portraits', label: 'School Portraits' },
+  { value: 'school_events', label: 'School Events' },
+  { value: 'newborn_photography', label: 'Newborn' },
+  { value: 'other', label: 'Other' },
+]
+export const CULL_TARGET_LABEL = 'Cull to target'
+export const CULL_TARGET_HINT = (pct: number) =>
+  `Keeps the best ${pct}% of eligible frames, one best frame per duplicate stack.`
+export const CULL_THRESHOLD_LABEL = 'Strictness'
+export const CULL_THRESHOLD_OPTIONS: readonly { value: string; label: string }[] = [
+  { value: 'extreme', label: 'Extreme (strictest)' },
+  { value: 'few', label: 'Few selects' },
+  { value: 'standard', label: 'Standard' },
+  { value: 'more', label: 'More selects' },
+]
+export const CULL_SETTINGS_SAVE_ERROR = 'Could not save the Cull settings.'
+export const CULL_QUALITY_PANEL = 'Cull picks'
+export const CULL_QUALITY_RUN_ACTION = (n: number) => `Cull ${n.toLocaleString('en-US')} selected`
+export const CULL_QUALITY_RUN_ASSISTED = (n: number) =>
+  `Analyze flags for ${n.toLocaleString('en-US')} selected`
+export const CULL_QUALITY_RUN_ALL = (n: number) => `Cull all ${n.toLocaleString('en-US')} photos`
+export const CULL_QUALITY_RUN_ASSISTED_ALL = (n: number) =>
+  `Analyze flags for all ${n.toLocaleString('en-US')} photos`
+export const CATALOG_SELECT_PAGE = 'Select all on this page'
+export const CATALOG_SELECT_ALL = (n: number) => `Select all ${n.toLocaleString('en-US')} photos`
+export const CATALOG_SELECT_ALL_ACTIVE = (n: number) =>
+  `All ${n.toLocaleString('en-US')} photos matching the current view are selected`
+export const CATALOG_SELECT_ALL_CLEAR = 'Clear selection'
+export const CULL_QUALITY_RUN_MANUAL = 'Manual mode — no picks'
+export const CULL_QUALITY_RUN_SELECT_FIRST = 'Select photos to cull'
+export const CULL_QUALITY_RUN_QUEUED = 'Cull queued — watch Activity.'
+export const CULL_QUALITY_NO_RUN = 'No Cull run yet. Select photos and run Cull.'
+export const CULL_QUALITY_LAST_RUN = (total: number) => `Last run: ${total.toLocaleString('en-US')} photos checked`
+export const CULL_QUALITY_LAST_RUN_SELECTED = (selected: number, total: number) =>
+  `Last run: ${selected.toLocaleString('en-US')}/${total.toLocaleString('en-US')} selected`
+export const CULL_QUALITY_CUTS = (blur: number, soft: number) => `Blur under ${blur.toFixed(1)} · soft under ${soft.toFixed(1)}`
+export const CULL_QUALITY_DUPLICATES = (groups: number) => `Duplicate groups: ${groups}`
+export const CULL_RESULT_NO_PICK = 'Checked — no pick made'
+export const CULL_RESULT_NOT_CHECKED = 'Cull has not checked this photo yet.'
+export const CULL_RESULT_WHY = 'Why this result'
+export const CULL_RESULT_RATING = 'Stars'
+export const CULL_RESULT_LABEL = 'Color label'
+export const CULL_RESULT_CHECKED_AT = (when: string) => `Cull checked this photo ${when}.`
+
+// Decide module — the culling controls the prototype puts in the left panel (ADR-0024).
+export const DECIDE_PANEL_PROFILE = 'Decide profile'
+export const DECIDE_PANEL_PROFILE_ANSWERS = 'Profile answers'
+export const DECIDE_PANEL_PROFILE_SUB = 'questions + rule'
+export const DECIDE_PANEL_FILTER_RULE = 'Filter with the rule'
+export const DECIDE_PANEL_FORECAST = 'Score forecast'
+export const DECIDE_PANEL_FORECAST_SUB = 'P(score ≥ 8)'
+export const DECIDE_PANEL_THRESHOLD = 'Threshold'
+export const DECIDE_PANEL_VERDICTS = 'Verdicts'
+export const DECIDE_PANEL_VERDICT = (n: number, label: string) => `${label} · ${n}`
+export const DECIDE_REDECIDE_ACTION = 'Re-decide'
+export const DECIDE_REDECIDE_QUEUED = 'Re-decide queued — watch Activity.'
+export const DECIDE_PANEL_PASSED = 'Passed'
+export const DECIDE_PANEL_SET_ASIDE = 'Set aside'
+export const DECIDE_PANEL_PENDING = 'Pending'
+
+// Describe module — the heavy-model controls the prototype puts in the left panel (ADR-0024).
+export const DESCRIBE_PANEL_MODEL = 'Heavy model'
+export const DESCRIBE_PANEL_MODEL_HINT = 'Runs only on photos that passed.'
+export const DESCRIBE_PANEL_DESCRIPTION = 'Description'
+export const DESCRIBE_PANEL_SCORE = 'AI score'
+export const DESCRIBE_PANEL_PERSPECTIVES = 'Perspectives'
+export const DESCRIBE_RUN_ACTION = 'Describe photos'
+
+// Deliver module — the write-back controls the prototype puts in the side panel (ADR-0024).
+export const DELIVER_PANEL_WRITE_TITLE = 'Write to Lightroom'
+export const DELIVER_PANEL_HINT = 'Only with your confirmation.'
+export const DELIVER_PANEL_STARS = 'Stars from strong dimensions'
+export const DELIVER_PANEL_REJECT = 'Reject where set aside'
+export const DELIVER_PANEL_WHAT = 'What would be written'
+export const DELIVER_PANEL_WHAT_EMPTY = 'Nothing yet — decide which photos pass first.'
+export const DELIVER_PANEL_WHAT_HINT = (stars: number, reject: number) =>
+  `${stars} photo${stars === 1 ? '' : 's'} get stars · ${reject} get the reject`
+export const DELIVER_PANEL_WRITE_ACTION = 'Write to Lightroom…'
+export const DECIDE_PAGE_LEAD =
+  'The System One Decide layer: every photo is filtered, passed, or still pending, from the Decide profile and the Score forecast.'
+export const DESCRIBE_PAGE_LEAD =
+  'Description and AI score. Each photo keeps its model and score; Review and start runs them over many at once.'
+export const DELIVER_PAGE_LEAD =
+  'Write stars and the reject to Lightroom Classic — always after a preview, never on its own.'
+
 // Tab labels
 export const TAB_CATALOG = 'Catalog'
 export const TAB_PERSPECTIVES = 'Perspectives'
@@ -156,7 +287,7 @@ export const INSIGHTS_QUICK_REDISCOVER_TITLE = 'Rediscover'
 export const INSIGHTS_QUICK_REDISCOVER_DESC =
   'Strong photos you haven’t posted, and what your best photos have in common.'
 export const INSIGHTS_QUICK_CRITERIA_TITLE = 'Criteria'
-export const INSIGHTS_QUICK_CRITERIA_DESC = 'Culling profiles, the Forecast and perspectives, with every version kept.'
+export const INSIGHTS_QUICK_CRITERIA_DESC = 'Decide profiles, the Forecast and perspectives, with every version kept.'
 export const INSIGHTS_KPI_CATALOG_DESC = 'Lightroom Classic catalog entries'
 export const INSIGHTS_KPI_CATALOG_DESC_FOLDER = 'Photos in the folder'
 export const CATALOG_FILTER_LABEL_MIN_SCORE_ACTIVE = 'Min score (any active perspective)'
@@ -227,9 +358,9 @@ export const FIRST_RUN_LRCAT_STATS = (photos: number) =>
 export const FIRST_RUN_CHANGE_CATALOG = 'Change…'
 export const FIRST_RUN_STEP_IMPORT_TITLE = 'Import it'
 export const FIRST_RUN_STEP_IMPORT_HINT_FOLDER =
-  'Reads every photo in the folder and the folders inside it, then prepares them for culling. Large folders take a while.'
+  'Reads every photo in the folder and the folders inside it, then prepares them for Decide. Large folders take a while.'
 export const FIRST_RUN_STEP_IMPORT_HINT_LRCAT =
-  'Reads your photos, then prepares them for culling. Large catalogs take a while.'
+  'Reads your photos, then prepares them for Decide. Large catalogs take a while.'
 export const FIRST_RUN_IMPORT_PHOTOS = (count: number) =>
   `Import ${countOf(count, 'photo', 'photos')}`
 export const FIRST_RUN_IMPORT_WHILE_BUSY = 'Importing…'
@@ -292,10 +423,10 @@ export const CLIP_CONFIRM_JOB_NEEDS_INTERNET = 'That step needs an internet conn
 export const INSIGHTS_ACTION_FINISH_PASS = 'Not scored yet'
 export const INSIGHTS_ACTION_FINISH_PASS_DESC = 'Photos with no score yet, described or not. Score them from Review and start.'
 export const INSIGHTS_COVERAGE_INACTIVE = 'Inactive'
-export const INSIGHTS_LINK_CATALOG = '/photos'
-export const INSIGHTS_LINK_SCORING_9_PLUS = '/photos?min_score_on_active=9'
-export const INSIGHTS_LINK_BURST_STACKS = '/photos?burst_stack=true'
-export const INSIGHTS_LINK_FRAME_SUBSTANCE_FLAGGED = '/photos?flagged=true'
+export const INSIGHTS_LINK_CATALOG = '/decide'
+export const INSIGHTS_LINK_SCORING_9_PLUS = '/decide?min_score_on_active=9'
+export const INSIGHTS_LINK_BURST_STACKS = '/decide?burst_stack=true'
+export const INSIGHTS_LINK_FRAME_SUBSTANCE_FLAGGED = '/decide?flagged=true'
 export const INSIGHTS_LINK_SCORE_JOB = '/review-and-start'
 
 // Actions
@@ -411,10 +542,10 @@ export const CATALOG_MIN_RATING_EMPTY_SOURCE_LIGHTROOM = 'Lightroom Classic.'
 export const CATALOG_MIN_RATING_CLEAR = 'Clear Min rating'
 export const FILE_MISSING_STATUS_TITLE = 'File missing'
 export const FILE_MISSING_STATUS_BODY = (path: string, since: string) =>
-  `Not found at ${path} since ${since}. If the file comes back, or turns up moved with the same size and capture time, it is this photo again. Its descriptions, scores and culling are kept.`
+  `Not found at ${path} since ${since}. If the file comes back, or turns up moved with the same size and capture time, it is this photo again. Its descriptions, scores and Decide decisions are kept.`
 export const LR_MISSING_STATUS_TITLE = 'Not in the catalog'
 export const LR_MISSING_STATUS_BODY = (since: string) =>
-  `Removed from the Lightroom Classic catalog since ${since}. Its descriptions, scores and culling are kept.`
+  `Removed from the Lightroom Classic catalog since ${since}. Its descriptions, scores and Decide decisions are kept.`
 
 export const CATALOG_FILTER_MIN_RATING_ANY = 'Any'
 export const CATALOG_FILTER_SCORE_ANY = 'Any'
@@ -716,7 +847,7 @@ export const CATALOG_CACHE_SIMILARITY_HELPER =
 export const CATALOG_CACHE_LAST_RUN_NEVER = 'Never run'
 export const CATALOG_CACHE_LAST_RUN_LABEL = (ago: string) => `Last run ${ago}`
 export const CATALOG_CACHE_PREPARE_CATALOG_HELPER =
-  "Decodes and compresses every catalog image (RAW → JPEG) so culling, description, and scoring jobs don't pay decode cost on the hot path. Optional — runs lazily on first use if skipped."
+  "Decodes and compresses every catalog image (RAW → JPEG) so Decide, description, and scoring jobs don't pay decode cost on the hot path. Optional — runs lazily on first use if skipped."
 
 // Descriptions Page
 export const DESC_PAGE_TITLE = 'AI Descriptions'
@@ -843,9 +974,17 @@ export const DECISION_REASON_YOU_KEPT = 'You kept it.'
 export const DECISION_REASON_YOU_SET_ASIDE = 'You set it aside.'
 export const DECISION_REASON_FORECAST = 'Forecast: predicted not to reach 8 on any perspective'
 export const DECISION_REASON_PROFILE = (name: string | null) =>
-  name ? `Culling profile “${name}”: below its bar` : 'Culling profile: below its bar'
+  name ? `Decide profile “${name}”: below its bar` : 'Decide profile: below its bar'
 export const DECISION_REASON_PROFILE_LOW_ON = (name: string | null, dims: readonly string[]) =>
-  `Culling profile${name ? ` “${name}”` : ''}: low on ${dims.join(', ')}`
+  `Decide profile${name ? ` “${name}”` : ''}: low on ${dims.join(', ')}`
+export const DECISION_REASON_SIGNAL_SHARPNESS = (cut: number | null) =>
+  `Sharpness: too blurred${cut === null ? '' : ` (cut ${cut})`}`
+export const DECISION_REASON_SIGNAL_FACES_POSE = (cut: number | null) =>
+  `Faces & pose: face turned${cut === null ? '' : ` (cut ${cut}°)`}`
+export const DECISION_REASON_SIGNAL_EYE_STATE = (cut: number | null) =>
+  `Eye state: eyes closed${cut === null ? '' : ` (cut ${cut})`}`
+export const DECISION_REASON_SIGNAL_OTHER = (id: string, cut: number | null) =>
+  `Set aside by ${id}${cut === null ? '' : ` (cut ${cut})`}`
 export const DECISION_REASON_PASSED = 'Fixer kept it: it passed every active check.'
 export const DECISION_REASON_NOT_CHECKED = 'Fixer has not checked this photo yet.'
 export const DECISION_OVERRULE_HINT =
@@ -871,7 +1010,7 @@ export const DECISION_SET_ASIDE_RESULT = (n: number) =>
 export const DECISION_FORECAST_VERSION = (version: number | null) =>
   version === null ? 'Forecast' : `Forecast v${version}`
 export const DECISION_PROFILE_VERSION = (name: string | null, version: number | null) =>
-  `${name ? `Culling profile “${name}”` : 'Culling profile'}${version === null ? '' : ` v${version}`}`
+  `${name ? `Decide profile “${name}”` : 'Decide profile'}${version === null ? '' : ` v${version}`}`
 export const DECISION_DECIDED_BY = (criterion: string) => `Decided by ${criterion}.`
 export const DECISION_CRITERION_HISTORY = (version: number | null) =>
   version === null ? 'See its history' : `See v${version} in its history`
@@ -886,16 +1025,17 @@ export const PHOTOS_FILTER_KEPT_BY_YOU = 'Kept by you'
 export const PHOTOS_FILTER_ANY = 'Any'
 export const PHOTOS_FILTER_ALL = 'All'
 export const PHOTOS_WHY_YOU = 'You'
-export const PHOTOS_WHY_PROFILE = 'Culling profile'
+export const PHOTOS_WHY_PROFILE = 'Decide profile'
 export const PHOTOS_WHY_FORECAST = 'Forecast'
+export const PHOTOS_WHY_SIGNAL = 'Signal'
 
-export const CULL_PROFILES_SECTION = 'Culling profiles'
+export const CULL_PROFILES_SECTION = 'Decide profiles'
 export const CULL_ADD_PROFILE = 'Add profile'
 export const CULL_DUPLICATE = 'Duplicate'
 export const CULL_NOT_MEASURED = 'Not measured against AI scores'
 export const CULL_SAVE = 'Save and apply'
 export const CULL_SAVE_ONLY = 'Save only'
-export const CULL_SAVE_AND_QUEUE = 'Save and queue culling job'
+export const CULL_SAVE_AND_QUEUE = 'Save and queue Decide job'
 export const CULL_RULE_SAVE_NOTE =
   'Saving re-checks every photo from stored answers (no new model run).'
 export const CULL_REDECIDE_CONFIRM_BODY =
@@ -940,7 +1080,7 @@ export const CULL_PROFILE_ACTIVE = 'Active'
 export const CULL_PROFILE_INACTIVE = 'Inactive'
 export const CULL_PROFILE_ACTIVATE = 'Activate'
 export const CULL_PROFILE_DEACTIVATE = 'Deactivate'
-export const CULL_PROFILES_HELP = 'How culling decides which photos pass.'
+export const CULL_PROFILES_HELP = 'How Decide decides which photos pass.'
 export const CULL_PROFILES_SUMMARY = (count: number, activeNames: string[]) =>
   `${count} profile${count === 1 ? '' : 's'} · ${activeNames.length ? `${activeNames.join(', ')} active` : 'none active'}`
 export const PERSPECTIVES_SUMMARY = (count: number, active: number) =>
@@ -991,19 +1131,19 @@ export const CULL_PROFILE_REMOVE_SET_BODY = (dims: number) =>
 export const CULL_PROFILE_REMOVE = 'Remove'
 export const CULL_PROFILE_REMOVED_SET = (id: string) => `Removed level set ${id}.`
 export const CULL_PROFILE_DEFINITION_CHANGED =
-  'Text or levels changed: the model has to answer again. Save them from Dimensions or Levels with “Save only” or “Save and queue culling job”.'
+  'Text or levels changed: the model has to answer again. Save them from Dimensions or Levels with “Save only” or “Save and queue Decide job”.'
 
 // Lightroom Classic write-back
 export const LR_WRITEBACK_SECTION = 'Lightroom Classic'
 export const LR_WRITEBACK_SECTION_LEAD =
-  'What Fixer may write to your Lightroom Classic catalog. Allowing a kind writes nothing by itself: every write is a step you take from a results page, after a preview, and can be undone. Which level set gives stars is set in each culling profile (Perspectives).'
+  'What Fixer may write to your Lightroom Classic catalog. Allowing a kind writes nothing by itself: every write is a step you take from a results page, after a preview, and can be undone. Which level set gives stars is set in each Decide profile (Perspectives).'
 export const LR_WRITEBACK_STARS_SWITCH = 'Allow stars in Lightroom Classic'
 export const LR_WRITEBACK_STARS_HELP =
-  "Stars from the culling profile's strong dimensions: 1 strong ★, 2 strong ★★, 3 or more ★★★. Only photos with no rating; photos you rated are never touched. Void frames get none. Marked with the keyword lrt-auto-stars."
+  "Stars from the Decide profile's strong dimensions: 1 strong ★, 2 strong ★★, 3 or more ★★★. Only photos with no rating; photos you rated are never touched. Void frames get none. Marked with the keyword lrt-auto-stars."
 export const LR_WRITEBACK_REJECT_SWITCH = 'Allow the reject flag in Lightroom Classic'
 export const LR_WRITEBACK_REJECT_HELP =
-  'Photos the culling profile filtered, and void frames, get the reject flag, only when they have no flag; flags you set are never touched. Photos filtered by the Score forecast are not flagged. Marked with the keyword lrt-auto-reject.'
-export const LR_WRITEBACK_STARS_PROFILE = 'Culling profile for stars'
+  'Photos the Decide profile filtered, and void frames, get the reject flag, only when they have no flag; flags you set are never touched. Photos filtered by the Score forecast are not flagged. Marked with the keyword lrt-auto-reject.'
+export const LR_WRITEBACK_STARS_PROFILE = 'Decide profile for stars'
 export const LR_WRITEBACK_STATUS_TITLE = 'Lightroom Classic write-back'
 export const LR_WRITEBACK_STATUS_HELP =
   'Nothing is written on its own. Write from a run’s results page, or write what is pending here; each time you see what changes first. Lightroom Classic has to be closed while Fixer writes.'
@@ -1057,13 +1197,13 @@ export const LR_WRITEBACK_LOADING = 'Loading Lightroom Classic write-back…'
 
 export const FOLDER_WRITEBACK_SECTION = 'Your photo files'
 export const FOLDER_WRITEBACK_SECTION_LEAD =
-  'What Fixer may write into your photo files, where Lightroom, darktable, digiKam and other editors read it. Allowing a kind writes nothing by itself: every write is a step you take from a results page, after a preview, and can be undone. Which level set gives stars is set in each culling profile (Perspectives).'
+  'What Fixer may write into your photo files, where Lightroom, darktable, digiKam and other editors read it. Allowing a kind writes nothing by itself: every write is a step you take from a results page, after a preview, and can be undone. Which level set gives stars is set in each Decide profile (Perspectives).'
 export const FOLDER_WRITEBACK_STARS_SWITCH = 'Allow stars in the photo files'
 export const FOLDER_WRITEBACK_STARS_HELP =
-  "Stars from the culling profile's strong dimensions: 1 strong ★, 2 strong ★★, 3 or more ★★★. Only photos whose file has no rating; ratings you set are never touched. Void frames get none. Marked with the keyword lrt-auto-stars."
+  "Stars from the Decide profile's strong dimensions: 1 strong ★, 2 strong ★★, 3 or more ★★★. Only photos whose file has no rating; ratings you set are never touched. Void frames get none. Marked with the keyword lrt-auto-stars."
 export const FOLDER_WRITEBACK_REJECT_SWITCH = 'Allow the reject in the photo files'
 export const FOLDER_WRITEBACK_REJECT_HELP =
-  'Photos the culling profile filtered, and void frames, are marked rejected (rating −1, as Lightroom and darktable read it), only when the file has no rating; ratings and rejects you set are never touched. Photos filtered by the Score forecast are not marked. Marked with the keyword lrt-auto-reject.'
+  'Photos the Decide profile filtered, and void frames, are marked rejected (rating −1, as Lightroom and darktable read it), only when the file has no rating; ratings and rejects you set are never touched. Photos filtered by the Score forecast are not marked. Marked with the keyword lrt-auto-reject.'
 export const FOLDER_WRITEBACK_STATUS_TITLE = 'Write-back to your photo files'
 export const FOLDER_WRITEBACK_STATUS_HELP =
   'Nothing is written on its own. Write from a run’s results page, or write what is pending here; each time you see what changes first. A file that is read-only, or that changed while Fixer was writing, is skipped and stays pending.'
@@ -1083,10 +1223,10 @@ export const FOLDER_WRITEBACK_STOP_WRITING_BODY =
 export const FOLDER_WRITEBACK_TURN_ON_CANCEL = 'Cancel'
 export const FOLDER_WRITEBACK_TURN_ON_CONFIRM = 'Allow'
 
-// Processing → Settings → Culling models
-export const CULLING_MODELS_SECTION = 'Culling'
+// Processing → Settings → Decide models
+export const CULLING_MODELS_SECTION = 'Decide'
 export const CULLING_MODELS_SECTION_LEAD =
-  'How culling decides. Which model answers each stage is chosen in AI helpers.'
+  'How Decide decides. Which model answers each stage is chosen in AI helpers.'
 export const CULLING_MODEL_SUMMARY = (model: string | null, where: string) =>
   `Model: ${model ?? '—'} on ${where}`
 export const CULLING_CHANGE_IN_PROVIDERS = 'change in AI helpers'
@@ -1094,12 +1234,12 @@ export const CULLING_MODEL_NOT_READY = "Its model isn't ready"
 export const CULLING_FIX_IN_PROVIDERS_LINK = 'fix it in AI helpers'
 export const TASK_ASSIGNMENTS_HEADING = 'Who answers each task'
 export const TASK_ASSIGNMENTS_LEAD =
-  'Pick a provider and one of its models. Culling stages are turned on under Culling models.'
+  'Pick a provider and one of its models. Decide stages are turned on under Decide models.'
 export const TASK_DESCRIPTIONS = 'Descriptions'
 export const TASK_DESCRIPTIONS_SUB = 'Also used by AI score'
-export const TASK_CULLING_STAGE_SUB = 'Culling stage'
+export const TASK_CULLING_STAGE_SUB = 'Decide stage'
 export const TASK_FALLBACK_LABEL = 'If it fails, try next'
-export const TASK_OFF_IN_SETTINGS = 'Off under Culling models'
+export const TASK_OFF_IN_SETTINGS = 'Off under Decide models'
 export const TASK_TURN_ON_IN_SETTINGS = 'Turn on'
 export const THIS_APP_CARD_TITLE = 'This app'
 export const THIS_APP_CARD_LEAD =
@@ -1109,31 +1249,31 @@ export const THIS_APP_CARD_LEAD =
 export const THIS_APP_BUILT_IN = 'Built in'
 export const THIS_APP_USED_BY = (names: string) => `Used by ${names}`
 export const THIS_APP_UNUSED = 'No task uses it'
-export const CULLING_MODELS_LOADING = 'Loading culling models…'
+export const CULLING_MODELS_LOADING = 'Loading Decide models…'
 export const CULLING_MODELS_SAVED = 'Saved · re-decide job queued ·'
 export const CULLING_MODELS_SAVED_JOB_WAITING = 'Saved · the re-decide job already queued applies it ·'
 export const CULLING_MODELS_VIEW_QUEUE = 'See it in Activity'
 export const CULLING_MODELS_SAVE = 'Save'
 export const CULLING_MODELS_CANCEL = 'Cancel'
 export const CULLING_MODELS_NOT_SAVED = 'Not saved'
-export const CULLING_PROFILE_STAGE = 'Culling profile'
+export const CULLING_PROFILE_STAGE = 'Decide profile'
 export const CULLING_PROFILE_STAGE_HELP =
-  "Every photo answers the culling profile's questions. It gives the stars and reject written to Lightroom Classic."
+  "Every photo answers the Decide profile's questions. It gives the stars and reject written to Lightroom Classic."
 export const CULLING_PROFILE_STAGE_HELP_FOLDER =
-  "Every photo answers the culling profile's questions. It gives the stars and reject written into your photo files."
-export const CULLING_PROFILE_FILTER = "Filter with the culling profile's rule"
+  "Every photo answers the Decide profile's questions. It gives the stars and reject written into your photo files."
+export const CULLING_PROFILE_FILTER = "Filter with the Decide profile's rule"
 export const CULLING_PROFILE_FILTER_ON = 'On — a photo its rule filters is not described or scored.'
 export const CULLING_PROFILE_FILTER_OFF =
   'Off — the rule still gives the reject written to Lightroom Classic, but filters nothing.'
 export const CULLING_PROFILE_FILTER_OFF_FOLDER =
   'Off — the rule still gives the reject written into your photo files, but filters nothing.'
-export const CULLING_PROFILE_FILTER_UNAVAILABLE = 'Available while the culling profile is on.'
+export const CULLING_PROFILE_FILTER_UNAVAILABLE = 'Available while the Decide profile is on.'
 export const SCORE_FORECAST_STAGE = 'Score forecast'
 export const SCORE_FORECAST_STAGE_HELP =
   'When on, every photo answers it, and a photo below the threshold is not described or scored. Stars and reject do not change.'
 export const SCORE_FORECAST_HOW_TITLE = 'How the Score forecast works'
 export const SCORE_FORECAST_HOW = (level: number) =>
-  `Before the big model, the forecast model answers the Score forecast questions (usually one per perspective): how likely is an AI score of ${level} or more? A photo passes when any answer reaches the threshold; the rest are filtered and not described or scored. Culling still gives stars and reject.`
+  `Before the big model, the forecast model answers the Score forecast questions (usually one per perspective): how likely is an AI score of ${level} or more? A photo passes when any answer reaches the threshold; the rest are filtered and not described or scored. Decide still gives stars and reject.`
 export const SCORE_FORECAST_NO_QUESTIONS_HOW =
   'You have no Score forecast questions yet. They can be created from your active perspectives (a script, no model involved): one question per perspective, plus an "applies?" question for each optional one. You can change them freely afterwards.'
 export const SCORE_FORECAST_CREATE_FROM_PERSPECTIVES = 'Create questions from my perspectives'
@@ -1174,8 +1314,8 @@ export const SFQ_LEVEL = (n: number, name: string) => `Level ${n} · ${name}`
 export const SFQ_VERSION_NOTE =
   "Changing a question's text makes a new version. Photos answered with the earlier text keep those answers; going back to it reuses them."
 export const SCORE_FORECAST_DOES_NOT_APPLY = 'does not apply'
-/** How a sentence names a stage: "turn the culling profile off". */
-export const STAGE_IN_SENTENCE = { culling_profile: 'the culling profile', score_forecast: 'the Score forecast' } as const
+/** How a sentence names a stage: "turn the Decide profile off". */
+export const STAGE_IN_SENTENCE = { culling_profile: 'the Decide profile', score_forecast: 'the Score forecast' } as const
 export const STAGE_ENDPOINT = 'Endpoint'
 export const STAGE_ENDPOINT_THIS_APP = 'This app'
 export const STAGE_ENDPOINT_PARKED = '(parked)'
@@ -1187,21 +1327,21 @@ export const AI_HELPERS_ADVANCED_ROUTE = `${AI_HELPERS_ROUTE}#${AI_HELPERS_ADVAN
 export const AI_HELPERS_SYSTEM_ONE_ROUTE = `${AI_HELPERS_ROUTE}#system-one-providers`
 export const THIS_APP_SECTION_ID = 'this-app'
 export const AI_HELPERS_THIS_APP_ROUTE = `${AI_HELPERS_ROUTE}#${THIS_APP_SECTION_ID}`
-/** AI helpers, advanced part, scrolled to a culling stage row in Who answers each task. */
+/** AI helpers, advanced part, scrolled to a Decide stage row in Who answers each task. */
 export const AI_HELPERS_STAGE_ROUTE = (stage: 'culling_profile' | 'score_forecast') =>
   `${AI_HELPERS_ROUTE}#task-${stage}`
-/** AI helpers, advanced part, scrolled to a culling stage's row in Culling models. */
+/** AI helpers, advanced part, scrolled to a Decide stage's row in Decide models. */
 export const AI_HELPERS_CULLING_MODEL_ROUTE = (stage: 'culling_profile' | 'score_forecast') =>
   `${AI_HELPERS_ROUTE}#stage-${stage}`
 export const PROVIDERS_GROUP_OPENAI = 'For descriptions and AI score · OpenAI-compatible'
-export const PROVIDERS_GROUP_SYSTEM_ONE = 'For culling · System One'
+export const PROVIDERS_GROUP_SYSTEM_ONE = 'For Decide · System One'
 export const PROVIDERS_GROUP_SYSTEM_ONE_EMPTY =
-  'None. Culling uses this app unless you add a System One endpoint.'
+  'None. Decide uses this app unless you add a System One endpoint.'
 export const PROVIDERS_ADD_SYSTEM_ONE = 'Add a System One endpoint'
 export const PROVIDERS_SYSTEM_ONE_MODELS_LABEL = 'Models'
 export const PROVIDERS_SYSTEM_ONE_MODELS_HINT = 'Model ids, comma-separated'
 export const PROVIDERS_SYSTEM_ONE_USED_BY = (names: string) => `Used by ${names}`
-export const PROVIDERS_SYSTEM_ONE_UNUSED = 'No culling stage uses it'
+export const PROVIDERS_SYSTEM_ONE_UNUSED = 'No Decide stage uses it'
 export const PROVIDERS_ADDRESS_CHANGE_WARNING = (
   photos: number,
   stages: string,
@@ -1246,24 +1386,24 @@ export const MODEL_CHANGE_PROCESS = 'Check again with the new model…'
 export const MODEL_CHANGE_LATER = 'Later'
 
 // A culling stage that is on but cannot run: Culling tab notes and the dialog before a job starts
-export const CULLING_CHECKING = 'Checking culling models…'
-export const CULLING_OPEN_SETTINGS = 'Open Culling models'
+export const CULLING_CHECKING = 'Checking Decide models…'
+export const CULLING_OPEN_SETTINGS = 'Open Decide models'
 export const CULLING_OPEN_PROVIDERS = 'Open AI helpers'
 export const CULLING_FIX_IN_SETTINGS = 'Fix in Settings'
 export const CULLING_FIX_IN_PROVIDERS = 'Fix in AI helpers'
 export const CULLING_CREATE_QUESTIONS = 'Create questions'
 export const CULLING_CANCEL = 'Cancel'
-export const CULLING_TURN_OFF = { culling_profile: 'Turn culling profile off', score_forecast: 'Turn Score forecast off' } as const
-export const CULLING_PROFILE_OFF_NOTE = 'Culling profile is off.'
+export const CULLING_TURN_OFF = { culling_profile: 'Turn Decide profile off', score_forecast: 'Turn Score forecast off' } as const
+export const CULLING_PROFILE_OFF_NOTE = 'Decide profile is off.'
 export const CULLING_PROFILE_OFF_SUB =
   'Photos get no stars or reject, and only the Score forecast (if on) filters before the big model.'
 export const CULLING_PROFILE_UNUSABLE = {
-  no_model: () => 'The culling profile is on but has no model.',
-  converting: () => "The culling profile's model is still converting.",
+  no_model: () => 'The Decide profile is on but has no model.',
+  converting: () => "The Decide profile's model is still converting.",
   parked: (name: string) => `${name} is parked.`,
   removed: () => 'Its endpoint was removed.',
 } as const
-export const CULLING_PROFILE_UNUSABLE_SUB = 'Fix it in AI helpers, or turn the culling profile off.'
+export const CULLING_PROFILE_UNUSABLE_SUB = 'Fix it in AI helpers, or turn the Decide profile off.'
 export const CULLING_PROFILE_CONVERTING_SUB = 'It can be used once the conversion job finishes.'
 export const SCORE_FORECAST_UNUSABLE = (why: string) => `Score forecast is on but ${why}.`
 export const SCORE_FORECAST_WHY = {
@@ -1292,7 +1432,7 @@ export const STAGE_DIALOG_FIX = (stage: string, verb: 'start' | 'send') =>
 export const STAGE_DIALOG_WITHOUT_PROFILE = 'Without it, no stars or reject are given.'
 export const STAGE_DIALOG_WITHOUT_ANY = (inRange: boolean) =>
   `Without it, every photo${inRange ? ' in the range' : ''} goes to the big model and no stars or reject are given.`
-export const STAGE_DIALOG_WITHOUT_FORECAST_RULE = "Without it, the culling profile's rule decides what goes to the big model."
+export const STAGE_DIALOG_WITHOUT_FORECAST_RULE = "Without it, the Decide profile's rule decides what goes to the big model."
 export const STAGE_DIALOG_WITHOUT_FORECAST_ALL = (inRange: boolean) =>
   `Without it, every photo${inRange ? ' in the range' : ''} goes to the big model.`
 export const STAGE_DIALOG_TURN_OFF = { start: 'Turn off and start', send: 'Turn off and send' } as const
@@ -1409,7 +1549,7 @@ export const RS_CAP_DESCRIBE = 'Describe'
 export const RS_CAP_SCORE = 'Score through perspectives'
 export const RS_CULL_FROM_CRITERIA = 'Runs first on every photo, as set in Criteria.'
 export const RS_CULL_OFF = 'Off in Criteria: nothing is set aside.'
-export const RS_PROFILES_FOR_RUN = 'Culling profiles for this run'
+export const RS_PROFILES_FOR_RUN = 'Decide profiles for this run'
 export const RS_PROFILES_FOR_RUN_NOTE = 'Starts with your active profiles; choosing here changes only this run.'
 export const RS_PROFILE_ACTIVE = 'active'
 export const RS_CULL_CRITERIA = (
@@ -1422,7 +1562,7 @@ export const RS_CULL_CRITERIA = (
     forecast ? (typeof forecastVersion === 'number' ? `Forecast v${forecastVersion}` : 'Forecast') : null,
   ]
     .filter(Boolean)
-    .join(' · ') || 'No culling profile'
+    .join(' · ') || 'No Decide profile'
 export const RS_CULL_COUNTS = (reused: number, fresh: number, left: number) =>
   `${reused.toLocaleString('en-US')} already decided under these criteria · ${fresh.toLocaleString('en-US')} to check` +
   (left > 0 ? ` · ${left.toLocaleString('en-US')} not checked by this run` : '')
@@ -1655,7 +1795,7 @@ export const AI_HELPERS_ONLINE_LEAD =
   'Fixer sends a photo to an online service only after you agree. You can withdraw it at any time; runs that need it then pause.'
 export const AI_HELPERS_ONLINE_NONE = 'No online service is set up. Your photos stay on this Mac and your network.'
 export const AI_HELPERS_ADVANCED = 'Providers and models'
-export const AI_HELPERS_ADVANCED_LEAD = 'The services and models in this app, fallback order, and which culling model answers each stage.'
+export const AI_HELPERS_ADVANCED_LEAD = 'The services and models in this app, fallback order, and which Decide model answers each stage.'
 export const AI_HELPERS_MODEL = 'Model'
 export const AI_HELPERS_LAST_TEST = 'Last test'
 export const AI_HELPERS_NOT_TESTED = 'Not tested yet with one of your photos.'
@@ -1717,7 +1857,7 @@ export const RUN_WAIT_READING = (found: number | null) =>
     ? 'Waiting for Fixer to finish reading your files'
     : `Waiting for Fixer to finish reading your files (${found.toLocaleString('en-US')} found so far)`
 export const RUN_WAIT_CULLING_MODEL = (model: string | null) =>
-  `Waiting for ${model ?? 'the culling model'} to finish preparing on this Mac. Nothing runs on a photo before it sets aside frames; this goes on by itself.`
+  `Waiting for ${model ?? 'the Decide model'} to finish preparing on this Mac. Nothing runs on a photo before it sets aside frames; this goes on by itself.`
 
 // Criteria: culling profiles, the Forecast and perspectives, each saved as a version for the next run
 export const NAV_CRITERIA = 'Criteria'
@@ -1725,9 +1865,9 @@ export const CRITERIA_ROUTE = '/criteria'
 export const CRITERIA_TITLE = 'Criteria'
 export const CRITERIA_LEAD =
   'Starting criteria from Fixer, not learned from you. Edit them anytime; changes apply from the next run.'
-export const CRITERIA_PROFILES = 'Culling profiles'
+export const CRITERIA_PROFILES = 'Decide profiles'
 export const CRITERIA_PROFILES_LEAD =
-  'Questions the culling model answers for every photo, and the rule that sets photos aside.'
+  'Questions the Decide model answers for every photo, and the rule that sets photos aside.'
 export const CRITERIA_PROFILE_ACTIVE = (name: string) => `${name} active`
 export const CRITERIA_ACTIVE = 'Active'
 export const CRITERIA_OFF = 'Off'
@@ -1738,11 +1878,11 @@ export const CRITERIA_DUPLICATE = 'Duplicate'
 export const CRITERIA_HISTORY = 'History'
 export const CRITERIA_PROFILE_SUMMARY = (questions: number, saved: string) =>
   `${questions} ${questions === 1 ? 'question' : 'questions'} · saved ${saved}`
-export const CRITERIA_CULLING_ON = 'Use culling profiles'
-export const CRITERIA_CULLING_SETS_ASIDE = 'Culling sets photos aside (otherwise it only marks them)'
+export const CRITERIA_CULLING_ON = 'Use Decide profiles'
+export const CRITERIA_CULLING_SETS_ASIDE = 'Decide sets photos aside (otherwise it only marks them)'
 export const CRITERIA_DUPLICATE_HINT = 'Duplicate a profile to try a variation; several can be active at once.'
 export const CRITERIA_NEW_BLANK_PROFILE = 'New blank profile'
-export const CRITERIA_NEW_PROFILE_NAME = 'New culling profile'
+export const CRITERIA_NEW_PROFILE_NAME = 'New Decide profile'
 export const CRITERIA_COMBINE_TITLE = 'With several profiles active'
 export const CRITERIA_COMBINE_ANY = 'Set aside if any active profile says so'
 export const CRITERIA_COMBINE_ALL = 'Set aside only if all active profiles say so'
@@ -1764,11 +1904,11 @@ export const CRITERIA_SAVED_WITH_FORECAST = (what: string, forecastVersion: numb
   `${what} and Forecast v${forecastVersion} saved. They apply from the next run; photos already checked keep their decision.`
 export const CRITERIA_FORECAST = 'Forecast'
 export const CRITERIA_FORECAST_LEAD =
-  'A pre-check on photos the culling profile keeps. Photos not likely to reach the score on any active perspective are set aside before they are described.'
+  'A pre-check on photos the Decide profile keeps. Photos not likely to reach the score on any active perspective are set aside before they are described.'
 export const CRITERIA_FORECAST_ON = 'Use the Forecast'
 export const CRITERIA_FORECAST_SUMMARY = (level: number, threshold: number) =>
   `Keep photos with at least a ${Math.round(threshold * 1000) / 10}% chance of reaching ${level}+ on one active perspective.`
-export const CRITERIA_FORECAST_OFF = 'The Forecast is off: photos the culling profile keeps all go on to be described.'
+export const CRITERIA_FORECAST_OFF = 'The Forecast is off: photos the Decide profile keeps all go on to be described.'
 export const CRITERIA_FORECAST_LEVEL = 'Aims at'
 export const CRITERIA_FORECAST_THRESHOLD = 'Keeps photos with at least this chance (%)'
 export const CRITERIA_PERSPECTIVES = 'Perspectives'
@@ -1835,17 +1975,17 @@ export const CRITERIA_VERSION_DATE = (iso: string) => {
   const d = new Date(iso)
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 }
-/** `Default culling profile v3 · Forecast v2`. */
+/** `Default Decide profile v3 · Forecast v2`. */
 export const CRITERIA_REFS = (refs: readonly { name: string; version: number }[]) =>
-  refs.length ? refs.map((r) => `${r.name} v${r.version}`).join(' · ') : 'no culling criteria'
+  refs.length ? refs.map((r) => `${r.name} v${r.version}`).join(' · ') : 'no Decide criteria'
 export const CRITERIA_MADE_UNDER = (madeUnder: string, current: string) => `Made under ${madeUnder}; current is ${current}.`
 export const CRITERIA_MADE_UNDER_CURRENT = (madeUnder: string) => `Made under ${madeUnder}, the current criteria.`
 export const CRITERIA_MADE_UNDER_LATEST = (madeUnder: string) => `Made under ${madeUnder}, each at its latest version.`
 export const CRITERIA_DECIDED_CULLING_OFF = (current: string) => `Decided while Set aside frames was off; current is ${current}.`
 export const CRITERIA_DECIDED_CULLING_STILL_OFF = 'Decided while Set aside frames was off, so nothing was set aside.'
-/** `Culling profiles: Street, Weddings · set aside if any says so · chosen for this run`. */
+/** `Decide profiles: Street, Weddings · set aside if any says so · chosen for this run`. */
 export const RUN_CULLING_PROFILES = (p: { names: readonly string[]; combine: 'any' | 'all'; chosen_for_run: boolean }) =>
-  `Culling profiles: ${p.names.join(', ')}` +
+  `Decide profiles: ${p.names.join(', ')}` +
   (p.names.length > 1 ? (p.combine === 'any' ? ' · set aside if any says so' : ' · set aside only if all say so') : '') +
   (p.chosen_for_run ? ' · chosen for this run' : '')
 export const CRITERIA_REDECIDE = 'Re-decide (no AI)'
@@ -1900,8 +2040,8 @@ export const SETUP_CAPABILITIES: readonly {
   {
     id: 'cull',
     title: 'Set aside frames not worth your time',
-    body: 'Answers your culling questions for every photo and sets aside the ones your rule says fail, before anything else runs. You can keep any of them.',
-    needs: 'a culling model that runs on this Mac; no photo leaves it.',
+    body: 'Answers your Decide questions for every photo and sets aside the ones your rule says fail, before anything else runs. You can keep any of them.',
+    needs: 'a Decide model that runs on this Mac; no photo leaves it.',
     example:
       'Set aside · Point of tension: "people or objects present, but nothing between them" · Connotation: "nothing suggested beyond what is shown". Your rule sets aside photos low on both.',
   },
@@ -1932,12 +2072,12 @@ export const SETUP_CAPABILITIES: readonly {
   },
 ]
 export const SETUP_CULL_NEEDS_LAYA = (o: { name: string; download_mb: number; tools: string; licence: string }) =>
-  `${o.name}, a culling model downloaded once from Hugging Face: about ${o.download_mb} MB, plus ${o.tools}. It runs on this Mac; no photo leaves it. Licence ${o.licence}.`
-export const SETUP_CULL_NEEDS_OWN = 'a culling model you add. Fixer has none it can offer yet.'
+  `${o.name}, a Decide model downloaded once from Hugging Face: about ${o.download_mb} MB, plus ${o.tools}. It runs on this Mac; no photo leaves it. Licence ${o.licence}.`
+export const SETUP_CULL_NEEDS_OWN = 'a Decide model you add. Fixer has none it can offer yet.'
 
 export const SETUP_AI_TITLE = 'Connect the AI each one needs'
 export const SETUP_AI_CULL = 'Set aside frames'
-export const SETUP_AI_LAYA_SUBTITLE = (name: string) => `${name} answers your culling questions and the Forecast, on this Mac.`
+export const SETUP_AI_LAYA_SUBTITLE = (name: string) => `${name} answers your Decide questions and the Forecast, on this Mac.`
 export const SETUP_AI_LAYA_ADD = 'Download and prepare'
 export const SETUP_AI_LAYA_SIZE = (mb: number, tools: string) => `About ${mb} MB, plus ${tools}`
 export const SETUP_AI_LAYA_SOURCE = (repository: string) => `From ${repository} on Hugging Face.`
@@ -1948,16 +2088,16 @@ export const SETUP_AI_LAYA_PREPARING = 'Downloading and preparing on this Mac…
 export const SETUP_AI_LAYA_READY = 'Ready on this Mac'
 export const SETUP_AI_LAYA_FAILED = (error: string) => `Preparing it stopped: ${error}`
 export const SETUP_AI_LAYA_RETRY = 'Try again'
-export const SETUP_AI_NO_CULL_MODEL = 'This needs a culling model. There isn’t one Fixer can offer yet.'
-export const SETUP_AI_ADD_OWN = 'Add your own culling model…'
+export const SETUP_AI_NO_CULL_MODEL = 'This needs a Decide model. There isn’t one Fixer can offer yet.'
+export const SETUP_AI_ADD_OWN = 'Add your own Decide model…'
 export const SETUP_AI_WITHOUT_CULL = 'Continue without it'
-export const SETUP_AI_CULL_OWN_READY = 'Your culling models are set.'
+export const SETUP_AI_CULL_OWN_READY = 'Your Decide models are set.'
 export const SETUP_AI_NEEDS_DESCRIBE = (t: VisionTasks) =>
   `Continue unlocks when ${visionTasksDoing(t)} ${t.describe && t.score ? 'have' : 'has'} a model that answers its test.`
-export const SETUP_AI_NEEDS_CULL = 'Continue unlocks once the culling model is downloading, or set aside frames is unticked.'
+export const SETUP_AI_NEEDS_CULL = 'Continue unlocks once the Decide model is downloading, or set aside frames is unticked.'
 export const SETUP_AI_SUMMARY_CULL = (model: string, preparing: boolean) =>
   `Set aside: ${model}${preparing ? ' (preparing on this Mac)' : ''}`
-export const SETUP_AI_OWN_CULL_MODEL = 'your own culling model'
+export const SETUP_AI_OWN_CULL_MODEL = 'your own Decide model'
 export const SETUP_AI_SUMMARY_DESCRIBE = (model: string, t: VisionTasks) => `${AI_HELPERS_DESCRIBE(t)}: ${model}`
 
 export const SETUP_CRITERIA_TITLE = 'Read and edit your criteria'
