@@ -10,6 +10,8 @@ import {
   findLicenseFileInDir,
   formatSection,
   loadOnnxRuntimeThirdPartyNotices,
+  loadSenseNovaEngineNotices,
+  loadSenseNovaModelNotices,
   readPackageLicense,
   sharpLibvipsPackageName,
   sharpLibvipsReleaseVersion,
@@ -31,6 +33,32 @@ test('ONNX Runtime notices are vendored for the onnxruntime-node the backend pin
   const notices = loadOnnxRuntimeThirdPartyNotices(version);
   assert.equal(notices.version, version);
   assert.match(notices.licenseText, /^THIRD PARTY SOFTWARE NOTICES AND INFORMATION/);
+});
+
+test('the SenseNova engine notices ship every vendored license text', () => {
+  const text = loadSenseNovaEngineNotices();
+  for (const name of [
+    'SenseNova-Decision inference engine',
+    'Qwen3.5',
+    'Flash Linear Attention',
+    'llama.cpp',
+    'nlohmann/json',
+    'cpp-httplib',
+    'xxHash',
+    'miniaudio',
+    'stb_image',
+  ]) {
+    assert.ok(text.includes(name), name);
+  }
+  assert.match(text, /Apache License/);
+  assert.match(text, /MIT License/);
+  assert.match(text, /BSD 2-Clause/);
+});
+
+test('the SenseNova model notice carries its Apache-2.0 license and NOTICE', () => {
+  const text = loadSenseNovaModelNotices();
+  assert.match(text, /SenseNova-Decision-4B \(GGUF, Q4_K_M\)/);
+  assert.match(text, /Copyright 2026 Alibaba Cloud/);
 });
 
 test('ONNX Runtime notices name the file to vendor when a version has none', () => {

@@ -4,6 +4,7 @@
 import type { Server as HttpServer } from 'node:http';
 import type { Server as SocketIOServer } from 'socket.io';
 import { stopRunningConversions } from '../jobs/handlers/app-model-install.js';
+import { stopSenseNovaEngines } from '../app-models/sensenova-runtime.js';
 import { stopAutoSync } from '../jobs/auto-sync.js';
 import { stopJobProcessor } from '../jobs/processor.js';
 import { resetSocketServer } from '../websocket/events.js';
@@ -19,6 +20,7 @@ export function runGracefulShutdown(deps: ShutdownDeps, signal: string): void {
   stopAutoSync();
   stopJobProcessor();
   stopRunningConversions();
+  stopSenseNovaEngines();
   resetSocketServer();
   deps.io.close();
   deps.server.close(() => process.exit(0));

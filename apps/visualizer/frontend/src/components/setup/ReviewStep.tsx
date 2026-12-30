@@ -7,7 +7,7 @@ import { useReviewAndStart } from '../../hooks/useReviewAndStart'
 import { onboardingChanged } from '../../data'
 import {
   OnboardingAPI,
-  type LayaBaseOffer,
+  type DecideModelOffer,
   type OnboardingCapabilities,
   type OnboardingStep,
   type OnboardingView,
@@ -115,9 +115,9 @@ export function ReviewStep({
   const state = view.state!
   const caps = state.capabilities
   const changes = view.changes
-  const laya: LayaBaseOffer = view.laya_base
+  const decideModel: DecideModelOffer = view.decide_model
   const { plan } = rs
-  const cullPreparing = caps.cull && laya.offered && laya.status === 'preparing'
+  const cullPreparing = caps.cull && decideModel.offered && decideModel.status === 'preparing'
   const stillPreparing = !state.reopened && (archivePercent !== null || cullPreparing)
 
   const readiness = (r: PlanReadiness) =>
@@ -186,7 +186,7 @@ export function ReviewStep({
             <p data-testid="setup-review-preparing">
               {[
                 archivePercent !== null && plan ? SETUP_REVIEW_PREPARING_PHOTOS(archivePercent, plan.photos) : null,
-                cullPreparing ? SETUP_REVIEW_PREPARING_CULL(laya.name) : null,
+                cullPreparing ? SETUP_REVIEW_PREPARING_CULL(decideModel.name) : null,
               ]
                 .filter(Boolean)
                 .join(' · ')}

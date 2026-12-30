@@ -1,10 +1,14 @@
 /**
- * `app_model_install` — convert one model into this app: `scripts/app-models/export_onnx.py` through `uv`, as
- * a child process the job waits on (the event loop stays free, ADR-0018).
+ * `app_model_install` — bring one model into this app. A SenseNova GGUF model (declared `kind:
+ * 'sensenova'`, or a folder of GGUF files) is downloaded from Hugging Face with each file checked
+ * against its published size and SHA-256, or linked from the folder; anything else is converted by
+ * `scripts/app-models/export_onnx.py` through `uv`, as a child process the job waits on (the event
+ * loop stays free, ADR-0018).
  *
- * Cancelling stops the process group and removes what it had written. A restart re-queues the job (it
- * keeps a checkpoint) and the conversion runs again from the start; what was downloaded stays in the
- * Hugging Face cache.
+ * Cancelling stops the process group or aborts the download and removes what was written. A restart
+ * re-queues the job: a download that finished moving the model into place completes without
+ * downloading again, and a conversion runs again from the start (what it downloaded stays in the
+ * Hugging Face cache).
  *
  * The script runs in its own process group, so the backend's Ctrl-C does not reach it; the backend's exit
  * stops it instead, or a quick restart would have two scripts writing the same `.install-<name>/`.
@@ -23,6 +27,20 @@ import {
 } from '../../app-models/conversion-run.js';
 import { AppModelSetupError, resolveInstalledModel } from '../../app-models/files.js';
 import { APP_MODEL_INSTALL_JOB_TYPE } from '../../app-models/install.js';
+import {
+  SenseNovaDownloadError,
+  downloadVerified,
+  fetchHfModel,
+  folderIsSenseNova,
+  placeFolderFile,
+  planFolderSenseNova,
+  planHfSenseNova,
+  writeSenseNovaModelJson,
+  type DownloadFile,
+  type HfPlan,
+} from '../../app-models/sensenova-download.js';
+import { isFolderSourceInput } from '../../app-models/folder-source.js';
+import { mkdirSync, renameSync } from 'node:fs';
 import type { JobRunner } from '../runner.js';
 import { asMetadata } from './common.js';
 
@@ -146,6 +164,118 @@ function installedByJob(dir: string): string | null {
   }
 }
 
+const DOWNLOAD_STEP = 'Downloading the model';
+
+/** Watch for a cancel while a download runs; the signal aborts the transfer. */
+function cancelWatcher(runner: JobRunner, jobId: string): { signal: AbortSignal; stop: () => void } {
+  const controller = new AbortController();
+  const poll = setInterval(() => {
+    if (runner.isCancelled(jobId)) controller.abort();
+  }, CANCEL_POLL_MS);
+  return { signal: controller.signal, stop: () => clearInterval(poll) };
+}
+
+type InstallOutcome = Outcome;
+
+async function downloadPlanned(
+  runner: JobRunner,
+  jobId: string,
+  plan: HfPlan,
+  partial: string,
+  signal: AbortSignal,
+): Promise<InstallOutcome> {
+  try {
+    mkdirSync(partial, { recursive: true });
+    const total = plan.model.size + plan.mmproj.size;
+    const files: DownloadFile[] = [
+      { url: plan.model.url, dest: join(partial, plan.model.file), size: plan.model.size, sha256: plan.model.sha256, label: 'the model weights', offset: 0 },
+      { url: plan.mmproj.url, dest: join(partial, plan.mmproj.file), size: plan.mmproj.size, sha256: plan.mmproj.sha256, label: 'the vision projector', offset: plan.model.size },
+    ];
+    let last = -1;
+    for (const file of files) {
+      runner.updateProgress(jobId, total > 0 ? Math.round((file.offset / total) * 95) : 10, DOWNLOAD_STEP);
+      await downloadVerified(
+        file,
+        total,
+        (loaded) => {
+          if (total <= 0) return;
+          const pct = Math.round((loaded / total) * 95);
+          if (pct !== last) {
+            last = pct;
+            runner.updateProgress(jobId, pct, DOWNLOAD_STEP);
+          }
+        },
+        signal,
+      );
+    }
+    return { ok: true };
+  } catch (e) {
+    if (signal.aborted) return { cancelled: true };
+    if (e instanceof SenseNovaDownloadError) return { error: e.message };
+    throw e;
+  }
+}
+
+function copyFromFolder(source: string, partial: string): InstallOutcome {
+  try {
+    const plan = planFolderSenseNova(source);
+    mkdirSync(partial, { recursive: true });
+    placeFolderFile(plan.model, join(partial, 'model.gguf'));
+    placeFolderFile(plan.mmproj, join(partial, 'mmproj.gguf'));
+    return { ok: true };
+  } catch (e) {
+    if (e instanceof SenseNovaDownloadError) return { error: e.message };
+    throw e;
+  }
+}
+
+/**
+ * Decide what reads the source and run the matching install: the SenseNova download when the job
+ * says so (or the source is a folder of GGUF files), else the ONNX conversion.
+ */
+async function installModel(
+  runner: JobRunner,
+  jobId: string,
+  source: string,
+  name: string,
+  modelsDir: string,
+  declaredKind: string | undefined,
+): Promise<InstallOutcome> {
+  const folder = isFolderSourceInput(source);
+  const kind: 'onnx' | 'sensenova' =
+    declaredKind === 'sensenova' || (folder && folderIsSenseNova(source)) ? 'sensenova' : 'onnx';
+  if (kind === 'onnx') return convert(runner, jobId, source, name, modelsDir);
+
+  const partial = join(modelsDir, `.install-${name}`);
+  const watch = cancelWatcher(runner, jobId);
+  let outcome: InstallOutcome;
+  let modelJson: { source: string; revision: string | null } = { source, revision: null };
+  try {
+    if (folder) {
+      outcome = copyFromFolder(source, partial);
+    } else {
+      const files = await fetchHfModel(source, watch.signal);
+      const plan = planHfSenseNova(files);
+      modelJson = { source: plan.repo, revision: plan.revision };
+      outcome = await downloadPlanned(runner, jobId, plan, partial, watch.signal);
+    }
+  } catch (e) {
+    if (watch.signal.aborted) outcome = { cancelled: true };
+    else if (e instanceof SenseNovaDownloadError) outcome = { error: e.message };
+    else throw e;
+  } finally {
+    watch.stop();
+  }
+  if ('ok' in outcome) {
+    writeSenseNovaModelJson(partial, { ...modelJson, job_id: jobId });
+    mkdirSync(modelsDir, { recursive: true });
+    rmSync(join(modelsDir, name), { recursive: true, force: true });
+    renameSync(partial, join(modelsDir, name));
+  }
+  rmSync(partial, { recursive: true, force: true });
+  return outcome;
+}
+
 export async function handleAppModelInstall(runner: JobRunner, jobId: string, metadata: unknown): Promise<void> {
   const meta = asMetadata(metadata);
   const source = typeof meta.source === 'string' ? meta.source : null;
@@ -157,11 +287,11 @@ export async function handleAppModelInstall(runner: JobRunner, jobId: string, me
   const modelsDir = loadLibraryConfig(config.LT_CONFIG_YAML).appModelsDir;
   const finalDir = join(modelsDir, name);
 
-  // Re-queued after a restart that came once the files were in place: nothing left to convert.
+  // Re-queued after a restart that came once the files were in place: nothing left to install.
   if (!(existsSync(finalDir) && installedByJob(finalDir) === jobId)) {
-    runner.persistCheckpoint(jobId, { step: 'converting' });
-    const outcome = await convert(runner, jobId, source, name, modelsDir);
-    rmSync(join(modelsDir, `.install-${name}`), { recursive: true, force: true });
+    const declaredKind = meta.kind === 'sensenova' ? 'sensenova' : undefined;
+    runner.persistCheckpoint(jobId, { step: declaredKind === 'sensenova' ? 'downloading' : 'converting' });
+    const outcome = await installModel(runner, jobId, source, name, modelsDir, declaredKind);
     if ('cancelled' in outcome) {
       runner.finalizeCancelled(jobId);
       return;
@@ -185,6 +315,6 @@ export async function handleAppModelInstall(runner: JobRunner, jobId: string, me
     name,
     source: model.source,
     revision: model.revision,
-    vision: basename(model.visionDir),
+    vision: model.visionDir ? basename(model.visionDir) : null,
   });
 }

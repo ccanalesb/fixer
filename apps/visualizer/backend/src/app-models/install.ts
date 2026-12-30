@@ -13,7 +13,8 @@ import { expandUserPath } from '../config.js';
 import { isFolderSourceInput } from './folder-source.js';
 import type { Db } from '../db/connection.js';
 import { createJob, getActiveJobs, type JobRow } from '../db/jobs/jobs.js';
-import { installedModels } from './files.js';
+import { installedModels, type ModelKind } from './files.js';
+import { folderIsSenseNova } from './sensenova-download.js';
 
 export const APP_MODEL_INSTALL_JOB_TYPE = 'app_model_install';
 
@@ -105,6 +106,8 @@ export interface AppModelStatus {
 export interface InstallJobMetadata {
   source: string;
   name: string;
+  /** What reads the model: the ONNX converter (default) or the SenseNova GGUF download. */
+  kind?: ModelKind;
 }
 
 function installJobs(activeJobs: readonly JobRow[]): (JobRow & { metadata: Partial<InstallJobMetadata> })[] {
@@ -137,13 +140,14 @@ export function listAppModels(modelsDir: string, jobsDb: Db): AppModelStatus[] {
 
 /**
  * Queues the conversion; the model lists as converting until the job has installed it. `opts.name`
- * installs it under a name of Fixer's choosing, used as is.
+ * installs it under a name of Fixer's choosing, used as is; `opts.kind` says the SenseNova engine
+ * reads it (else a folder of GGUF files says so).
  */
 export function addAppModel(
   jobsDb: Db,
   modelsDir: string,
   raw: string,
-  opts: { name?: string } = {},
+  opts: { name?: string; kind?: ModelKind } = {},
 ): { name: string; job_id: string } {
   const src = parseModelSource(raw);
   const active = installJobs(getActiveJobs(jobsDb));
@@ -152,6 +156,7 @@ export function addAppModel(
   const taken = new Set<string>(active.map((j) => j.metadata.name).filter((n): n is string => Boolean(n)));
   if (existsSync(modelsDir)) for (const d of readdirSync(modelsDir)) taken.add(d.replace(/^\.install-/, ''));
   const name = opts.name ?? modelNameFor(src, taken);
-  const metadata: InstallJobMetadata = { source: src.source, name };
+  const kind = opts.kind ?? (src.kind === 'folder' && folderIsSenseNova(src.source) ? 'sensenova' : undefined);
+  const metadata: InstallJobMetadata = kind ? { source: src.source, name, kind } : { source: src.source, name };
   return { name, job_id: createJob(jobsDb, APP_MODEL_INSTALL_JOB_TYPE, metadata) };
 }

@@ -31,9 +31,9 @@ import { planWorkRequest } from '../src/review-and-start/plan.js';
 import { jobForRequest, REDECIDE_JOB_TYPE } from '../src/review-and-start/request.js';
 
 type Script = { levels: [number, number, number, number]; p8: number };
-const PASS: Script = { levels: [5, 5, 6, 6], p8: 0.5 };
-const FORECAST_BORDER: Script = { levels: [5, 5, 6, 6], p8: 0.12 };
-const FORECAST_CUT: Script = { levels: [5, 5, 6, 6], p8: 0.05 };
+const PASS: Script = { levels: [5, 5, 6, 6], p8: 0.8 };
+const FORECAST_BORDER: Script = { levels: [5, 5, 6, 6], p8: 0.5 };
+const FORECAST_CUT: Script = { levels: [5, 5, 6, 6], p8: 0.1 };
 
 const fakeModels = vi.hoisted(() => ({}) as import('./helpers/fake-app-models.js').FakeModelState);
 
@@ -138,10 +138,10 @@ describe('the effect of a draft on photos already checked', () => {
     rmSync(modelsDir, { recursive: true, force: true });
     const before = verdicts();
 
-    const lower = withLib((db) => criteriaEffect(db, forecastDraft(db, { threshold: 0.04 }), latestCheckedScope(db).keys));
+    const lower = withLib((db) => criteriaEffect(db, forecastDraft(db, { threshold: 0.05 }), latestCheckedScope(db).keys));
     expect(lower).toMatchObject({ photos: 3, instant: { to_kept: 1, to_set_aside: 0 }, answers_needed: 0 });
 
-    const higher = withLib((db) => criteriaEffect(db, forecastDraft(db, { threshold: 0.2 }), latestCheckedScope(db).keys));
+    const higher = withLib((db) => criteriaEffect(db, forecastDraft(db, { threshold: 0.6 }), latestCheckedScope(db).keys));
     expect(higher.instant).toEqual({ to_kept: 0, to_set_aside: 1 });
 
     expect(fakeModels.calls).toHaveLength(0);
@@ -305,7 +305,7 @@ describe('deciding again under the current criteria', () => {
     await cullThree();
     await addPhoto('d', FORECAST_CUT);
     await runJob('batch_cull_photos_before_scoring', { image_keys: ['d'] });
-    withLib((db) => applyCriteriaDraft(db, forecastDraft(db, { threshold: 0.04 })));
+    withLib((db) => applyCriteriaDraft(db, forecastDraft(db, { threshold: 0.01 })));
     fakeModels.calls.length = 0;
     rmSync(modelsDir, { recursive: true, force: true });
 

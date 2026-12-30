@@ -1,7 +1,7 @@
 /**
- * `/api/onboarding`: setup on Home keeps its step and choices in the library, offers laya-base with its
- * size, source and licence before anything downloads (or says Fixer has no culling model to offer),
- * offers small starting scopes, and starts the first run the way Review and start does.
+ * `/api/onboarding`: setup on Home keeps its step and choices in the library, offers the Decide model
+ * (SenseNova-Decision-4B) with its size, source and licence before anything downloads, offers small
+ * starting scopes, and starts the first run the way Review and start does.
  */
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -27,7 +27,7 @@ type View = {
     reopened: boolean;
   } | null;
   active: boolean;
-  laya_base: {
+  decide_model: {
     offered: boolean;
     status: string;
     job_id: string | null;
@@ -61,10 +61,6 @@ function installJobs() {
   } finally {
     db.close();
   }
-}
-
-function offerLayaBase(): void {
-  writeFileSync(configPath, `${readFileSync(configPath, 'utf8')}offer_laya_base: true\n`);
 }
 
 const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 19);
@@ -151,43 +147,37 @@ describe('where setup stands', () => {
   });
 });
 
-describe('laya-base', () => {
+describe('the Decide model on offer', () => {
   it('shows its size, source and licence before anything is downloaded', async () => {
-    offerLayaBase();
     const view = await json<View>(await send('GET'));
-    expect(view.laya_base).toMatchObject({
+    expect(view.decide_model).toMatchObject({
       offered: true,
       status: 'not_added',
       job_id: null,
-      repository: 'thaitea/laya-vision',
-      licence: 'CC BY-NC-SA 4.0',
-      download_mb: 800,
+      name: 'sensenova-decision-4b',
+      repository: 'sensenova/SenseNova-Decision-4B-GGUF-Q4',
+      licence: 'Apache-2.0',
+      download_mb: 3435,
     });
-    expect(view.laya_base.tools).toMatch(/several GB/);
+    expect(view.decide_model.tools).toBe('');
     expect(installJobs()).toHaveLength(0);
   });
 
-  it('is not offered unless the switch is on', async () => {
-    const view = await json<View>(await send('GET'));
-    expect(view.laya_base.offered).toBe(false);
-    const res = await send('POST', '/laya-base');
-    expect(res.status).toBe(409);
-    expect(await json<{ code: string }>(res)).toMatchObject({ code: 'not_offered' });
-    expect(installJobs()).toHaveLength(0);
-  });
-
-  it('accepted, it is prepared in the background and answers both culling and the Forecast', async () => {
-    offerLayaBase();
-    const view = await json<View>(await send('POST', '/laya-base'));
+  it('accepted, it is downloaded in the background and answers both culling and the Forecast', async () => {
+    const view = await json<View>(await send('POST', '/decide-model'));
     const jobs = installJobs();
     expect(jobs).toHaveLength(1);
     expect(jobs[0]!.status).toBe('pending');
-    expect(jobs[0]!.metadata).toMatchObject({ name: 'laya-base', source: 'thaitea/laya-vision@8b318c9' });
-    expect(view.laya_base).toMatchObject({ status: 'preparing', job_id: jobs[0]!.id });
+    expect(jobs[0]!.metadata).toMatchObject({
+      name: 'sensenova-decision-4b',
+      source: 'sensenova/SenseNova-Decision-4B-GGUF-Q4@017e641316c3999ecac2ffcd88f678a0280994ce',
+      kind: 'sensenova',
+    });
+    expect(view.decide_model).toMatchObject({ status: 'preparing', job_id: jobs[0]!.id });
 
     const yaml = readFileSync(configPath, 'utf8');
-    expect(yaml).toMatch(/culling_profile:\s+endpoint: this_app\s+model: laya-base/);
-    expect(yaml).toMatch(/score_forecast:\s+endpoint: this_app\s+model: laya-base/);
+    expect(yaml).toMatch(/culling_profile:\s+endpoint: this_app\s+model: sensenova-decision-4b/);
+    expect(yaml).toMatch(/score_forecast:\s+endpoint: this_app\s+model: sensenova-decision-4b/);
     const db = openLibraryDb(fx.dbPath);
     const pipe = getCurrentPipelineSetting(db).config;
     db.close();
@@ -195,13 +185,12 @@ describe('laya-base', () => {
     expect(pipe.score_forecast.enabled).toBe(true);
 
     // Accepting again does not download it twice.
-    await send('POST', '/laya-base');
+    await send('POST', '/decide-model');
     expect(installJobs()).toHaveLength(1);
   });
 
   it('leaving Set aside frames out turns culling and the Forecast off', async () => {
-    offerLayaBase();
-    await send('POST', '/laya-base');
+    await send('POST', '/decide-model');
     await send('PUT', '', { capabilities: { cull: false, describe: true, score: true, rediscover: true } });
     const db = openLibraryDb(fx.dbPath);
     const pipe = getCurrentPipelineSetting(db).config;

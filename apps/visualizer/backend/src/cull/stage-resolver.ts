@@ -143,7 +143,7 @@ export function cullingStageErrorForProblem(
       return new CullingStageError(
         kind,
         'converting',
-        named(kind, `${result.model} is still converting. It can be used once its conversion job finishes`),
+        named(kind, `${result.model} is still being prepared. It can be used once its install job finishes`),
       );
     case 'parked':
       return new CullingStageError(

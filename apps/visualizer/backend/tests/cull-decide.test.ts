@@ -115,10 +115,11 @@ describe('Score forecast', () => {
     expect(scoreForecastHighestP8(answers(0.49), DEFAULT_SCORE_FORECAST)).toBeCloseTo(0.9);
   });
 
-  it('filters below 0.111 and passes at exactly 0.111', () => {
+  it('filters below the default threshold and passes at it', () => {
+    const t = DEFAULT_SCORE_FORECAST.threshold;
     const p = (v: number) => ({ [S7.stageKey]: profile(7, [5, 5, 5, 5]), [S10.stageKey]: profile(10, [5, 5, 5, 5]), score_forecast: forecast({ framing: v }) });
-    expect(decidePhoto(PIPELINE, STAGES, p(0.1109), {}).verdict).toBe('filtered');
-    expect(decidePhoto(PIPELINE, STAGES, p(0.111), {}).verdict).toBe('passed');
+    expect(decidePhoto(PIPELINE, STAGES, p(t - 0.0001), {}).verdict).toBe('filtered');
+    expect(decidePhoto(PIPELINE, STAGES, p(t), {}).verdict).toBe('passed');
   });
 });
 

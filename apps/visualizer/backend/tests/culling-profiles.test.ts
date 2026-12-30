@@ -269,7 +269,7 @@ describe('PUT /api/culling-profiles/pipeline/score-forecast', () => {
     expect(fx.withDb((db) => getCurrentPipelineSetting(db).config.score_forecast)).toMatchObject({
       enabled: false,
       high_from_level: 7,
-      threshold: 0.111,
+      threshold: 0.45,
     });
   });
 

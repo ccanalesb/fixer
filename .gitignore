@@ -42,6 +42,8 @@ vision_matching_results.json
 /signal_models/
 # transformers.js CLIP weights (CLIP ViT-L/14 for the aesthetics head), cached at runtime.
 /clip/
+# The bundled SenseNova engine, built by `scripts/sensenova-engine/build.mjs`.
+/bin/
 
 logs
 *.log

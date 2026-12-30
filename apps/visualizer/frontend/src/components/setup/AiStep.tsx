@@ -10,7 +10,7 @@ import {
   CullingModelsAPI,
   type AiHelpersStatus,
   type CullingModelsUsable,
-  type LayaBaseOffer,
+  type DecideModelOffer,
   type OnboardingCapabilities,
 } from '../../services/api'
 import {
@@ -18,16 +18,16 @@ import {
   SETUP_AI_ADD_OWN,
   SETUP_AI_CULL,
   SETUP_AI_CULL_OWN_READY,
-  SETUP_AI_LAYA_ADD,
-  SETUP_AI_LAYA_BACKGROUND,
-  SETUP_AI_LAYA_FAILED,
-  SETUP_AI_LAYA_LICENCE,
-  SETUP_AI_LAYA_PREPARING,
-  SETUP_AI_LAYA_READY,
-  SETUP_AI_LAYA_RETRY,
-  SETUP_AI_LAYA_SIZE,
-  SETUP_AI_LAYA_SOURCE,
-  SETUP_AI_LAYA_SUBTITLE,
+  SETUP_AI_DECIDE_MODEL_ADD,
+  SETUP_AI_DECIDE_MODEL_BACKGROUND,
+  SETUP_AI_DECIDE_MODEL_FAILED,
+  SETUP_AI_DECIDE_MODEL_LICENCE,
+  SETUP_AI_DECIDE_MODEL_PREPARING,
+  SETUP_AI_DECIDE_MODEL_READY,
+  SETUP_AI_DECIDE_MODEL_RETRY,
+  SETUP_AI_DECIDE_MODEL_SIZE,
+  SETUP_AI_DECIDE_MODEL_SOURCE,
+  SETUP_AI_DECIDE_MODEL_SUBTITLE,
   SETUP_AI_NEEDS_CULL,
   SETUP_AI_NEEDS_DESCRIBE,
   SETUP_AI_NO_CULL_MODEL,
@@ -55,40 +55,40 @@ function Section({ children }: { children: ReactNode }) {
   )
 }
 
-/** laya-base before anything downloads: its size, source and licence, then its preparation. */
-function LayaBaseCard({ offer, busy, onAccept }: { offer: LayaBaseOffer; busy: boolean; onAccept: () => void }) {
+/** The Decide model before anything downloads: its size, source and licence, then its download. */
+function DecideModelCard({ offer, busy, onAccept }: { offer: DecideModelOffer; busy: boolean; onAccept: () => void }) {
   return (
-    <div className="space-y-2 rounded-card border border-border p-4" data-testid="setup-laya-base">
+    <div className="space-y-2 rounded-card border border-border p-4" data-testid="setup-decide-model">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="text-sm font-semibold text-text">{SETUP_AI_CULL}</div>
-          <p className="text-sm text-text-secondary">{SETUP_AI_LAYA_SUBTITLE(offer.name)}</p>
+          <p className="text-sm text-text-secondary">{SETUP_AI_DECIDE_MODEL_SUBTITLE(offer.name)}</p>
         </div>
         {offer.status === 'not_added' ? (
           <div className="flex flex-col items-end gap-1">
             <Button size="sm" variant="primary" disabled={busy} onClick={onAccept}>
-              {offer.last_error ? SETUP_AI_LAYA_RETRY : SETUP_AI_LAYA_ADD}
+              {offer.last_error ? SETUP_AI_DECIDE_MODEL_RETRY : SETUP_AI_DECIDE_MODEL_ADD}
             </Button>
-            <span className="text-xs text-text-tertiary">{SETUP_AI_LAYA_SIZE(offer.download_mb, offer.tools)}</span>
+            <span className="text-xs text-text-tertiary">{SETUP_AI_DECIDE_MODEL_SIZE(offer.download_mb)}</span>
           </div>
         ) : offer.status === 'preparing' ? (
-          <Badge variant="accent">{SETUP_AI_LAYA_PREPARING}</Badge>
+          <Badge variant="accent">{SETUP_AI_DECIDE_MODEL_PREPARING}</Badge>
         ) : (
-          <Badge variant="success">{SETUP_AI_LAYA_READY}</Badge>
+          <Badge variant="success">{SETUP_AI_DECIDE_MODEL_READY}</Badge>
         )}
       </div>
       <p className="text-xs text-text-tertiary">
         <a href={offer.source_url} target="_blank" rel="noreferrer" className="text-accent hover:underline">
-          {SETUP_AI_LAYA_SOURCE(offer.repository)}
+          {SETUP_AI_DECIDE_MODEL_SOURCE(offer.repository)}
         </a>{' '}
         <a href={offer.licence_url} target="_blank" rel="noreferrer" className="text-accent hover:underline">
-          {SETUP_AI_LAYA_LICENCE(offer.licence, offer.licence_terms)}
+          {SETUP_AI_DECIDE_MODEL_LICENCE(offer.licence, offer.licence_terms)}
         </a>{' '}
-        {SETUP_AI_LAYA_BACKGROUND}
+        {SETUP_AI_DECIDE_MODEL_BACKGROUND}
       </p>
       {offer.status === 'not_added' && offer.last_error ? (
         <p className="text-sm text-error" role="alert">
-          {SETUP_AI_LAYA_FAILED(offer.last_error)}
+          {SETUP_AI_DECIDE_MODEL_FAILED(offer.last_error)}
         </p>
       ) : null}
     </div>
@@ -129,16 +129,16 @@ function NoCullModelCard({ ownSet, onWithout }: { ownSet: boolean; onWithout: ()
 /** Connect the AI each chosen capability needs, with AI helpers' own cards. */
 export function AiStep({
   caps,
-  layaBase,
+  decideModel,
   saving,
-  onAcceptLayaBase,
+  onAcceptDecideModel,
   onWithoutCull,
   onContinue,
 }: {
   caps: OnboardingCapabilities
-  layaBase: LayaBaseOffer
+  decideModel: DecideModelOffer
   saving: boolean
-  onAcceptLayaBase: () => Promise<void>
+  onAcceptDecideModel: () => Promise<void>
   onWithoutCull: () => void
   onContinue: () => void
 }) {
@@ -157,18 +157,18 @@ export function AiStep({
   const visionTasks = { describe: caps.describe, score: caps.score }
   const visionReady = !needsVision || Boolean(status?.describe.last_test?.ok)
   const ownCullSet = cullModelSet(usable)
-  const cullReady = !caps.cull || (layaBase.offered ? layaBase.status !== 'not_added' : ownCullSet)
+  const cullReady = !caps.cull || (decideModel.offered ? decideModel.status !== 'not_added' : ownCullSet)
 
   const accept = () => {
     setAccepting(true)
-    void onAcceptLayaBase().finally(() => setAccepting(false))
+    void onAcceptDecideModel().finally(() => setAccepting(false))
   }
 
   return (
     <>
       {caps.cull ? (
-        layaBase.offered ? (
-          <LayaBaseCard offer={layaBase} busy={accepting || saving} onAccept={accept} />
+        decideModel.offered ? (
+          <DecideModelCard offer={decideModel} busy={accepting || saving} onAccept={accept} />
         ) : (
           <NoCullModelCard ownSet={ownCullSet} onWithout={onWithoutCull} />
         )

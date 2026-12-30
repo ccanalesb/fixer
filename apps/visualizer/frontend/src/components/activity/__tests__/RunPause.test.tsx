@@ -166,12 +166,12 @@ describe('A run that pauses instead of failing', () => {
       makeRun({
         name: 'Street 4',
         status: 'waiting',
-        wait: { reason: 'culling_model', model: 'laya-base', until: null, provider_id: null, provider_name: null, since: '2026-10-24T18:20:00' },
+        wait: { reason: 'culling_model', model: 'sensenova-decision-4b', until: null, provider_id: null, provider_name: null, since: '2026-10-24T18:20:00' },
       }),
     )
 
     const run = await card()
-    expect(within(run).getByText('Waiting for laya-base to finish preparing on this Mac')).toBeTruthy()
+    expect(within(run).getByText('Waiting for sensenova-decision-4b to finish preparing on this Mac')).toBeTruthy()
     expect(within(run).getByText(/Nothing runs on a photo before it sets aside frames/)).toBeTruthy()
   })
 

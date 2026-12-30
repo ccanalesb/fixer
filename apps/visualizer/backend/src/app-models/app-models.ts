@@ -1,48 +1,55 @@
 /**
  * The models this app serves on its own System One endpoint (ADR-0021): every model installed in
- * `app_models_dir`, by its directory name.
+ * `app_models_dir`, by its directory name. ONNX models run in the model worker thread (ADR-0020);
+ * SenseNova GGUF models run in the bundled engine, one child process per model, started with its first
+ * question.
  *
- * The model worker starts on the first request and is closed after two idle minutes, which frees the
- * ~2–3.5 GB it holds; the next request starts it again.
+ * Each runtime starts on the first request that needs it and is closed after two idle minutes, which
+ * frees the ~2–3.5 GB it holds; the next request starts it again.
  */
-import { statSync } from 'node:fs';
-import { join } from 'node:path';
-import { config, loadLibraryConfig } from '../config.js';
-import { AppModelSetupError, installedModels, resolveInstalledModel, type InstalledModel } from './files.js';
-import { installedModelId } from './model-id.js';
-import type { SystemOneQuestion } from '../systemone/question.js';
-import { startModelRuntime, type AnswerRuntime } from './runtime.js';
-import type { ImageAnswer } from './sessions.js';
+import { statSync } from 'node:fs'
+import { join } from 'node:path'
+import { config, loadLibraryConfig } from '../config.js'
+import { AppModelSetupError, installedModels, resolveInstalledModel, weightsFile, type InstalledModel } from './files.js'
+import { installedModelId } from './model-id.js'
+import type { SystemOneQuestion } from '../systemone/question.js'
+import { startModelRuntime, type AnswerRuntime } from './runtime.js'
+import { startSenseNovaRuntime } from './sensenova-runtime.js'
+import type { ImageAnswer } from './sessions.js'
 
-export const APP_MODELS_IDLE_MS = 120_000;
+export const APP_MODELS_IDLE_MS = 120_000
 
 export interface AppModelEntry {
-  name: string;
-  description: string;
-  release_date: string;
-  /** The identity stage versions hash: the Hugging Face id and commit, else the decoder's hash. */
-  x_model_id: string;
+  name: string
+  description: string
+  release_date: string
+  /** The identity stage versions hash: the Hugging Face id and commit, else the weights' hash. */
+  x_model_id: string
 }
 
 /** A model this app does not serve (HTTP 404). */
 export class AppModelNotListed extends Error {}
-/** The worker could not start or died (HTTP 503). */
+/** The runtime could not start or died (HTTP 503). */
 export class AppModelsUnavailable extends Error {}
-/** The worker answered with an error for this request: an unreadable image, a question too long (HTTP 422). */
+/** The runtime answered with an error for this request: an unreadable image, a question too long (HTTP 422). */
 export class AppModelAnswerFailed extends Error {}
 
-const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 function description(m: InstalledModel): string {
-  const from = m.revision ? `${m.source}@${m.revision.slice(0, 7)}` : (m.source ?? 'a folder');
-  return `${from}, converted to ONNX in this app`;
+  const from = m.revision ? `${m.source}@${m.revision.slice(0, 7)}` : (m.source ?? 'a folder')
+  return m.kind === 'sensenova'
+    ? `${from}, run by the SenseNova engine in this app`
+    : `${from}, converted to ONNX in this app`
 }
 
 export class AppModels {
-  private runtime: AnswerRuntime | null = null;
-  private starting: Promise<AnswerRuntime> | null = null;
-  private inFlight = 0;
-  private idleTimer: NodeJS.Timeout | null = null;
+  private onnx: AnswerRuntime | null = null
+  private onnxStarting: Promise<AnswerRuntime> | null = null
+  /** SenseNova engines by model directory: each holds one model. */
+  private readonly engines = new Map<string, Promise<AnswerRuntime>>()
+  private inFlight = 0
+  private idleTimer: NodeJS.Timeout | null = null
 
   constructor(
     private readonly modelsDir: () => string,
@@ -51,95 +58,122 @@ export class AppModels {
 
   /** Nothing until a model is installed. */
   async list(): Promise<AppModelEntry[]> {
-    const out: AppModelEntry[] = [];
+    const out: AppModelEntry[] = []
     for (const m of installedModels(this.modelsDir())) {
       out.push({
         name: m.name,
         description: description(m),
-        release_date: statSync(join(m.dir, 'decoder.onnx')).mtime.toISOString().slice(0, 10),
+        release_date: statSync(join(m.dir, weightsFile(m))).mtime.toISOString().slice(0, 10),
         x_model_id: await installedModelId(m),
-      });
+      })
     }
-    return out;
+    return out
   }
 
   async answer(name: string, image: Uint8Array, questions: Record<string, SystemOneQuestion>): Promise<ImageAnswer> {
-    let model: InstalledModel;
+    let model: InstalledModel
     try {
-      model = resolveInstalledModel(this.modelsDir(), name);
+      model = resolveInstalledModel(this.modelsDir(), name)
     } catch (e) {
-      if (e instanceof AppModelSetupError) throw new AppModelNotListed(e.message);
-      throw e;
+      if (e instanceof AppModelSetupError) throw new AppModelNotListed(e.message)
+      throw e
     }
-    this.inFlight += 1;
-    this.clearIdle();
+    this.inFlight += 1
+    this.clearIdle()
     try {
-      const runtime = await this.ensure();
+      const runtime = await this.ensure(model)
       try {
-        return await runtime.answer(model, image, questions);
+        return await runtime.answer(model, image, questions)
       } catch (e) {
         if (runtime.broken) {
-          this.runtime = null;
-          throw new AppModelsUnavailable(errorMessage(e));
+          await this.drop(model, runtime)
+          throw new AppModelsUnavailable(errorMessage(e))
         }
-        throw new AppModelAnswerFailed(errorMessage(e));
+        throw new AppModelAnswerFailed(errorMessage(e))
       }
     } finally {
-      this.inFlight -= 1;
-      this.armIdle();
+      this.inFlight -= 1
+      this.armIdle()
     }
   }
 
-  private async ensure(): Promise<AnswerRuntime> {
-    if (this.runtime && !this.runtime.broken) return this.runtime;
-    if (this.runtime) {
-      const old = this.runtime;
-      this.runtime = null;
-      await old.close().catch(() => undefined);
+  private async ensure(model: InstalledModel): Promise<AnswerRuntime> {
+    if (model.kind === 'sensenova') return this.ensureEngine(model)
+    if (this.onnx && !this.onnx.broken) return this.onnx
+    if (this.onnx) {
+      const old = this.onnx
+      this.onnx = null
+      await old.close().catch(() => undefined)
     }
-    this.starting ??= startModelRuntime().finally(() => {
-      this.starting = null;
-    });
+    this.onnxStarting ??= startModelRuntime().finally(() => {
+      this.onnxStarting = null
+    })
     try {
-      this.runtime = await this.starting;
+      this.onnx = await this.onnxStarting
     } catch (e) {
-      throw new AppModelsUnavailable(errorMessage(e));
+      throw new AppModelsUnavailable(errorMessage(e))
     }
-    return this.runtime;
+    return this.onnx
+  }
+
+  private async ensureEngine(model: InstalledModel): Promise<AnswerRuntime> {
+    const live = this.engines.get(model.dir)
+    if (live) {
+      const runtime = await live.catch(() => null)
+      if (runtime && !runtime.broken) return runtime
+      await this.drop(model, runtime)
+    }
+    const starting = startSenseNovaRuntime(model).catch((e) => {
+      this.engines.delete(model.dir)
+      throw new AppModelsUnavailable(errorMessage(e))
+    })
+    this.engines.set(model.dir, starting)
+    return starting
+  }
+
+  private async drop(model: InstalledModel, runtime: AnswerRuntime | null | undefined): Promise<void> {
+    if (model.kind === 'sensenova') this.engines.delete(model.dir)
+    else if (this.onnx === runtime) this.onnx = null
+    await runtime?.close().catch(() => undefined)
   }
 
   private clearIdle(): void {
-    if (this.idleTimer) clearTimeout(this.idleTimer);
-    this.idleTimer = null;
+    if (this.idleTimer) clearTimeout(this.idleTimer)
+    this.idleTimer = null
   }
 
   private armIdle(): void {
-    if (this.inFlight > 0 || !this.runtime) return;
-    this.clearIdle();
+    if (this.inFlight > 0 || (!this.onnx && this.engines.size === 0)) return
+    this.clearIdle()
     this.idleTimer = setTimeout(() => {
-      if (this.inFlight === 0) void this.close();
-    }, this.idleMs);
-    this.idleTimer.unref();
+      if (this.inFlight === 0) void this.close()
+    }, this.idleMs)
+    this.idleTimer.unref()
   }
 
-  /** Close the worker now; the next request starts it again. */
+  /** Close the runtimes now; the next request starts them again. */
   async close(): Promise<void> {
-    this.clearIdle();
-    if (this.starting) await this.starting.catch(() => undefined);
-    const runtime = this.runtime;
-    this.runtime = null;
-    await runtime?.close();
+    this.clearIdle()
+    if (this.onnxStarting) await this.onnxStarting.catch(() => undefined)
+    const onnx = this.onnx
+    this.onnx = null
+    const engines = [...this.engines.values()]
+    this.engines.clear()
+    await Promise.allSettled([
+      onnx?.close(),
+      ...engines.map((p) => p.then((r) => r.close(), () => undefined)),
+    ])
   }
 }
 
-let shared: AppModels | null = null;
+let shared: AppModels | null = null
 
 export function appModels(): AppModels {
-  shared ??= new AppModels(() => loadLibraryConfig(config.LT_CONFIG_YAML).appModelsDir);
-  return shared;
+  shared ??= new AppModels(() => loadLibraryConfig(config.LT_CONFIG_YAML).appModelsDir)
+  return shared
 }
 
-/** Frees the worker (CLI exit, tests). */
+/** Frees the runtimes (CLI exit, tests). */
 export async function closeAppModels(): Promise<void> {
-  await shared?.close();
+  await shared?.close()
 }

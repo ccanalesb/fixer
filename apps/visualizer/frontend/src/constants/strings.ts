@@ -1243,8 +1243,8 @@ export const TASK_OFF_IN_SETTINGS = 'Off under Decide models'
 export const TASK_TURN_ON_IN_SETTINGS = 'Turn on'
 export const THIS_APP_CARD_TITLE = 'This app'
 export const THIS_APP_CARD_LEAD =
-  'What this app serves on its own System One endpoint. Add one as a folder in Hugging Face format ' +
-  '(model.safetensors, processor/, config) or a Hugging Face id. Fixer converts it once, in the background; that needs the uv tool installed on this Mac. ' +
+  'What this app serves on its own System One endpoint. Add a SenseNova GGUF model (model .gguf and mmproj .gguf), as a folder or a Hugging Face id; Fixer downloads it in the background. ' +
+  'Other models can be converted to ONNX: add one as a folder in Hugging Face format (model.safetensors, processor/, config) or a Hugging Face id, which needs the uv tool installed on this Mac. ' +
   'Today only SmolVLM (Idefics3) models with a decision head convert.'
 export const THIS_APP_BUILT_IN = 'Built in'
 export const THIS_APP_USED_BY = (names: string) => `Used by ${names}`
@@ -1362,7 +1362,7 @@ export const STAGE_MODEL = 'Model'
 export const STAGE_MODEL_CHOOSE = 'Choose a model…'
 export const STAGE_MODEL_NONE_IN_APP = 'No models in this app yet'
 export const STAGE_MODEL_CHECK_FIRST = 'Check the URL first'
-export const STAGE_MODEL_CONVERTING = (model: string) => `${model} (converting)`
+export const STAGE_MODEL_CONVERTING = (model: string) => `${model} (preparing)`
 export const STAGE_ADD_MODEL = 'Add a model to this app'
 export const STAGE_THIS_APP = 'this app'
 export const STAGE_OFF = 'Off'
@@ -1376,7 +1376,7 @@ export const STAGE_REMOVED = (stage: string) =>
   `Its endpoint was removed — jobs won't start until you choose one or turn ${stage} off`
 export const STAGE_TURN_PROVIDER_BACK_ON = (name: string) => `Turn ${name} back on`
 export const STAGE_CONVERTING = (model: string) => `${model} on this app — `
-export const STAGE_STILL_CONVERTING = 'still converting'
+export const STAGE_STILL_CONVERTING = 'still being prepared'
 export const MODEL_CHANGE_TITLE = (stage: string, model: string) => `${stage} now uses ${model}.`
 export const MODEL_CHANGE_ANSWERED = (photos: number, previous: string, model: string) =>
   `${photos.toLocaleString('en-US')} ${photos === 1 ? 'photo was' : 'photos were'} answered by ${previous}. Check them again with ${model}? Review and start shows what is redone before anything runs; until then their verdicts stay as they are.`
@@ -1399,23 +1399,23 @@ export const CULLING_PROFILE_OFF_SUB =
   'Photos get no stars or reject, and only the Score forecast (if on) filters before the big model.'
 export const CULLING_PROFILE_UNUSABLE = {
   no_model: () => 'The Decide profile is on but has no model.',
-  converting: () => "The Decide profile's model is still converting.",
+  converting: () => "The Decide profile's model is still being prepared.",
   parked: (name: string) => `${name} is parked.`,
   removed: () => 'Its endpoint was removed.',
 } as const
 export const CULLING_PROFILE_UNUSABLE_SUB = 'Fix it in AI helpers, or turn the Decide profile off.'
-export const CULLING_PROFILE_CONVERTING_SUB = 'It can be used once the conversion job finishes.'
+export const CULLING_PROFILE_CONVERTING_SUB = 'It can be used once its install job finishes.'
 export const SCORE_FORECAST_UNUSABLE = (why: string) => `Score forecast is on but ${why}.`
 export const SCORE_FORECAST_WHY = {
   no_model: 'has no model',
-  converting: 'its model is still converting',
+  converting: 'its model is still being prepared',
   parked: (name: string) => `${name} is parked`,
   removed: 'its endpoint was removed',
   no_questions: 'has no questions yet',
 } as const
 export const STAGE_UNUSABLE_TITLE = {
   no_model: (stage: string) => `${stage} has no model`,
-  converting: (stage: string) => `${stage}'s model is still converting`,
+  converting: (stage: string) => `${stage}'s model is still being prepared`,
   parked: (name: string) => `${name} is parked`,
   removed: () => 'Its endpoint was removed',
   no_questions: () => 'Score forecast has no questions',
@@ -1447,7 +1447,7 @@ export const APP_MODELS_SECTION = 'This app'
 export const APP_MODELS_LOADING = 'Loading models…'
 export const APP_MODELS_EMPTY = 'No models yet.'
 export const APP_MODEL_READY = 'Ready'
-export const APP_MODEL_CONVERTING = 'Converting'
+export const APP_MODEL_CONVERTING = 'Preparing'
 export const APP_MODEL_VIEW_JOB = 'View job'
 export const APP_MODEL_ADD = 'Add a model'
 export const APP_MODEL_ADD_HINT = 'Folder or Hugging Face id'
@@ -1461,9 +1461,10 @@ export const APP_MODEL_ADD_BUTTON = 'Add'
 export const APP_MODEL_ADDING = 'Adding…'
 export const APP_MODEL_ADD_COST_TITLE = 'Add this model?'
 export const APP_MODEL_ADD_COST_BODY =
-  'The first time, Fixer downloads the conversion tools (about 200 MB). Then it downloads the model weights ' +
-  '(about 770 MB for thaitea/laya-vision). Converting needs about 3 GB of free disk and 4 GB of memory, and an ' +
-  'internet connection the first time.'
+  'The model’s files are downloaded from Hugging Face, or copied from the folder, into this app’s models folder. ' +
+  'A SenseNova GGUF model runs in the SenseNova engine and needs no conversion. Another model is converted once, ' +
+  'in the background: Fixer downloads the conversion tools (about 200 MB) the first time, and converting needs the uv tool, ' +
+  'an internet connection, and room for the model (a SmolVLM model can need about 4 GB of memory).'
 export const APP_MODEL_ADD_COST_CONFIRM = 'Add model'
 export const APP_MODEL_ADD_COST_CANCEL = 'Cancel'
 
@@ -2071,23 +2072,24 @@ export const SETUP_CAPABILITIES: readonly {
       '"14 photos from 2019 score 8 or more on Street and were never posted." "Night, a single figure and strong side light recur across your best work."',
   },
 ]
-export const SETUP_CULL_NEEDS_LAYA = (o: { name: string; download_mb: number; tools: string; licence: string }) =>
-  `${o.name}, a Decide model downloaded once from Hugging Face: about ${o.download_mb} MB, plus ${o.tools}. It runs on this Mac; no photo leaves it. Licence ${o.licence}.`
+export const SETUP_CULL_NEEDS_MODEL = (o: { name: string; download_mb: number; licence: string }) =>
+  `${o.name}, a Decide model downloaded once from Hugging Face: about ${o.download_mb} MB. It runs on this Mac; no photo leaves it. Licence ${o.licence}.`
 export const SETUP_CULL_NEEDS_OWN = 'a Decide model you add. Fixer has none it can offer yet.'
 
 export const SETUP_AI_TITLE = 'Connect the AI each one needs'
 export const SETUP_AI_CULL = 'Set aside frames'
-export const SETUP_AI_LAYA_SUBTITLE = (name: string) => `${name} answers your Decide questions and the Forecast, on this Mac.`
-export const SETUP_AI_LAYA_ADD = 'Download and prepare'
-export const SETUP_AI_LAYA_SIZE = (mb: number, tools: string) => `About ${mb} MB, plus ${tools}`
-export const SETUP_AI_LAYA_SOURCE = (repository: string) => `From ${repository} on Hugging Face.`
-export const SETUP_AI_LAYA_LICENCE = (licence: string, terms: string) => `Licence ${licence}: ${terms}`
-export const SETUP_AI_LAYA_BACKGROUND =
-  'Preparing it takes a while and carries on in the background; you can continue now. Setting aside waits for it, photo by photo.'
-export const SETUP_AI_LAYA_PREPARING = 'Downloading and preparing on this Mac…'
-export const SETUP_AI_LAYA_READY = 'Ready on this Mac'
-export const SETUP_AI_LAYA_FAILED = (error: string) => `Preparing it stopped: ${error}`
-export const SETUP_AI_LAYA_RETRY = 'Try again'
+export const SETUP_AI_DECIDE_MODEL_SUBTITLE = (name: string) =>
+  `${name} answers your Decide questions and the Forecast, on this Mac.`
+export const SETUP_AI_DECIDE_MODEL_ADD = 'Download'
+export const SETUP_AI_DECIDE_MODEL_SIZE = (mb: number) => `About ${mb} MB`
+export const SETUP_AI_DECIDE_MODEL_SOURCE = (repository: string) => `From ${repository} on Hugging Face.`
+export const SETUP_AI_DECIDE_MODEL_LICENCE = (licence: string, terms: string) => `Licence ${licence}: ${terms}`
+export const SETUP_AI_DECIDE_MODEL_BACKGROUND =
+  'Downloading it takes a while and carries on in the background; you can continue now. Setting aside waits for it, photo by photo.'
+export const SETUP_AI_DECIDE_MODEL_PREPARING = 'Downloading on this Mac…'
+export const SETUP_AI_DECIDE_MODEL_READY = 'Ready on this Mac'
+export const SETUP_AI_DECIDE_MODEL_FAILED = (error: string) => `Downloading it stopped: ${error}`
+export const SETUP_AI_DECIDE_MODEL_RETRY = 'Try again'
 export const SETUP_AI_NO_CULL_MODEL = 'This needs a Decide model. There isn’t one Fixer can offer yet.'
 export const SETUP_AI_ADD_OWN = 'Add your own Decide model…'
 export const SETUP_AI_WITHOUT_CULL = 'Continue without it'

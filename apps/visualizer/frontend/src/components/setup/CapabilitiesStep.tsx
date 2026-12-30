@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { Button } from '../ui/Button'
-import type { LayaBaseOffer, OnboardingCapabilities } from '../../services/api'
+import type { DecideModelOffer, OnboardingCapabilities } from '../../services/api'
 import { chosenCapabilityTitles, useModelAnswer } from './capabilities'
 import {
   SETUP_CAPABILITIES,
   SETUP_CAPABILITIES_LEAD,
   SETUP_CONTINUE,
-  SETUP_CULL_NEEDS_LAYA,
+  SETUP_CULL_NEEDS_MODEL,
   SETUP_CULL_NEEDS_OWN,
   SETUP_EXAMPLE,
   SETUP_EXAMPLE_FROM_YOUR_MODEL,
@@ -17,12 +17,12 @@ import {
 /** Choose what Fixer does: each capability with what it needs and an example, a real answer once a model gave one. */
 export function CapabilitiesStep({
   initial,
-  layaBase,
+  decideModel,
   saving,
   onContinue,
 }: {
   initial: OnboardingCapabilities
-  layaBase: LayaBaseOffer
+  decideModel: DecideModelOffer
   saving: boolean
   onContinue: (caps: OnboardingCapabilities) => void
 }) {
@@ -61,7 +61,7 @@ export function CapabilitiesStep({
                 </div>
                 <p className="text-xs text-text-tertiary">
                   {SETUP_NEEDS}{' '}
-                  {c.id === 'cull' ? (layaBase.offered ? SETUP_CULL_NEEDS_LAYA(layaBase) : SETUP_CULL_NEEDS_OWN) : c.needs}
+                  {c.id === 'cull' ? (decideModel.offered ? SETUP_CULL_NEEDS_MODEL(decideModel) : SETUP_CULL_NEEDS_OWN) : c.needs}
                   {blocked ? ` ${SETUP_TURN_ON_SCORING}` : ''}
                 </p>
               </div>

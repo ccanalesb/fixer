@@ -1367,16 +1367,16 @@ export type OnboardingState = components['schemas']['OnboardingState']
 export type OnboardingStep = components['schemas']['OnboardingStep']
 export type OnboardingCapabilities = components['schemas']['OnboardingCapabilities']
 export type OnboardingUpdate = components['schemas']['OnboardingUpdate']
-export type LayaBaseOffer = components['schemas']['LayaBaseOffer']
+export type DecideModelOffer = components['schemas']['DecideModelOffer']
 export type StartingScope = components['schemas']['StartingScope']
 
-/** Setup on Home: its step and choices, laya-base's offer, and the scopes to start with. */
+/** Setup on Home: its step and choices, the Decide model on offer, and the scopes to start with. */
 export const OnboardingAPI = {
   get: () => request<OnboardingView>('/onboarding'),
   update: (body: OnboardingUpdate) =>
     request<OnboardingView>('/onboarding', { method: 'PUT', body: JSON.stringify(body) }),
-  /** Add laya-base and set aside frames with it; it downloads and is prepared in the background. */
-  acceptLayaBase: () => request<OnboardingView>('/onboarding/laya-base', { method: 'POST' }),
+  /** Add the Decide model and set aside frames with it; it downloads in the background. */
+  acceptDecideModel: () => request<OnboardingView>('/onboarding/decide-model', { method: 'POST' }),
   scopes: () => request<{ scopes: StartingScope[] }>('/onboarding/scopes'),
   reopen: (at: 'capabilities' | 'ai' = 'capabilities') =>
     request<OnboardingView>('/onboarding/reopen', { method: 'POST', body: JSON.stringify({ at }) }),

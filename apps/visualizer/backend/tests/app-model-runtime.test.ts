@@ -14,6 +14,7 @@ import {
   AppModelSetupError,
   installedModels,
   resolveInstalledModel,
+  weightsFile,
   type InstalledModel,
 } from '../src/app-models/files.js';
 import { rescaleToMaxLen, thumbnailSize } from '../src/app-models/image.js';
@@ -218,6 +219,27 @@ describe('model files', () => {
     ]);
   });
 
+  it('lists a SenseNova model with its two GGUF files, and names the one missing', () => {
+    model('sensenova-decision-4b', { kind: 'sensenova', source: 'sensenova/SenseNova-Decision-4B-GGUF-Q4', revision: 'rev' }, [
+      'model.gguf',
+      'mmproj.gguf',
+    ]);
+    expect(installedModels(dir)).toMatchObject([
+      { name: 'sensenova-decision-4b', kind: 'sensenova', dir: join(dir, 'sensenova-decision-4b') },
+    ]);
+    expect(resolveInstalledModel(dir, 'sensenova-decision-4b').kind).toBe('sensenova');
+    expect(weightsFile(resolveInstalledModel(dir, 'sensenova-decision-4b'))).toBe('model.gguf');
+
+    rmSync(join(dir, 'sensenova-decision-4b/mmproj.gguf'));
+    expect(installedModels(dir)).toEqual([]);
+    expect(() => resolveInstalledModel(dir, 'sensenova-decision-4b')).toThrow(join(dir, 'sensenova-decision-4b', 'mmproj.gguf'));
+  });
+
+  it('a model without a kind in model.json is an ONNX model', () => {
+    base();
+    expect(installedModels(dir)[0]).toMatchObject({ name: 'culling-model', kind: 'onnx' });
+  });
+
   it('reads app_models_dir from config.yaml, defaulting to models/ in the repo', () => {
     expect(loadLibraryConfig('/nonexistent/config.yaml').appModelsDir).toMatch(/models$/);
     const cfg = join(dir, 'config.yaml');
@@ -235,6 +257,7 @@ describe('model ids', () => {
 
   const installed = (name: string, source: string | null, revision: string | null): InstalledModel => ({
     name,
+    kind: 'onnx',
     dir,
     visionDir: dir,
     source,
@@ -256,5 +279,13 @@ describe('model ids', () => {
     writeFileSync(join(dir, 'decoder.onnx'), 'two, longer');
     expect(await installedModelId(m)).not.toBe(first);
     expect(await installedModelId(installed('my-run-best', '/x/best', null))).toMatch(/^my-run-best@sha256:/);
+  });
+
+  it('names a SenseNova model from a folder by the SHA-256 of its weights', async () => {
+    writeFileSync(join(dir, 'model.gguf'), 'weights');
+    const m: InstalledModel = { ...installed('sensenova-decision-4b', '/somewhere/gguf', null), kind: 'sensenova' };
+    expect(await installedModelId(m)).toBe(
+      `sensenova-decision-4b@sha256:${createHash('sha256').update('weights').digest('hex')}`,
+    );
   });
 });

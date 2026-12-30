@@ -15,7 +15,7 @@ import {
 import type { useFirstRunSetup } from '../../../hooks/useFirstRunSetup'
 import {
   SETUP_AI_ADD_OWN,
-  SETUP_AI_LAYA_ADD,
+  SETUP_AI_DECIDE_MODEL_ADD,
   SETUP_AI_NO_CULL_MODEL,
   SETUP_AI_WITHOUT_CULL,
   SETUP_ARCHIVE_TITLE,
@@ -31,19 +31,19 @@ vi.mock('../../ai-helpers/OnlineConsentCard', () => ({ OnlineConsentCard: () => 
 vi.mock('../welcomeBack', () => ({ welcomeBackPending: () => true, markWelcomeBackSaid: () => {} }))
 vi.mock('../../../pages/CriteriaPage', () => ({ CriteriaPage: () => <div>criteria editor</div> }))
 
-const LAYA = {
+const DECIDE_MODEL = {
   offered: true,
   status: 'not_added' as const,
   job_id: null,
   last_error: null,
-  name: 'laya-base',
-  repository: 'thaitea/laya-vision',
-  source_url: 'https://huggingface.co/thaitea/laya-vision',
-  licence: 'CC BY-NC-SA 4.0',
-  licence_url: 'https://creativecommons.org/licenses/by-nc-sa/4.0/',
-  licence_terms: 'Non-commercial use, with attribution; shared alike.',
-  download_mb: 800,
-  tools: 'several GB of tools to prepare it, once',
+  name: 'sensenova-decision-4b',
+  repository: 'sensenova/SenseNova-Decision-4B-GGUF-Q4',
+  source_url: 'https://huggingface.co/sensenova/SenseNova-Decision-4B-GGUF-Q4',
+  licence: 'Apache-2.0',
+  licence_url: 'https://www.apache.org/licenses/LICENSE-2.0',
+  licence_terms: 'Commercial use allowed, with attribution and the license text.',
+  download_mb: 3435,
+  tools: '',
 }
 
 function view(over: Partial<NonNullable<OnboardingView['state']>> = {}, rest: Partial<OnboardingView> = {}): OnboardingView {
@@ -57,7 +57,7 @@ function view(over: Partial<NonNullable<OnboardingView['state']>> = {}, rest: Pa
       ...over,
     },
     active: true,
-    laya_base: LAYA,
+    decide_model: DECIDE_MODEL,
     changes: null,
     ...rest,
   }
@@ -73,7 +73,7 @@ const READY = { ready: true, message: null, repair: null, provider_id: null }
 const plan = {
   photos: 120,
   ready: true,
-  cull: { on: true, model: 'laya-base', profiles: [{ name: 'Default', version: 1 }], forecast: true, readiness: READY },
+  cull: { on: true, model: 'sensenova-decision-4b', profiles: [{ name: 'Default', version: 1 }], forecast: true, readiness: READY },
   describe: { chosen: true, model: { model: 'qwen2.5vl', provider_name: 'Ollama' }, readiness: READY },
   score: { chosen: true, perspectives: [{ name: 'Street' }], readiness: READY },
   estimate: { seconds: 600, basis: 'typical' },
@@ -160,30 +160,30 @@ describe('setup on Home', () => {
     })
   })
 
-  it('offers laya-base with its size, source and licence before anything downloads', async () => {
-    const accept = vi.spyOn(OnboardingAPI, 'acceptLayaBase').mockResolvedValue(view({ step: 'ai' }))
+  it('offers the Decide model with its size, source and licence before anything downloads', async () => {
+    const accept = vi.spyOn(OnboardingAPI, 'acceptDecideModel').mockResolvedValue(view({ step: 'ai' }))
     renderSetup(view({ step: 'ai' }))
 
-    const offer = screen.getByTestId('setup-laya-base')
-    expect(offer).toHaveTextContent('About 800 MB, plus several GB of tools to prepare it, once')
-    expect(within(offer).getByRole('link', { name: 'From thaitea/laya-vision on Hugging Face.' })).toHaveAttribute(
+    const offer = screen.getByTestId('setup-decide-model')
+    expect(offer).toHaveTextContent('About 3435 MB')
+    expect(within(offer).getByRole('link', { name: 'From sensenova/SenseNova-Decision-4B-GGUF-Q4 on Hugging Face.' })).toHaveAttribute(
       'href',
-      'https://huggingface.co/thaitea/laya-vision',
+      'https://huggingface.co/sensenova/SenseNova-Decision-4B-GGUF-Q4',
     )
-    expect(offer).toHaveTextContent('Licence CC BY-NC-SA 4.0')
+    expect(offer).toHaveTextContent('Licence Apache-2.0')
     expect(accept).not.toHaveBeenCalled()
 
-    fireEvent.click(screen.getByRole('button', { name: SETUP_AI_LAYA_ADD }))
+    fireEvent.click(screen.getByRole('button', { name: SETUP_AI_DECIDE_MODEL_ADD }))
     expect(accept).toHaveBeenCalledTimes(1)
   })
 
   it('says there is no culling model Fixer can offer yet, and offers adding one’s own', async () => {
-    renderSetup(view({ step: 'ai' }, { laya_base: { ...LAYA, offered: false } }))
+    renderSetup(view({ step: 'ai' }, { decide_model: { ...DECIDE_MODEL, offered: false } }))
 
     const card = screen.getByTestId('setup-no-cull-model')
     expect(card).toHaveTextContent(SETUP_AI_NO_CULL_MODEL)
     expect(within(card).getByRole('link', { name: SETUP_AI_ADD_OWN })).toHaveAttribute('href', '/ai-helpers#this-app')
-    expect(screen.queryByTestId('setup-laya-base')).toBeNull()
+    expect(screen.queryByTestId('setup-decide-model')).toBeNull()
 
     fireEvent.click(within(card).getByRole('button', { name: SETUP_AI_WITHOUT_CULL }))
     expect(OnboardingAPI.update).toHaveBeenCalledWith({
@@ -228,11 +228,11 @@ describe('setup on Home', () => {
 
   it('starts the run from Review and start and opens its results page', async () => {
     vi.spyOn(OnboardingAPI, 'start').mockResolvedValue({ job: { id: 'run-7' } } as never)
-    renderSetup(view({ step: 'review', scope_choice: 'last_week' }, { laya_base: { ...LAYA, status: 'preparing' } }))
+    renderSetup(view({ step: 'review', scope_choice: 'last_week' }, { decide_model: { ...DECIDE_MODEL, status: 'preparing' } }))
 
     await waitFor(() => expect(screen.getByTestId('setup-review-photos')).toHaveTextContent('The last week · 120 photos'))
     expect(screen.getByTestId('setup-review-preparing')).toHaveTextContent('these 120 come first')
-    expect(screen.getByTestId('setup-review-preparing')).toHaveTextContent('laya-base (setting aside waits for it')
+    expect(screen.getByTestId('setup-review-preparing')).toHaveTextContent('sensenova-decision-4b (setting aside waits for it')
     fireEvent.click(screen.getByRole('button', { name: SETUP_START }))
     expect(await screen.findByText('results page')).toBeInTheDocument()
   })

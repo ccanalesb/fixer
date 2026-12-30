@@ -56,6 +56,9 @@ mkdir -p "$STAGE/apps/visualizer/backend/src/app-models"
 cp "$REPO/apps/visualizer/backend/src/app-models/factory-questions.json" \
   "$STAGE/apps/visualizer/backend/src/app-models/factory-questions.json"
 
+echo "Building the SenseNova engine…"
+node "$REPO/scripts/sensenova-engine/build.mjs" --out "$STAGE/bin"
+
 NOTICES_ARGS=(--stage "$STAGE")
 if [[ -n "${PRUNE_PLATFORM:-}" ]]; then
   NOTICES_ARGS+=(--platform "$PRUNE_PLATFORM")

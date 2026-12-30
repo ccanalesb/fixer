@@ -101,7 +101,7 @@ describe('migration and seed', () => {
       combine: 'every',
       filter_rule: { type: 'all_fail', dimensions: ['point-of-tension', 'connotation'] },
     });
-    expect(pipeline.config.score_forecast).toEqual({ enabled: false, threshold: 0.111, high_from_level: 8, excused_at: 0.5 });
+    expect(pipeline.config.score_forecast).toEqual({ enabled: false, threshold: 0.45, high_from_level: 8, excused_at: 0.5 });
   });
 
   it('a deleted profile is not seeded again', () => {

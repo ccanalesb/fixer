@@ -136,8 +136,10 @@ export class ModelSessions {
   async answerImage(model: ModelRef, image: Uint8Array, questions: Record<string, SystemOneQuestion>): Promise<ImageAnswer> {
     let d: Decoder;
     let vision: Vision;
+    const visionDir = model.visionDir;
+    if (!visionDir) throw new Error(`${model.name} is not an ONNX model`);
     try {
-      [d, vision] = await Promise.all([this.decoder(model.dir), this.vision(model.visionDir)]);
+      [d, vision] = await Promise.all([this.decoder(model.dir), this.vision(visionDir)]);
     } catch (e) {
       throw new Error(`${model.name} failed to load (${e instanceof Error ? e.message : String(e)})`);
     }

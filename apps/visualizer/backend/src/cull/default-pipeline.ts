@@ -2,15 +2,17 @@
  * The pipeline setting a library starts with, and the check that a stored one still has its shape.
  *
  * Default: the Default culling profile at 7 and 10 levels, *video lenient* on each, filtered only when both level sets filter; the Score forecast filters when the highest P(≥ 8) is
- * below 0.111. A new library has no models, so both stages start off; the culling profile's filter starts on, so
- * turning the culling profile on filters with its rule.
+ * below 0.45, the cut for the Decide model Fixer offers (SenseNova-Decision-4B Q4): about 72% of photos
+ * go on and about 89% of the ones kimi rated 8 or more are kept. A new library has no models, so both
+ * stages start off; the culling profile's filter starts on, so turning the culling profile on filters
+ * with its rule.
  */
 import type { PipelineSettingConfig, ProfileRule, ProfilesCombine, ScoreForecastSetting } from './types.js';
 import { SHARPNESS_BLURRED_DEFAULT, SHARPNESS_ID, FACES_POSE_ID, FACES_POSE_YAW_DEFAULT, EYE_STATE_ID, EYE_STATE_CLOSED_DEFAULT } from './signals.js';
 
 export const DEFAULT_SCORE_FORECAST: ScoreForecastSetting = {
   enabled: false,
-  threshold: 0.111,
+  threshold: 0.45,
   high_from_level: 8,
   excused_at: 0.5,
 };

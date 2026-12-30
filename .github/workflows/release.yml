@@ -104,6 +104,13 @@ jobs:
         shell: bash
         run: bash apps/desktop/scripts/stage-resources.sh
 
+      - name: SenseNova engine smoke (staged binary runs)
+        shell: bash
+        run: |
+          ENGINE="apps/desktop/staged-resources/bin/sensenova-decision-infer"
+          if [ "${{ matrix.triple }}" = "x86_64-pc-windows-msvc" ]; then ENGINE="${ENGINE}.exe"; fi
+          "$ENGINE" --help
+
       - name: Fetch pinned uv
         run: node apps/desktop/scripts/fetch-uv.mjs "${{ matrix.triple }}"
 

@@ -29,7 +29,7 @@ vi.mock('../../services/api', async (importOriginal) => {
 
 vi.mock('../../components/processing/CullingModelsSection', () => ({ CullingModelsSection: () => <div>culling models</div> }))
 
-const READY_STAGE = { on: true, problem: null, model: 'laya-base', endpoint: 'this_app', job_id: null, provider_name: null }
+const READY_STAGE = { on: true, problem: null, model: 'sensenova-decision-4b', endpoint: 'this_app', job_id: null, provider_name: null }
 
 function status(over: Partial<AiHelpersStatus['describe']> = {}, online: AiHelpersStatus['online_providers'] = []): AiHelpersStatus {
   return {

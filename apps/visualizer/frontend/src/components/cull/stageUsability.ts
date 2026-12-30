@@ -66,7 +66,7 @@ export function scoreForecastWarning(s: CullingStageUsability): string {
       : s.problem === 'removed'
         ? 'its endpoint was removed'
         : s.problem === 'converting'
-          ? 'its model is still converting'
+          ? 'its model is still being prepared'
           : s.problem === 'no_questions'
             ? 'has no questions yet'
             : 'has no model'

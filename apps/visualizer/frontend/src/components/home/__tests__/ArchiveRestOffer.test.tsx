@@ -17,7 +17,7 @@ const view = (step: 'done' | 'review'): OnboardingView =>
       reopened: false,
     },
     active: step !== 'done',
-    laya_base: {},
+    decide_model: {},
     changes: null,
   }) as unknown as OnboardingView
 

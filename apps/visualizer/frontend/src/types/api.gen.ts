@@ -7315,7 +7315,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description The step, the choices, and what laya-base is */
+                /** @description The step, the choices, and the Decide model on offer */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -7375,7 +7375,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/onboarding/laya-base": {
+    "/api/onboarding/decide-model": {
         parameters: {
             query?: never;
             header?: never;
@@ -7384,7 +7384,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Download and prepare laya-base in the background, and use it to set aside frames and for the Forecast */
+        /** Download the Decide model in the background, and use it to set aside frames and for the Forecast */
         post: {
             parameters: {
                 query?: never;
@@ -7403,13 +7403,13 @@ export interface paths {
                         "application/json": components["schemas"]["OnboardingResponse"];
                     };
                 };
-                /** @description Fixer cannot offer laya-base */
+                /** @description Fixer cannot offer a Decide model */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["LayaBaseNotOffered"];
+                        "application/json": components["schemas"]["ErrorBody"];
                     };
                 };
                 /** @description Unprocessable Content */
@@ -9985,7 +9985,7 @@ export interface components {
         OnboardingResponse: {
             state: components["schemas"]["OnboardingState"];
             active: boolean;
-            laya_base: components["schemas"]["LayaBaseOffer"];
+            decide_model: components["schemas"]["DecideModelOffer"];
             changes: components["schemas"]["OnboardingChanges"];
         };
         OnboardingState: {
@@ -10003,7 +10003,7 @@ export interface components {
             score: boolean;
             rediscover: boolean;
         };
-        LayaBaseOffer: {
+        DecideModelOffer: {
             offered: boolean;
             /** @enum {string} */
             status: "not_added" | "preparing" | "ready";
@@ -10028,11 +10028,6 @@ export interface components {
             step?: components["schemas"]["OnboardingStep"];
             capabilities?: components["schemas"]["OnboardingCapabilities"];
             scope_choice?: string | null;
-        };
-        LayaBaseNotOffered: {
-            error: string;
-            /** @enum {string} */
-            code: "not_offered";
         };
         StartingScopesResponse: {
             scopes: components["schemas"]["StartingScope"][];

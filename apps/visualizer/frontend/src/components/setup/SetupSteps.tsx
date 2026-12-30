@@ -58,15 +58,15 @@ type SetupState = ReturnType<typeof useFirstRunSetup>
 
 const ORDER: readonly OnboardingStep[] = ['capabilities', 'ai', 'criteria', 'scope', 'review']
 
-/** How often setup asks again while laya-base is being prepared. */
-const LAYA_POLL_MS = 5000
+/** How often setup asks again while the Decide model is downloading. */
+const DECIDE_MODEL_POLL_MS = 5000
 
 /** Setup's steps after the archive: what Fixer does, its AI, criteria, the photos to start with, and Review and start. */
 export function SetupSteps({ view, firstRun }: { view: OnboardingView; firstRun: SetupState }) {
   const state = view.state!
   const reopened = state.reopened
   const caps = state.capabilities
-  const laya = view.laya_base
+  const decideModel = view.decide_model
   const current = Math.max(0, ORDER.indexOf(state.step))
   const offset = reopened ? 1 : 2
   const num = (step: OnboardingStep) => ORDER.indexOf(step) + offset
@@ -88,13 +88,13 @@ export function SetupSteps({ view, firstRun }: { view: OnboardingView; firstRun:
   useEffect(() => markWelcomeBackSaid(), [])
 
   useEffect(() => {
-    if (laya.status !== 'preparing') return
+    if (decideModel.status !== 'preparing') return
     const timer = setInterval(() => {
       onboardingChanged()
       cullingModelsChanged()
-    }, LAYA_POLL_MS)
+    }, DECIDE_MODEL_POLL_MS)
     return () => clearInterval(timer)
-  }, [laya.status])
+  }, [decideModel.status])
 
   const scopes = useQuery(keys.onboarding.scopes(), () => OnboardingAPI.scopes().catch(() => ({ scopes: [] })), {
     initialValue: { scopes: [] },
@@ -183,7 +183,7 @@ export function SetupSteps({ view, firstRun }: { view: OnboardingView; firstRun:
         >
           <CapabilitiesStep
             initial={caps}
-            layaBase={laya}
+            decideModel={decideModel}
             saving={saving}
             onContinue={(next) => void save({ capabilities: next, step: 'ai' })}
           />
@@ -197,7 +197,7 @@ export function SetupSteps({ view, firstRun }: { view: OnboardingView; firstRun:
           summary={
             <ul className="space-y-0.5 text-sm text-text-secondary">
               {caps.cull ? (
-                <li>{SETUP_AI_SUMMARY_CULL(laya.offered ? laya.name : SETUP_AI_OWN_CULL_MODEL, laya.offered && laya.status === 'preparing')}</li>
+                <li>{SETUP_AI_SUMMARY_CULL(decideModel.offered ? decideModel.name : SETUP_AI_OWN_CULL_MODEL, decideModel.offered && decideModel.status === 'preparing')}</li>
               ) : null}
               {(caps.describe || caps.score) && describeModel ? <li>{SETUP_AI_SUMMARY_DESCRIBE(describeModel, { describe: caps.describe, score: caps.score })}</li> : null}
             </ul>
@@ -205,11 +205,11 @@ export function SetupSteps({ view, firstRun }: { view: OnboardingView; firstRun:
         >
           <AiStep
             caps={caps}
-            layaBase={laya}
+            decideModel={decideModel}
             saving={saving}
-            onAcceptLayaBase={() =>
+            onAcceptDecideModel={() =>
               act(async () => {
-                await OnboardingAPI.acceptLayaBase()
+                await OnboardingAPI.acceptDecideModel()
                 cullingModelsChanged()
                 cullingProfilesChanged()
               })

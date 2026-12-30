@@ -35,8 +35,8 @@ beforeEach(() => {
   writeFileSync(
     join(dir, 'config.yaml'),
     `app_models_dir: ${join(dir, 'models')}\n` +
-      'culling_models:\n  culling_profile: {endpoint: this_app, model: laya-base}\n' +
-      '  score_forecast: {endpoint: this_app, model: laya-base}\n',
+      'culling_models:\n  culling_profile: {endpoint: this_app, model: sensenova-decision-4b}\n' +
+      '  score_forecast: {endpoint: this_app, model: sensenova-decision-4b}\n',
   );
   process.env.LT_CONFIG_YAML = join(dir, 'config.yaml');
   process.env.DATABASE_PATH = join(dir, 'visualizer.db');
@@ -57,12 +57,16 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-const preparingLayaBase = () =>
-  createJob(db, APP_MODEL_INSTALL_JOB_TYPE, { source: 'thaitea/laya-vision@8b318c9', name: 'laya-base' });
+const preparingDecideModel = () =>
+  createJob(db, APP_MODEL_INSTALL_JOB_TYPE, {
+    source: 'sensenova/SenseNova-Decision-4B-GGUF-Q4@017e641316c3999ecac2ffcd88f678a0280994ce',
+    name: 'sensenova-decision-4b',
+    kind: 'sensenova',
+  });
 
-describe('starting while laya-base is prepared', () => {
+describe('starting while the Decide model is prepared', () => {
   it('Review and start can start: culling waits for the model instead of stopping the run', async () => {
-    preparingLayaBase();
+    preparingDecideModel();
     fx.addImage({ key: 'a', filepath: '/P/a.jpg', date_taken: '2026-01-01' });
     const res = await createApp().request('/api/review-and-start/plan', {
       method: 'POST',
@@ -72,12 +76,12 @@ describe('starting while laya-base is prepared', () => {
     const plan = (await res.json()) as WorkPlan;
     expect(plan.cull.on).toBe(true);
     expect(plan.cull.readiness.ready).toBe(true);
-    expect(plan.cull.readiness.message).toMatch(/waits for laya-base, still being prepared on this Mac/);
+    expect(plan.cull.readiness.message).toMatch(/waits for sensenova-decision-4b, still being prepared on this Mac/);
     expect(plan.ready).toBe(true);
   });
 
   it('the run waits before culling any photo, and goes on once the preparation is over', async () => {
-    const install = preparingLayaBase();
+    const install = preparingDecideModel();
     fx.addImage({ key: 'a', filepath: '/P/a.jpg', date_taken: '2026-01-01' });
     const runner = new JobRunner(db);
     const jobId = createJob(db, CULL_ONLY, {});
@@ -86,7 +90,7 @@ describe('starting while laya-base is prepared', () => {
 
     const waiting = getJob(db, jobId)!;
     expect(waiting.status).toBe('waiting');
-    expect(readAiWait(waiting.metadata)).toMatchObject({ reason: 'culling_model', model: 'laya-base' });
+    expect(readAiWait(waiting.metadata)).toMatchObject({ reason: 'culling_model', model: 'sensenova-decision-4b' });
     expect(fx.query('SELECT image_key FROM cull_verdicts')).toEqual([]);
 
     expect(await releaseWaitingJobs(db)).toEqual([]);
@@ -98,7 +102,7 @@ describe('starting while laya-base is prepared', () => {
   });
 
   it('the run page says what the run waits for', async () => {
-    preparingLayaBase();
+    preparingDecideModel();
     const runner = new JobRunner(db);
     const jobId = createJob(db, CULL_ONLY, {});
     runner.startJob(jobId, CULL_ONLY);
@@ -108,7 +112,7 @@ describe('starting while laya-base is prepared', () => {
       wait: { reason: string; model: string };
     };
     expect(run.status).toBe('waiting');
-    expect(run.wait).toMatchObject({ reason: 'culling_model', model: 'laya-base' });
+    expect(run.wait).toMatchObject({ reason: 'culling_model', model: 'sensenova-decision-4b' });
   });
 });
 

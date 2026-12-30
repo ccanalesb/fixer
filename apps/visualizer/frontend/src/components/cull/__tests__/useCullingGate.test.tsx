@@ -81,7 +81,7 @@ describe('useCullingGate', () => {
 
   it.each([
     ['no_model', 'Decide profile has no model'],
-    ['converting', "Decide profile's model is still converting"],
+    ['converting', "Decide profile's model is still being prepared"],
     ['removed', 'Its endpoint was removed'],
     ['parked', 'Studio GPU is parked'],
     ['no_questions', 'Score forecast has no questions'],

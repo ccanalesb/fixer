@@ -26,23 +26,32 @@ commands below as `npm run cli -- <command>` from `apps/visualizer/backend`.
 
 ### Decide models
 
-The Decide layer's stages (Decide profile and Score forecast) can run models in this app, locally through ONNX
-([ADR-0020](docs/adr/0020-laya-in-node-through-onnx.md)). A model is added in
-Processing → Providers → **This app** → "Add a model", from a folder in Hugging
-Face format or a Hugging Face id (`owner/model`, or `owner/model@revision` to pin
-it); each stage's model is chosen in AI helpers (Processing → Settings → **Decide
-models**). A job converts it once, with
-[uv](https://docs.astral.sh/uv/), into the git-ignored `models/` (about 800 MB for
-the first model, 430 MB for one that shares its vision tower). The same script by
-hand:
+The Decide layer's stages (Decide profile and Score forecast) run a model in this
+app, locally ([ADR-0025](docs/adr/0025-sensenova-in-app-decide-model.md)). Setup
+offers **SenseNova-Decision-4B**, the default: its Q4 GGUF files (about 3435 MB,
+Apache-2.0) are downloaded once from Hugging Face, checked against their published
+size and SHA-256, into the git-ignored `models/`, and the bundled
+`sensenova-decision-infer` engine runs them in this app. Building the engine
+needs CMake and a C/C++ compiler:
+
+```bash
+node scripts/sensenova-engine/build.mjs
+```
+
+A model is also added in Processing → Providers → **This app** → "Add a model",
+from a folder of GGUF files or a Hugging Face id (`owner/model`, or
+`owner/model@revision` to pin it); each stage's model is chosen in AI helpers
+(Processing → Settings → **Decide models**). A Hugging Face model that is not a
+SenseNova GGUF set goes to the ONNX converter:
+[uv](https://docs.astral.sh/uv/) converts SmolVLM (Idefics3) models with a
+decision head into `models/` (about 800 MB for the first model, 430 MB for one
+that shares its vision tower). The same script by hand:
 
 ```bash
 uv run scripts/app-models/export_onnx.py owner/model --name my-model
 uv run scripts/app-models/export_onnx.py /path/to/checkpoint --name my-fine-tune
 fixer cull-check
 ```
-
-Today only SmolVLM (Idefics3) models with a decision head convert.
 
 Without a revision (`id@revision`), the commit recorded is the last one that
 changed the model's files. Nothing is uploaded, and no model file belongs in git.

@@ -25,6 +25,8 @@ export const SECTION_HEADERS = {
   heicLibheif: 'heic-decode and libheif-js (HEIC/HEIF decode)',
   uv: 'uv (model conversion tool)',
   conversion: 'Model conversion (downloaded on first use)',
+  sensenovaEngine: 'SenseNova engine (sensenova-decision-infer)',
+  sensenovaModel: 'SenseNova-Decision-4B model (downloaded on first use)',
 };
 
 const LICENSE_BASENAMES = [
@@ -602,6 +604,122 @@ export async function loadNodeRuntimeLicense(nodeVersion, fetchImpl = fetch) {
 }
 
 export const ONNX_RUNTIME_NOTICES_DIR = fileURLToPath(new URL('../notices/', import.meta.url));
+export const SENSENOVA_ENGINE_NOTICES_DIR = join(ONNX_RUNTIME_NOTICES_DIR, 'sensenova-engine');
+export const SENSENOVA_MODEL_NOTICES_DIR = join(ONNX_RUNTIME_NOTICES_DIR, 'sensenova-model');
+
+/** The engine source the bundled binary is built from (`scripts/sensenova-engine/build.mjs`). */
+export const SENSENOVA_ENGINE_SOURCE_URL =
+  'https://github.com/OpenSenseNova/SenseNova-Decision';
+export const SENSENOVA_MODEL_REPOSITORY = 'sensenova/SenseNova-Decision-4B-GGUF-Q4';
+
+/**
+ * What the bundled SenseNova engine binary embeds or links from its pinned upstream source:
+ * SenseNova's own code (Apache-2.0, with the Qwen3.5 backbone notice) and the llama.cpp fork with
+ * its vendored third-party parts. Texts are vendored under `notices/sensenova-engine/`.
+ */
+export function loadSenseNovaEngineNotices(noticesDir = SENSENOVA_ENGINE_NOTICES_DIR) {
+  const components = [
+    {
+      name: 'SenseNova-Decision inference engine (sensenova-decision-infer)',
+      version: 'OpenSenseNova/SenseNova-Decision, llama.cpp fork',
+      licenseId: 'Apache-2.0',
+      files: ['LICENSE-SenseNova-Decision', 'NOTICE-sensenova-decision'],
+    },
+    {
+      name: 'Qwen3.5 (backbone configuration in SenseNova-Decision)',
+      licenseId: 'Apache-2.0',
+      files: ['LICENSE-Qwen-Apache-2.0.txt'],
+    },
+    {
+      name: 'Flash Linear Attention components (in SenseNova-Decision)',
+      licenseId: 'MIT',
+      files: ['LICENSE-FLA-MIT.txt'],
+    },
+    {
+      name: 'llama.cpp (ggml and tools)',
+      licenseId: 'MIT',
+      files: ['LICENSE-llama.cpp'],
+    },
+    {
+      name: 'nlohmann/json (vendored in llama.cpp)',
+      version: '3.12.0',
+      licenseId: 'MIT',
+      files: ['LICENSE-nlohmann-json'],
+    },
+    {
+      name: 'cpp-httplib (vendored in llama.cpp)',
+      licenseId: 'MIT',
+      files: ['LICENSE-cpp-httplib'],
+    },
+    {
+      name: 'rotate-bits (vendored in llama.cpp)',
+      licenseId: 'MIT',
+      files: ['LICENSE-rotate-bits.md'],
+    },
+    {
+      name: 'SHA-256 implementation (vendored in llama.cpp)',
+      licenseId: 'Public domain',
+      files: ['LICENSE-sha256'],
+    },
+    {
+      name: 'SHA-1 in C by Steve Reid (vendored in llama.cpp)',
+      licenseId: 'Public domain',
+      files: ['LICENSE-sha1'],
+    },
+    {
+      name: 'xxHash (vendored in llama.cpp)',
+      licenseId: 'BSD-2-Clause',
+      files: ['LICENSE-xxhash'],
+    },
+    {
+      name: 'miniaudio (vendored in llama.cpp)',
+      licenseId: 'Unlicense OR MIT-0',
+      files: ['LICENSE-miniaudio'],
+    },
+    {
+      name: 'sheredom/subprocess.h (vendored in llama.cpp)',
+      licenseId: 'Unlicense',
+      files: ['LICENSE-sheredom-subprocess'],
+    },
+    {
+      name: 'stb_image (vendored in llama.cpp)',
+      licenseId: 'MIT OR Unlicense',
+      files: ['LICENSE-stb-image'],
+    },
+  ];
+  const blocks = components.map((c) => {
+    const texts = c.files.map((f) => {
+      const path = join(noticesDir, f);
+      if (!existsSync(path)) {
+        throw new Error(`Missing SenseNova engine notice ${path}`);
+      }
+      return readFileSync(path, 'utf8');
+    });
+    return formatPackageBlock('Component', {
+      name: c.name,
+      version: c.version ?? 'as bundled',
+      licenseId: c.licenseId,
+      licenseText: texts.join('\n---\n\n'),
+    }, [`Upstream source: ${SENSENOVA_ENGINE_SOURCE_URL}`]);
+  });
+  return blocks.join('\n');
+}
+
+/** The GGUF model Fixer offers and downloads at first use: Apache-2.0, with the Qwen3.5 backbone notice. */
+export function loadSenseNovaModelNotices(noticesDir = SENSENOVA_MODEL_NOTICES_DIR) {
+  const files = ['LICENSE-Apache-2.0', 'NOTICE', 'LICENSE-Qwen-Apache-2.0.txt'];
+  const texts = files.map((f) => {
+    const path = join(noticesDir, f);
+    if (!existsSync(path)) throw new Error(`Missing SenseNova model notice ${path}`);
+    return readFileSync(path, 'utf8');
+  });
+  return formatPackageBlock('Model', {
+    name: 'SenseNova-Decision-4B (GGUF, Q4_K_M)',
+    version: 'sensenova/SenseNova-Decision-4B-GGUF-Q4',
+    licenseId: 'Apache-2.0',
+    licenseText: texts.join('\n---\n\n'),
+  }, [`Upstream source: https://huggingface.co/${SENSENOVA_MODEL_REPOSITORY}`]);
+}
 
 /**
  * The notices file vendored for `ortVersion`. It is no longer downloadable from
@@ -797,6 +915,8 @@ export async function buildThirdPartyNotices(options) {
       formatPackageBlock('Tool', uv, [`Upstream source: ${uv.sourceUrl}`]),
     ),
     formatSection(SECTION_HEADERS.conversion, CONVERSION_NOTICE_LINE),
+    formatSection(SECTION_HEADERS.sensenovaEngine, loadSenseNovaEngineNotices()),
+    formatSection(SECTION_HEADERS.sensenovaModel, loadSenseNovaModelNotices()),
   ];
 
   return parts.join('\n');

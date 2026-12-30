@@ -8,7 +8,7 @@ import { config } from '../config.js';
 import type { Db } from '../db/connection.js';
 import { getCurrentPipelineSetting } from '../db/library/cull-pipeline.js';
 import { initJobsDb } from '../db/jobs/jobs.js';
-import { acceptLayaBase, layaBaseOffer, layaBaseOffered } from '../onboarding/laya-base.js';
+import { acceptDecideModel, decideModelOffer, decideModelOffered } from '../onboarding/decide-model.js';
 import { startingScopes } from '../onboarding/scopes.js';
 import {
   changesSinceReopened,
@@ -23,10 +23,10 @@ import { currentWorkRequest, saveDraft } from '../review-and-start/store.js';
 import { savePipelineChange } from './culling-profiles.js';
 import { libraryDb, type LibraryEnv } from './library-db.js';
 import { createOpenApiApp } from './openapi.js';
+import { ErrorBody } from './schemas/errors.js';
 import { startWork } from './review-and-start.js';
 import { jsonBody, withValidationError } from './route-helpers.js';
 import {
-  LayaBaseNotOffered,
   OnboardingNotReady,
   OnboardingReopen,
   OnboardingResponse,
@@ -62,7 +62,7 @@ async function view(db: Db) {
         }
       : null,
     active: onboardingActive(state),
-    laya_base: withJobsDb(layaBaseOffer),
+    decide_model: withJobsDb(decideModelOffer),
     changes: state ? await changesSinceReopened(db, state) : null,
   };
 }
@@ -106,7 +106,7 @@ const getRoute = createRoute({
   path: '/onboarding',
   tags: ['onboarding'],
   responses: withValidationError({
-    200: { description: 'The step, the choices, and what laya-base is', content: jsonBody(OnboardingResponse) },
+    200: { description: 'The step, the choices, and the Decide model on offer', content: jsonBody(OnboardingResponse) },
   }),
 });
 
@@ -140,24 +140,24 @@ onboardingRoutes.openapi(putRoute, async (c) => {
   return c.json(await view(db), 200);
 });
 
-const layaRoute = createRoute({
+const decideModelRoute = createRoute({
   method: 'post',
-  path: '/onboarding/laya-base',
+  path: '/onboarding/decide-model',
   tags: ['onboarding'],
-  summary: 'Download and prepare laya-base in the background, and use it to set aside frames and for the Forecast',
+  summary: 'Download the Decide model in the background, and use it to set aside frames and for the Forecast',
   responses: withValidationError({
     200: { description: 'Preparing, or ready', content: jsonBody(OnboardingResponse) },
-    409: { description: 'Fixer cannot offer laya-base', content: jsonBody(LayaBaseNotOffered) },
+    409: { description: 'Fixer cannot offer a Decide model', content: jsonBody(ErrorBody) },
   }),
 });
 
-onboardingRoutes.openapi(layaRoute, async (c) => {
+onboardingRoutes.openapi(decideModelRoute, async (c) => {
   const db = c.get('libraryDb');
-  if (!layaBaseOffered()) {
-    return c.json({ error: 'There is no Decide model Fixer can offer yet.', code: 'not_offered' as const }, 409);
+  if (!decideModelOffered()) {
+    return c.json({ error: 'There is no Decide model Fixer can offer yet.' }, 409);
   }
-  withJobsDb(acceptLayaBase);
-  setCullingStages(db, true, 'laya-base chosen in setup');
+  withJobsDb(acceptDecideModel);
+  setCullingStages(db, true, 'Decide model chosen in setup');
   return c.json(await view(db), 200);
 });
 

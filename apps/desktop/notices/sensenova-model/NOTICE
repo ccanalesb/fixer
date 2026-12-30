@@ -1,0 +1,19 @@
+SenseNova-Decision-4B
+
+This distribution includes model parameters and model assets and is made
+available under the Apache License, Version 2.0. See LICENSE.
+
+Base model materials:
+Qwen3.5
+Copyright 2026 Alibaba Cloud.
+Licensed under the Apache License, Version 2.0.
+The upstream license and copyright notice are retained in
+licenses/Qwen-Apache-2.0.txt.
+
+Modifications in this distribution include task-specific decision and
+localization readouts, localization quality prediction, and GGUF packaging.
+
+SenseNova inference code is licensed under the Apache License, Version 2.0.
+Third-party components retain their respective licenses and notices.
+
+This NOTICE provides attribution information and does not modify LICENSE.

@@ -1,4 +1,4 @@
-/** Setup on Home (`/api/onboarding*`): the step, the choices, laya-base's offer and the starting scopes. */
+/** Setup on Home (`/api/onboarding*`): the step, the choices, the Decide model's offer and the starting scopes. */
 import { z } from '@hono/zod-openapi';
 import { ONBOARDING_STEPS } from '../../onboarding/state.js';
 import { NotReadyError, StartWorkResponse, WorkScope } from './review-and-start.js';
@@ -20,9 +20,9 @@ export const OnboardingState = z
   })
   .openapi('OnboardingState');
 
-export const LayaBaseOffer = z
+export const DecideModelOffer = z
   .object({
-    /** Whether Fixer can offer it; when not, setup offers adding one's own culling model. */
+    /** Whether Fixer offers it; when not, setup offers adding one's own Decide model. */
     offered: z.boolean(),
     status: z.enum(['not_added', 'preparing', 'ready']),
     job_id: z.string().nullable(),
@@ -36,7 +36,7 @@ export const LayaBaseOffer = z
     download_mb: z.number().int(),
     tools: z.string(),
   })
-  .openapi('LayaBaseOffer');
+  .openapi('DecideModelOffer');
 
 export const OnboardingChanges = z
   .object({ capabilities: z.boolean(), ai: z.boolean(), criteria: z.boolean(), scope: z.boolean() })
@@ -48,7 +48,7 @@ export const OnboardingResponse = z
     state: OnboardingState.nullable(),
     /** Whether Home shows setup's steps. */
     active: z.boolean(),
-    laya_base: LayaBaseOffer,
+    decide_model: DecideModelOffer,
     /** While reopened: which choices differ from when setup opened. */
     changes: OnboardingChanges.nullable(),
   })
@@ -77,10 +77,6 @@ export const StartingScope = z
   .openapi('StartingScope');
 
 export const StartingScopesResponse = z.object({ scopes: z.array(StartingScope) }).openapi('StartingScopesResponse');
-
-export const LayaBaseNotOffered = z
-  .object({ error: z.string(), code: z.literal('not_offered') })
-  .openapi('LayaBaseNotOffered');
 
 export const OnboardingStartResponse = StartWorkResponse;
 export const OnboardingNotReady = NotReadyError;
