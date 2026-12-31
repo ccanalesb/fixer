@@ -40,7 +40,7 @@ export function ActivityPage() {
       )}
 
       <h2 className="text-card-title text-text mb-3">{ACTIVITY_RUNNING_NOW}</h2>
-      <div className="max-w-3xl space-y-4">
+      <div className="space-y-4">
         {active.runs === null ? null : active.runs.length === 0 ? (
           <p className="text-sm text-text-secondary">{ACTIVITY_NOTHING_RUNNING}</p>
         ) : (
@@ -49,7 +49,7 @@ export function ActivityPage() {
       </div>
 
       <h2 className="text-card-title text-text mt-10 mb-3">{ACTIVITY_PAST_RUNS}</h2>
-      <Card className="max-w-3xl">
+      <Card>
         {past.runs === null ? null : past.runs.length === 0 ? (
           <p className="text-sm text-text-secondary">{ACTIVITY_NO_PAST_RUNS}</p>
         ) : (

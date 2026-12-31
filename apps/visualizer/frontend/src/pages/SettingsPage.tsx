@@ -72,7 +72,7 @@ export function SettingsPage() {
   }, [hash])
 
   return (
-    <div className="max-w-5xl">
+    <div>
       <h1 className="text-section text-text mb-2">{SETTINGS_TITLE}</h1>
       <p className="mb-6 text-text-secondary">{SETTINGS_LEAD}</p>
       <ReviewAndStartReturnNotice />
