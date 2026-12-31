@@ -137,6 +137,17 @@ export function loadCullVerdictStamps(db: Db): Map<string, CullVerdictStamp> {
   );
 }
 
+/** How a culling run can end; `complete` is a run that decided every photo it set out to. */
+export const CULL_RUN_STATUSES = ['complete', 'cancelled', 'failed'] as const;
+export type CullRunStatus = (typeof CULL_RUN_STATUSES)[number];
+export type CullRunKind = 'job' | 'import' | 'redecide';
+
+/** What a finished run records: its status, plus the counts or the error that came with it. */
+export interface CullRunDetail {
+  status: CullRunStatus;
+  [key: string]: unknown;
+}
+
 /** Culling runs a job has started, one per attempt (a resumed job starts another). */
 export function listCullRunIdsForJob(db: Db, jobId: string): Set<number> {
   const rows = db.prepare('SELECT run_id FROM cull_runs WHERE job_id = ?').all(jobId) as { run_id: number }[];
@@ -145,7 +156,7 @@ export function listCullRunIdsForJob(db: Db, jobId: string): Set<number> {
 
 export function insertCullRun(
   db: Db,
-  run: { kind: 'job' | 'import' | 'redecide'; jobId: string | null; pipelineSettingVersion: number; detail?: Record<string, unknown> },
+  run: { kind: CullRunKind; jobId: string | null; pipelineSettingVersion: number; detail?: Record<string, unknown> },
 ): number {
   const info = db
     .prepare(
@@ -155,7 +166,7 @@ export function insertCullRun(
   return Number(info.lastInsertRowid);
 }
 
-export function finishCullRun(db: Db, runId: number, detail: Record<string, unknown>): void {
+export function finishCullRun(db: Db, runId: number, detail: CullRunDetail): void {
   db.prepare('UPDATE cull_runs SET finished_at = ?, detail_json = ? WHERE run_id = ?').run(
     nowIsoUtc(),
     JSON.stringify(detail),

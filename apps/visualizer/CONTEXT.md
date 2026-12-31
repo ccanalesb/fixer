@@ -159,6 +159,7 @@ Blocks are read-only. Every button of a tab is in its `ActionArea`, which comes 
 The last four were each enforced by a Python guardrail test that read the Flask
 tree with `ast`, and those went with it. Two are now structural instead: the
 registry is the only thing typed to hold a handler, and `withLibraryDb` is the
-only export that hands out a connection. The other two are conventions until
-something replaces the guardrails
-([#306](https://github.com/ccanalesb/fixer/issues/306)).
+only export that hands out a connection. The transitions seam is enforced again
+by `tests/job-transitions-guardrail.test.ts`, which scans `api/jobs.ts` and
+`api/runs.ts` for status literals and direct status writes; the status writes
+themselves go through the explicit job lifecycle table in `jobs/lifecycle.ts`.

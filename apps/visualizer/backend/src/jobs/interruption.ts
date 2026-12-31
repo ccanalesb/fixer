@@ -52,12 +52,15 @@ export interface AiPause {
   stage: StageKind | null;
 }
 
+export const AI_WAIT_REASONS = ['limit', 'ai_helper', 'culling_model', 'reading'] as const;
+export type AiWaitReason = (typeof AI_WAIT_REASONS)[number];
+
 export interface AiWait {
   /**
    * `culling_model`: the culling model is still being prepared on this Mac. `reading`: Fixer is
    * still reading the archive's files, and the run records its photos once they are all read.
    */
-  reason: 'limit' | 'ai_helper' | 'culling_model' | 'reading';
+  reason: AiWaitReason;
   /** For a limit: when the run goes on. */
   until: string | null;
   provider_id: string | null;
@@ -213,7 +216,5 @@ export function readAiProblem(meta: Record<string, unknown> | null | undefined):
 
 export function readAiWait(meta: Record<string, unknown> | null | undefined): AiWait | null {
   const v = record(meta?.[AI_WAIT_META_KEY]);
-  return v && (v.reason === 'limit' || v.reason === 'ai_helper' || v.reason === 'culling_model' || v.reason === 'reading')
-    ? (v as unknown as AiWait)
-    : null;
+  return v && (AI_WAIT_REASONS as readonly unknown[]).includes(v.reason) ? (v as unknown as AiWait) : null;
 }

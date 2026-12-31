@@ -5,6 +5,7 @@ import type { Db } from '../db/connection.js';
 import type { WritebackDecision } from './writeback-decision.js';
 import type { LivePickRating, WritebackCatalogWriter } from './writeback-catalog-writer.js';
 import { nowIsoUtc } from '../utils/datetime.js';
+import { pendingState, skippedState, writtenState } from './writeback-state.js';
 
 export type WritebackTrigger =
   | 'cull_job_complete'
@@ -113,31 +114,15 @@ export function syncWrittenFromLiveCatalog(
 ): Omit<LrWritebackStateRow, 'updated_at'> | null {
   if (kind === 'stars' && desiredRating !== null && live.rating === desiredRating) {
     if (!catalog.hasAppStars(imageKey, desiredRating)) return null;
-    return {
-      image_key: imageKey,
-      kind: 'stars',
-      status: 'written',
-      before_pick: null,
+    return writtenState(imageKey, 'stars', {
       before_rating: beforeRating,
-      written_pick: null,
       written_rating: desiredRating,
       stars_profile_version_id: starsProfileVersionId,
-      written_at: nowIsoUtc(),
-    };
+    });
   }
   if (kind === 'reject' && wantReject && live.pick === -1) {
     if (!catalog.hasAppReject(imageKey)) return null;
-    return {
-      image_key: imageKey,
-      kind: 'reject',
-      status: 'written',
-      before_pick: beforePick ?? 0,
-      before_rating: null,
-      written_pick: -1,
-      written_rating: null,
-      stars_profile_version_id: null,
-      written_at: nowIsoUtc(),
-    };
+    return writtenState(imageKey, 'reject', { before_pick: beforePick ?? 0, written_pick: -1 });
   }
   return null;
 }
@@ -147,17 +132,11 @@ export function adoptWrittenRejectState(
   row: LrWritebackStateRow | null,
   beforePick: number,
 ): Omit<LrWritebackStateRow, 'updated_at'> {
-  return {
-    image_key: imageKey,
-    kind: 'reject',
-    status: 'written',
+  return writtenState(imageKey, 'reject', {
     before_pick: row?.before_pick ?? beforePick,
-    before_rating: null,
     written_pick: -1,
-    written_rating: null,
-    stars_profile_version_id: null,
     written_at: row?.written_at ?? nowIsoUtc(),
-  };
+  });
 }
 
 export function adoptWrittenStarsState(
@@ -166,17 +145,12 @@ export function adoptWrittenStarsState(
   starsProfileVersionId: number | null,
   row: LrWritebackStateRow | null,
 ): Omit<LrWritebackStateRow, 'updated_at'> {
-  return {
-    image_key: imageKey,
-    kind: 'stars',
-    status: 'written',
-    before_pick: null,
+  return writtenState(imageKey, 'stars', {
     before_rating: row?.before_rating ?? null,
-    written_pick: null,
     written_rating: rating,
     stars_profile_version_id: starsProfileVersionId,
     written_at: row?.written_at ?? nowIsoUtc(),
-  };
+  });
 }
 
 export function stayPendingOnFileWriteFailure(
@@ -191,10 +165,7 @@ export function stayPendingOnFileWriteFailure(
     if (kind === 'stars') tally.file_error_stars += 1;
     else tally.file_error_reject += 1;
   }
-  return {
-    image_key: imageKey,
-    kind,
-    status: 'pending',
+  return pendingState(imageKey, kind, {
     before_pick: row?.before_pick ?? null,
     before_rating: row?.before_rating ?? null,
     written_pick: row?.written_pick ?? null,
@@ -202,7 +173,7 @@ export function stayPendingOnFileWriteFailure(
     stars_profile_version_id:
       kind === 'stars' ? (row?.stars_profile_version_id ?? starsProfileVersionId) : null,
     written_at: row?.written_at ?? null,
-  };
+  });
 }
 
 export function notFoundState(
@@ -213,15 +184,12 @@ export function notFoundState(
 ): Omit<LrWritebackStateRow, 'updated_at'> {
   if (kind === 'stars') tally.image_not_found_stars += 1;
   else tally.image_not_found_reject += 1;
-  return {
-    image_key: imageKey,
-    kind,
-    status: 'skipped',
+  return skippedState(imageKey, kind, {
     before_pick: row?.before_pick ?? null,
     before_rating: row?.before_rating ?? null,
     written_pick: row?.written_pick ?? null,
     written_rating: row?.written_rating ?? null,
     stars_profile_version_id: row?.stars_profile_version_id ?? null,
     written_at: row?.written_at ?? null,
-  };
+  });
 }

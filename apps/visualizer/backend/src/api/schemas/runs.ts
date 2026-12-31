@@ -4,14 +4,14 @@
 import { z } from '@hono/zod-openapi';
 import { CriteriaMadeUnder } from './criteria.js';
 import { PaginationMeta } from './pagination.js';
+import { RUN_STATUSES } from '../../runs/run-view.js';
+import { AI_FAILURE_LAYERS } from '../../providers/ai-failure.js';
+import { AI_WAIT_REASONS } from '../../jobs/interruption.js';
+import { STAGE_KINDS } from '../../cull/types.js';
 
-export const RunStatus = z
-  .enum(['queued', 'running', 'paused', 'waiting', 'stopped', 'failed', 'finished'])
-  .openapi('RunStatus');
+export const RunStatus = z.enum(RUN_STATUSES).openapi('RunStatus');
 
-export const AiFailureLayer = z
-  .enum(['address', 'not_answering', 'key', 'billing', 'model', 'limit', 'consent', 'answer'])
-  .openapi('AiFailureLayer');
+export const AiFailureLayer = z.enum(AI_FAILURE_LAYERS).openapi('AiFailureLayer');
 
 /** Why a paused run paused. */
 export const RunPause = z
@@ -25,7 +25,7 @@ export const RunPause = z
     resets_at: z.string().nullable(),
     paused_at: z.string(),
     /** The culling stage whose model failed; null for the describe and score model. */
-    stage: z.enum(['culling_profile', 'score_forecast']).nullable().optional(),
+    stage: z.enum(STAGE_KINDS).nullable().optional(),
   })
   .openapi('RunPause');
 
@@ -35,7 +35,7 @@ export const RunPause = z
  */
 export const RunWait = z
   .object({
-    reason: z.enum(['limit', 'ai_helper', 'culling_model', 'reading']),
+    reason: z.enum(AI_WAIT_REASONS),
     until: z.string().nullable(),
     provider_id: z.string().nullable(),
     provider_name: z.string().nullable(),

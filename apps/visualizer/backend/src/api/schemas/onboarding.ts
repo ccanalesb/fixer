@@ -1,6 +1,7 @@
 /** Setup on Home (`/api/onboarding*`): the step, the choices, the Decide model's offer and the starting scopes. */
 import { z } from '@hono/zod-openapi';
-import { ONBOARDING_STEPS } from '../../onboarding/state.js';
+import { ONBOARDING_REOPEN_AT, ONBOARDING_STEPS } from '../../onboarding/state.js';
+import { DECIDE_MODEL_STATUSES } from '../../onboarding/decide-model.js';
 import { NotReadyError, StartWorkResponse, WorkScope } from './review-and-start.js';
 
 export const OnboardingStep = z.enum(ONBOARDING_STEPS).openapi('OnboardingStep');
@@ -24,7 +25,7 @@ export const DecideModelOffer = z
   .object({
     /** Whether Fixer offers it; when not, setup offers adding one's own Decide model. */
     offered: z.boolean(),
-    status: z.enum(['not_added', 'preparing', 'ready']),
+    status: z.enum(DECIDE_MODEL_STATUSES),
     job_id: z.string().nullable(),
     last_error: z.string().nullable(),
     name: z.string(),
@@ -63,7 +64,7 @@ export const OnboardingUpdate = z
   .openapi('OnboardingUpdate');
 
 export const OnboardingReopen = z
-  .object({ at: z.enum(['capabilities', 'ai']) })
+  .object({ at: z.enum(ONBOARDING_REOPEN_AT) })
   .openapi('OnboardingReopen');
 
 export const StartingScope = z

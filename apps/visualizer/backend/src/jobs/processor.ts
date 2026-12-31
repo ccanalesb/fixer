@@ -18,7 +18,6 @@ import {
   getWaitingJobs,
   initJobsDb,
   updateJobField,
-  updateJobStatus,
   type JobRow,
 } from '../db/jobs/jobs.js';
 import { nowIsoUtc } from '../utils/datetime.js';
@@ -29,6 +28,7 @@ import { JOB_TYPES_BY_NAME } from './registry.js';
 import { ensureCatalogCache } from './handlers/catalog-cache.js';
 import { JobRunner } from './runner.js';
 import { AI_WAIT_META_KEY, readAiWait } from './interruption.js';
+import { transitionJob } from './lifecycle.js';
 import { ProviderRegistry } from '../providers/registry.js';
 
 /** Emit at most one progress broadcast per job per second. */
@@ -120,7 +120,7 @@ export function recoverOrphanedJobs(db: Db): string[] {
       (checkpoint as Record<string, unknown>).checkpoint_version === 1;
 
     if (hasV1Checkpoint) {
-      updateJobStatus(db, job.id, 'pending', {
+      transitionJob(db, job.id, 'recover_resume', job.status, {
         progress: job.progress || 0,
         currentStep: 'Recovered after restart',
       });
@@ -131,7 +131,7 @@ export function recoverOrphanedJobs(db: Db): string[] {
       addJobLog(db, job.id, 'info', 'Recovered after restart; job re-queued with checkpoint.');
       recovered.push(job.id);
     } else {
-      updateJobStatus(db, job.id, 'failed');
+      transitionJob(db, job.id, 'recover_fail', job.status);
       addJobLog(
         db,
         job.id,
@@ -228,7 +228,7 @@ export async function releaseWaitingJobs(
     const meta = { ...(job.metadata ?? {}) };
     delete meta[AI_WAIT_META_KEY];
     updateJobField(db, job.id, 'metadata', meta);
-    updateJobStatus(db, job.id, 'pending');
+    transitionJob(db, job.id, 'release_wait', job.status);
     addJobLog(db, job.id, 'info', message);
     released.push(job.id);
   }

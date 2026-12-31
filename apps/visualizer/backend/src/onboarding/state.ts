@@ -18,8 +18,16 @@ import { ProviderRegistry } from '../providers/registry.js';
 import { resolveModel } from '../providers/resolution.js';
 import { currentWorkRequest, lastStartedRequest } from '../review-and-start/store.js';
 
-export const ONBOARDING_STEPS = ['capabilities', 'ai', 'criteria', 'scope', 'review', 'done'] as const;
+/** The steps setup walks the photographer through, in order; `done` is leaving setup. */
+export const SETUP_STEPS = ['capabilities', 'ai', 'criteria', 'scope', 'review'] as const;
+export type SetupStep = (typeof SETUP_STEPS)[number];
+
+export const ONBOARDING_STEPS = [...SETUP_STEPS, 'done'] as const;
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
+
+/** The steps setup can be reopened at: the first two; the archive is never revisited. */
+export const ONBOARDING_REOPEN_AT = ['capabilities', 'ai'] as const;
+export type OnboardingReopenAt = (typeof ONBOARDING_REOPEN_AT)[number];
 
 export interface OnboardingCapabilities {
   cull: boolean;
@@ -96,6 +104,43 @@ export function saveOnboarding(db: Db, state: OnboardingState): void {
 
 /** Whether Home shows setup's steps. */
 export const onboardingActive = (state: OnboardingState | null): boolean => state !== null && state.step !== 'done';
+
+/**
+ * The setup step machine. A photographer can go to any setup step, forward or back to change a
+ * choice; setup ends only through `close` or `start`, and reopens only at `capabilities` or `ai`.
+ */
+export type OnboardingEvent =
+  | { type: 'goto'; step: OnboardingStep }
+  | { type: 'reopen'; at: OnboardingReopenAt; reopened_with: OnboardingFingerprint }
+  | { type: 'close' }
+  | { type: 'start'; run_id: string };
+
+const isSetupStep = (v: unknown): v is SetupStep => SETUP_STEPS.includes(v as SetupStep);
+
+/** Whether setup may move to `step`: every step of the walk, and `done` only through close/start. */
+export function canGotoSetupStep(step: OnboardingStep): boolean {
+  return isSetupStep(step);
+}
+
+/** The state after `event`; `goto` refuses to leave setup, so `done` comes only from close/start. */
+export function transitionOnboarding(state: OnboardingState, event: OnboardingEvent): OnboardingState {
+  switch (event.type) {
+    case 'goto':
+      if (!canGotoSetupStep(event.step)) return state;
+      return { ...state, step: event.step };
+    case 'reopen':
+      return { ...state, step: event.at, scope_choice: null, reopened_with: event.reopened_with };
+    case 'close':
+      return { ...state, step: 'done', reopened_with: null };
+    case 'start':
+      return {
+        ...state,
+        step: 'done',
+        reopened_with: null,
+        first_run_id: state.first_run_id ?? event.run_id,
+      };
+  }
+}
 
 const digest = (value: unknown): string => createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 16);
 

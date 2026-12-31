@@ -43,10 +43,10 @@ import {
   getWaitingJobs,
   initJobsDb,
   updateJobField,
-  updateJobStatus,
 } from '../db/jobs/jobs.js';
 import type { Db } from '../db/connection.js';
 import { AI_WAIT_META_KEY, readAiWait, type AiWait } from '../jobs/interruption.js';
+import { transitionJob } from '../jobs/lifecycle.js';
 import { RUN_NAME_META_KEY } from '../jobs/handlers/run-scope.js';
 import { batchKeysWithSendWork } from '../jobs/handlers/work-keys.js';
 import { emitJobEvent } from '../websocket/events.js';
@@ -322,7 +322,7 @@ function queueKeptPhotosWaitingForAiHelper(jobsDb: Db, imageKeys: string[]): str
   };
   const job = getJob(jobsDb, jobId, { logsLimit: 0 })!;
   updateJobField(jobsDb, jobId, 'metadata', { ...job.metadata, [KEPT_BY_YOU_META_KEY]: true, [AI_WAIT_META_KEY]: wait });
-  updateJobStatus(jobsDb, jobId, 'waiting');
+  transitionJob(jobsDb, jobId, 'queue_waiting_for_helper', job.status);
   addJobLog(jobsDb, jobId, 'info', 'Waiting for an AI helper that can read photos');
   return jobId;
 }

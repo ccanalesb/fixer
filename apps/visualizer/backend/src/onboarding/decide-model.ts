@@ -24,7 +24,8 @@ export const DECIDE_MODEL = {
   tools: '',
 } as const;
 
-export type DecideModelStatus = 'not_added' | 'preparing' | 'ready';
+export const DECIDE_MODEL_STATUSES = ['not_added', 'preparing', 'ready'] as const;
+export type DecideModelStatus = (typeof DECIDE_MODEL_STATUSES)[number];
 
 export interface DecideModelOffer {
   offered: boolean;

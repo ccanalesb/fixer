@@ -19,15 +19,17 @@ import type { StageKind } from '../cull/types.js';
 import { NO_PHOTO_PROVIDER_LEFT } from './fallback.js';
 import { resolveModel } from './resolution.js';
 
-export type AiFailureLayer =
-  | 'address'
-  | 'not_answering'
-  | 'key'
-  | 'billing'
-  | 'model'
-  | 'limit'
-  | 'consent'
-  | 'answer';
+export const AI_FAILURE_LAYERS = [
+  'address',
+  'not_answering',
+  'key',
+  'billing',
+  'model',
+  'limit',
+  'consent',
+  'answer',
+] as const;
+export type AiFailureLayer = (typeof AI_FAILURE_LAYERS)[number];
 
 export interface AiFailure {
   layer: AiFailureLayer;

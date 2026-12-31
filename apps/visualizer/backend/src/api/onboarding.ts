@@ -17,6 +17,7 @@ import {
   onboardingActive,
   readOnboarding,
   saveOnboarding,
+  transitionOnboarding,
   type OnboardingState,
 } from '../onboarding/state.js';
 import { currentWorkRequest, saveDraft } from '../review-and-start/store.js';
@@ -126,9 +127,9 @@ onboardingRoutes.openapi(putRoute, async (c) => {
   const db = c.get('libraryDb');
   const body = c.req.valid('json');
   const before = readOnboarding(db) ?? stateFromCurrentSetup(db);
+  const stepped = body.step ? transitionOnboarding(before, { type: 'goto', step: body.step }) : before;
   const next = normalizeOnboardingState({
-    ...before,
-    ...(body.step ? { step: body.step } : {}),
+    ...stepped,
     ...(body.capabilities ? { capabilities: body.capabilities } : {}),
     ...(body.scope_choice !== undefined ? { scope_choice: body.scope_choice } : {}),
   });
@@ -186,7 +187,14 @@ onboardingRoutes.openapi(reopenRoute, async (c) => {
   const db = c.get('libraryDb');
   const state = readOnboarding(db) ?? stateFromCurrentSetup(db);
   const reopened = { ...state, step: c.req.valid('json').at, scope_choice: null };
-  saveOnboarding(db, { ...reopened, reopened_with: await fingerprintChoices(db, reopened) });
+  saveOnboarding(
+    db,
+    transitionOnboarding(state, {
+      type: 'reopen',
+      at: c.req.valid('json').at,
+      reopened_with: await fingerprintChoices(db, reopened),
+    }),
+  );
   return c.json(await view(db), 200);
 });
 
@@ -203,7 +211,7 @@ const closeRoute = createRoute({
 onboardingRoutes.openapi(closeRoute, async (c) => {
   const db = c.get('libraryDb');
   const state = readOnboarding(db) ?? stateFromCurrentSetup(db);
-  saveOnboarding(db, { ...state, step: 'done', reopened_with: null });
+  saveOnboarding(db, transitionOnboarding(state, { type: 'close' }));
   return c.json(await view(db), 200);
 });
 
@@ -224,6 +232,6 @@ onboardingRoutes.openapi(startRoute, async (c) => {
   draftFromSetup(db, state);
   const started = await startWork(db, currentWorkRequest(db).request);
   if ('error' in started) return c.json(started, 409);
-  saveOnboarding(db, { ...state, step: 'done', reopened_with: null, first_run_id: state.first_run_id ?? started.job.id });
+  saveOnboarding(db, transitionOnboarding(state, { type: 'start', run_id: started.job.id }));
   return c.json(started, 201);
 });

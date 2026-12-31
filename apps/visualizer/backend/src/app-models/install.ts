@@ -28,6 +28,8 @@ export class AppModelSourceError extends Error {
   }
 }
 
+export const APP_MODEL_STATUSES = ['ready', 'converting'] as const;
+
 export type ModelSource =
   | { kind: 'folder'; /** Absolute, `~` expanded. */ source: string }
   | { kind: 'hugging_face'; /** `id` or `id@revision`, as entered. */ source: string };
@@ -99,7 +101,7 @@ export interface AppModelStatus {
   name: string;
   source: string | null;
   revision: string | null;
-  status: 'ready' | 'converting';
+  status: (typeof APP_MODEL_STATUSES)[number];
   job_id: string | null;
 }
 
