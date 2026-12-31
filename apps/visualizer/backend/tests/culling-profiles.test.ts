@@ -338,6 +338,7 @@ describe('PUT /api/culling-profiles/pipeline/local-signals', () => {
       { id: 'sharpness', enabled: true, threshold: 20 },
       { id: 'faces+pose', enabled: false, threshold: 30 },
       { id: 'eye state', enabled: false, threshold: 0.5 },
+      { id: 'cull-not-selected', enabled: false },
     ]);
   });
 
@@ -347,7 +348,15 @@ describe('PUT /api/culling-profiles/pipeline/local-signals', () => {
       { id: 'sharpness', enabled: false, threshold: 30 },
       { id: 'faces+pose', enabled: false, threshold: 30 },
       { id: 'eye state', enabled: false, threshold: 0.5 },
+      { id: 'cull-not-selected', enabled: false },
     ]);
+  });
+
+  it('turns the Cull pick signal on by id', async () => {
+    expect((await put({ id: 'cull-not-selected', enabled: true })).status).toBe(200);
+    expect(
+      fx.withDb((db) => getCurrentPipelineSetting(db).config.local_signals?.find((b) => b.id === 'cull-not-selected')),
+    ).toEqual({ id: 'cull-not-selected', enabled: true });
   });
 
   it('refuses an empty body and unknown keys', async () => {

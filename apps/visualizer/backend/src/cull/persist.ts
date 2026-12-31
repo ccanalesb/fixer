@@ -11,11 +11,22 @@ import { updateStageDecision, upsertStageAnswer } from '../db/library/cull-stage
 import { upsertCullVerdict } from '../db/library/cull-verdicts.js';
 import { isSetAsideByHand } from '../db/library/sent-by-hand.js';
 import { libraryWrite } from '../db/library/write.js';
-import { decidePhoto } from './decide.js';
+import { decidePhoto, type LocalSignalInput } from './decide.js';
 import type { PhotoDecision, ResolvedStage, StageAnswers } from './types.js';
 import { sharpnessReadout } from '../db/library/frame-substance.js';
 import { facesPoseReadout } from '../db/library/face-pose.js';
 import { eyeStateReadout } from '../db/library/eye-state.js';
+import { cullPickReadout } from '../db/library/cull-signal.js';
+
+/** Every local signal's stored readout for one photo, the Cull pick included. */
+export function localSignalInput(db: Db, imageKey: string): LocalSignalInput {
+  return {
+    sharpness: sharpnessReadout(db, imageKey),
+    facesPose: facesPoseReadout(db, imageKey),
+    eyeState: eyeStateReadout(db, imageKey),
+    cullPick: cullPickReadout(db, imageKey),
+  };
+}
 
 /**
  * Pending reason of a photo a stage's endpoint stopped answering on. Kept whatever the verdict (a photo
@@ -68,7 +79,7 @@ export function decideAndStorePhoto(db: Db, ctx: CullContext, args: StorePhotoAr
     sentByHand: args.sentByHand,
     setAsideByHand: args.setAsideByHand ?? isSetAsideByHand(db, args.imageKey),
     scoreForecastAvailable: ctx.scoreForecastAvailable,
-    localSignals: { sharpness: sharpnessReadout(db, args.imageKey), facesPose: facesPoseReadout(db, args.imageKey), eyeState: eyeStateReadout(db, args.imageKey) },
+    localSignals: localSignalInput(db, args.imageKey),
   });
   libraryWrite(db, () => {
     for (const stage of ctx.stages) {

@@ -321,6 +321,11 @@ describe('CullingTab — set aside by a local signal', () => {
     renderWithSignal('eye state', 0.6)
     expect(await screen.findByText(/Eye state: eyes closed \(cut 0\.6\)/)).toBeInTheDocument()
   })
+
+  it('names the Cull pick signal', async () => {
+    renderWithSignal('cull-not-selected', 0)
+    expect(await screen.findByText('Cull: not among the photos Cull picked')).toBeInTheDocument()
+  })
 })
 
 describe('CullingTab — profile readings', () => {

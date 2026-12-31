@@ -14,6 +14,9 @@ import {
   DECIDE_PANEL_VERDICTS,
   DECIDE_PANEL_VERDICT,
   DECIDE_PANEL_SET_ASIDE,
+  DECIDE_PANEL_CULL,
+  DECIDE_PANEL_CULL_PICK,
+  DECIDE_PANEL_CULL_PICK_SUB,
   DECIDE_REDECIDE_ACTION,
   DECIDE_REDECIDE_QUEUED,
 } from '../../constants/strings'
@@ -79,6 +82,7 @@ export function DecidePanel() {
 
   const cfg: PipelineSettingResponse['config'] = pipeline.config
   const threshold = cfg.score_forecast.threshold
+  const cullPickEnabled = cfg.local_signals?.find((b) => b.id === 'cull-not-selected')?.enabled ?? false
 
   const setThreshold = (v: number) => {
     void CullingProfilesAPI.saveScoreForecast({ threshold: v }).catch(() => {})
@@ -135,6 +139,20 @@ export function DecidePanel() {
           <span className="text-[13px] font-medium text-text">{DECIDE_PANEL_THRESHOLD}</span>
           <ThresholdStepper value={threshold} onStep={setThreshold} />
         </div>
+      </Panel>
+
+      <Panel title={DECIDE_PANEL_CULL}>
+        <Row
+          name={DECIDE_PANEL_CULL_PICK}
+          sub={DECIDE_PANEL_CULL_PICK_SUB}
+          trailing={
+            <RowSwitch
+              label={DECIDE_PANEL_CULL_PICK}
+              checked={cullPickEnabled}
+              onToggle={(v) => void CullingProfilesAPI.saveLocalSignal({ id: 'cull-not-selected', enabled: v })}
+            />
+          }
+        />
       </Panel>
 
       <Panel title={DECIDE_PANEL_VERDICTS}>

@@ -9,6 +9,7 @@ import {
   DECISION_REASON_NOT_CHECKED,
   DECISION_REASON_PASSED,
   DECISION_REASON_PROFILE,
+  DECISION_REASON_SIGNAL_CULL_NOT_SELECTED,
   DECISION_REASON_SIGNAL_EYE_STATE,
   DECISION_REASON_SIGNAL_FACES_POSE,
   DECISION_REASON_SIGNAL_OTHER,
@@ -37,6 +38,7 @@ export function signalReason(signalId: string, cut: number | null | undefined): 
   if (signalId === 'sharpness') return DECISION_REASON_SIGNAL_SHARPNESS(threshold)
   if (signalId === 'faces+pose') return DECISION_REASON_SIGNAL_FACES_POSE(threshold)
   if (signalId === 'eye state') return DECISION_REASON_SIGNAL_EYE_STATE(threshold)
+  if (signalId === 'cull-not-selected') return DECISION_REASON_SIGNAL_CULL_NOT_SELECTED
   return DECISION_REASON_SIGNAL_OTHER(signalId, threshold)
 }
 

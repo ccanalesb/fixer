@@ -5,7 +5,7 @@
 import { performance } from 'node:perf_hooks';
 import { cullPhoto } from '../../cull/answer-photo.js';
 import { decidePhoto } from '../../cull/decide.js';
-import { decideAndStorePhoto, type CullContext } from '../../cull/persist.js';
+import { decideAndStorePhoto, localSignalInput, type CullContext } from '../../cull/persist.js';
 import { selectPhotosToCull } from '../../cull/select.js';
 import { CullingModels, resolveStageModelIds, stageModelsFrom, stagesOn } from '../../cull/stage-models.js';
 import { resolveLibraryStages, throwIfStageProblem } from '../../cull/stage-resolver.js';
@@ -19,9 +19,6 @@ import { seedCullingDefaults } from '../../db/library/cull-profiles.js';
 import { loadCurrentStageAnswers, readStoredStageModelIds } from '../../db/library/cull-stages.js';
 import { listSentByHandKeys, listSetAsideByHandKeys } from '../../db/library/sent-by-hand.js';
 import { getCullVerdict, listCullRunIdsForJob, insertCullRun, finishCullRun } from '../../db/library/cull-verdicts.js';
-import { sharpnessReadout } from '../../db/library/frame-substance.js';
-import { facesPoseReadout } from '../../db/library/face-pose.js';
-import { eyeStateReadout } from '../../db/library/eye-state.js';
 import { libraryWrite } from '../../db/library/write.js';
 import { createEventLoopYieldState, pollCancelAndYield } from '../../utils/yield.js';
 import {
@@ -201,7 +198,7 @@ export async function runCullPass(
       sentByHand: byHand,
       setAsideByHand: setAsideByHand.has(key),
       scoreForecastAvailable: cullCtx.scoreForecastAvailable,
-      localSignals: { sharpness: sharpnessReadout(db, key), facesPose: facesPoseReadout(db, key), eyeState: eyeStateReadout(db, key) },
+      localSignals: localSignalInput(db, key),
     });
     tally(key, d);
   }

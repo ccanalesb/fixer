@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   blurTier,
+  decideCullNotSelected,
   decideEyeState,
   decideFacesPose,
   decideSharpness,
@@ -16,6 +17,7 @@ import {
   SHARPNESS_BLURRED_DEFAULT,
   SHARPNESS_SOFT_DEFAULT,
 } from '../src/cull/signals.js';
+import type { CullPickReadout } from '../src/cull/signals.js';
 import type { LocalSignalBlock } from '../src/cull/types.js';
 
 const block = (enabled: boolean, threshold?: number): LocalSignalBlock => ({
@@ -130,5 +132,29 @@ describe('decide eye state', () => {
   it('never filters a stale or not-computed readout', () => {
     expect(decideEyeState({ state: 'stale', leftEyeOpen: 0.2, rightEyeOpen: 0.3 }, esBlock(true)).filtered).toBe(false);
     expect(decideEyeState({ state: 'not_computed', leftEyeOpen: null, rightEyeOpen: null }, esBlock(true)).filtered).toBe(false);
+  });
+});
+
+describe('decide cull pick signal', () => {
+  const pickBlock = (enabled: boolean): LocalSignalBlock => ({ id: 'cull-not-selected', enabled });
+  const outcome = (overrides: Partial<CullPickReadout> = {}): CullPickReadout => ({
+    state: 'present',
+    bucket: 'selected',
+    ...overrides,
+  });
+
+  it('sets aside what Cull did not pick only with its switch on', () => {
+    expect(decideCullNotSelected(outcome({ bucket: 'unrated' }), pickBlock(true)).filtered).toBe(true);
+    expect(decideCullNotSelected(outcome({ bucket: 'blurred' }), pickBlock(true)).filtered).toBe(true);
+    expect(decideCullNotSelected(outcome({ bucket: 'unrated' }), pickBlock(false)).filtered).toBe(false);
+  });
+
+  it('passes a pick, an outcome with no pick, a stale pick and a photo Cull never checked', () => {
+    expect(decideCullNotSelected(outcome(), pickBlock(true)).filtered).toBe(false);
+    expect(decideCullNotSelected(outcome({ bucket: null }), pickBlock(true)).filtered).toBe(false);
+    expect(decideCullNotSelected(outcome({ state: 'stale', bucket: 'unrated' }), pickBlock(true)).filtered).toBe(false);
+    expect(
+      decideCullNotSelected(outcome({ state: 'not_computed', bucket: 'unrated' }), pickBlock(true)).filtered,
+    ).toBe(false);
   });
 });

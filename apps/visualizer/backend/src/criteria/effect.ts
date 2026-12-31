@@ -8,6 +8,7 @@
  * A rubric draft is worked out both ways: with its following Forecast questions kept, and updated too.
  */
 import { decidePhoto } from '../cull/decide.js';
+import { localSignalInput } from '../cull/persist.js';
 import { selectPhotosToCull } from '../cull/select.js';
 import { readCurrentStages } from '../cull/stages.js';
 import type { CullSummaryVerdict } from '../cull/types.js';
@@ -59,6 +60,7 @@ function decideFromStored(db: Db, keys: readonly string[]): Decided {
       sentByHand: sentByHand.has(key),
       setAsideByHand: setAsideByHand.has(key),
       scoreForecastAvailable,
+      localSignals: localSignalInput(db, key),
     });
     verdicts.set(key, decision.verdict);
   }

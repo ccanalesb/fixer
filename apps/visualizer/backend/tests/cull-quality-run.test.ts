@@ -12,7 +12,7 @@ import { LibraryFixture } from './helpers/library-fixture.js';
 import { openLibraryDb } from '../src/db/connection.js';
 import { runQualityCullOverKeys } from '../src/cull/quality/run.js';
 import { countQualityByBucket, getLatestQualityRun, loadQualityResults } from '../src/db/library/cull-quality.js';
-import { upgradeLibrarySchema } from '../src/db/library/bootstrap.js';
+import { LIBRARY_SCHEMA_VERSION, upgradeLibrarySchema } from '../src/db/library/bootstrap.js';
 
 let fx: LibraryFixture;
 let dir: string;
@@ -356,7 +356,7 @@ describe('schema upgrade to the quality tables', () => {
     const db = openLibraryDb(fx.dbPath);
     try {
       upgradeLibrarySchema(db);
-      expect(db.pragma('user_version', { simple: true })).toBe(29);
+      expect(db.pragma('user_version', { simple: true })).toBe(LIBRARY_SCHEMA_VERSION);
       const tables = (
         db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'cull_quality_%' ORDER BY name").all() as {
           name: string;
@@ -364,7 +364,7 @@ describe('schema upgrade to the quality tables', () => {
       ).map((r) => r.name);
       expect(tables).toEqual(['cull_quality_analyses', 'cull_quality_results', 'cull_quality_runs']);
       upgradeLibrarySchema(db);
-      expect(db.pragma('user_version', { simple: true })).toBe(29);
+      expect(db.pragma('user_version', { simple: true })).toBe(LIBRARY_SCHEMA_VERSION);
     } finally {
       db.close();
     }
@@ -402,7 +402,7 @@ describe('schema upgrade to the quality tables', () => {
     const db = openLibraryDb(fx.dbPath);
     try {
       upgradeLibrarySchema(db);
-      expect(db.pragma('user_version', { simple: true })).toBe(29);
+      expect(db.pragma('user_version', { simple: true })).toBe(LIBRARY_SCHEMA_VERSION);
       const row = db.prepare('SELECT image_key, bucket, score FROM cull_quality_results').get();
       expect(row).toEqual({ image_key: 'a', bucket: 'selected', score: 80.5 });
       db.prepare(

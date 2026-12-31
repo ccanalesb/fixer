@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import {
   decidePhoto,
   decideProfileLevelSet,
+  type DecideOptions,
   levelSetReadout,
   requiredStages,
   scoreForecastHighestP8,
@@ -337,5 +338,74 @@ describe('the local sharpness signal', () => {
       verdict: 'passed',
       filteredBySignal: null,
     });
+  });
+});
+
+describe('the Cull pick signal', () => {
+  const pass7 = profile(7, [5, 5, 5, 5]);
+  const pass10 = profile(10, [5, 5, 5, 5]);
+  const passAnswers = { [S7.stageKey]: pass7, [S10.stageKey]: pass10, score_forecast: PASSING_FORECAST };
+  const withPick = (enabled: boolean): PipelineSettingConfig => ({
+    ...PIPELINE,
+    local_signals: [{ id: 'cull-not-selected', enabled }],
+  });
+  const pick = (overrides: Partial<NonNullable<DecideOptions['localSignals']>['cullPick']> = {}) => ({
+    state: 'present' as const,
+    bucket: 'selected' as const,
+    ...overrides,
+  });
+
+  it('sets aside a photo Cull did not pick while the switch is on, naming cull-not-selected@v1', () => {
+    for (const bucket of ['unrated', 'blurred', 'duplicates', 'closed_eyes'] as const) {
+      expect(
+        decidePhoto(withPick(true), STAGES, passAnswers, { localSignals: { cullPick: pick({ bucket }) } }),
+      ).toMatchObject({ verdict: 'filtered', filteredBy: null, filteredBySignal: 'cull-not-selected@v1' });
+    }
+  });
+
+  it('passes a pick, an outcome with no pick, a photo Cull never checked, and does nothing while off', () => {
+    expect(decidePhoto(withPick(true), STAGES, passAnswers, { localSignals: { cullPick: pick() } })).toMatchObject({
+      verdict: 'passed',
+      filteredBySignal: null,
+    });
+    expect(
+      decidePhoto(withPick(true), STAGES, passAnswers, { localSignals: { cullPick: pick({ bucket: null }) } }),
+    ).toMatchObject({ verdict: 'passed', filteredBySignal: null });
+    expect(
+      decidePhoto(withPick(true), STAGES, passAnswers, {
+        localSignals: { cullPick: pick({ state: 'not_computed', bucket: 'unrated' }) },
+      }),
+    ).toMatchObject({ verdict: 'passed', filteredBySignal: null });
+    expect(
+      decidePhoto(withPick(true), STAGES, passAnswers, {
+        localSignals: { cullPick: pick({ state: 'stale', bucket: 'unrated' }) },
+      }),
+    ).toMatchObject({ verdict: 'passed', filteredBySignal: null });
+    expect(
+      decidePhoto(withPick(false), STAGES, passAnswers, { localSignals: { cullPick: pick({ bucket: 'unrated' }) } }),
+    ).toMatchObject({ verdict: 'passed', filteredBySignal: null });
+  });
+
+  it('leaves a photo sent by hand passed', () => {
+    expect(
+      decidePhoto(withPick(true), STAGES, passAnswers, {
+        sentByHand: true,
+        localSignals: { cullPick: pick({ bucket: 'unrated' }) },
+      }),
+    ).toMatchObject({ verdict: 'passed', filteredBySignal: null });
+  });
+
+  it('keeps the sharper signal’s name when another local signal already set it aside', () => {
+    const cfg: PipelineSettingConfig = {
+      ...withPick(true),
+      local_signals: [
+        { id: 'sharpness', enabled: true, threshold: 10 },
+        { id: 'cull-not-selected', enabled: true },
+      ],
+    };
+    const d = decidePhoto(cfg, STAGES, passAnswers, {
+      localSignals: { sharpness: { state: 'present', lapVar: 5 }, cullPick: pick({ bucket: 'unrated' }) },
+    });
+    expect(d).toMatchObject({ verdict: 'filtered', filteredBySignal: 'sharpness@v1' });
   });
 });

@@ -8,7 +8,7 @@
  */
 import { profilesCombine } from './default-pipeline.js';
 import { EXCUSAL_SUFFIX, excusalId } from './forecast-questions.js';
-import { decideSharpness, sharpnessSignalKey, SHARPNESS_ID, decideFacesPose, facesPoseSignalKey, FACES_POSE_ID, decideEyeState, eyeStateSignalKey, EYE_STATE_ID } from './signals.js';
+import { decideSharpness, sharpnessSignalKey, SHARPNESS_ID, decideFacesPose, facesPoseSignalKey, FACES_POSE_ID, decideEyeState, eyeStateSignalKey, EYE_STATE_ID, decideCullNotSelected, cullNotSelectedSignalKey, CULL_NOT_SELECTED_ID, type CullPickReadout } from './signals.js';
 import type {
   CullVerdict,
   LocalSignalBlock,
@@ -117,7 +117,11 @@ export interface LocalSignalInput {
   sharpness?: { state: 'not_computed' | 'stale' | 'present'; lapVar: number | null };
   facesPose?: { state: 'not_computed' | 'stale' | 'present'; faceCount: number | null; maxAbsYaw: number | null };
   eyeState?: { state: 'not_computed' | 'stale' | 'present'; leftEyeOpen: number | null; rightEyeOpen: number | null };
+  /** The Cull quality pass's stored pick for the photo, current for its preview. */
+  cullPick?: CullPickReadout;
 }
+
+const NO_CULL_PICK: CullPickReadout = { state: 'not_computed', bucket: null };
 
 function profileStages(stages: readonly ResolvedStage[], slug: string): ResolvedStage[] {
   return stages.filter((s) => s.kind === 'culling_profile' && s.profileSlug === slug);
@@ -245,6 +249,15 @@ function walk(
       eyeStateBlock,
     );
     if (eyeState.filtered && filteredBy === null) filteredBySignal = eyeStateSignalKey();
+  }
+  // The Cull pick only names itself when no earlier signal already did: its reason is the broader
+  // "not among the photos Cull picked", so a specific reason wins.
+  const cullNotSelectedBlock: LocalSignalBlock | undefined = cfg.local_signals?.find((b) => b.id === CULL_NOT_SELECTED_ID);
+  if (cullNotSelectedBlock) {
+    const cullNotSelected = decideCullNotSelected(opts.localSignals?.cullPick ?? NO_CULL_PICK, cullNotSelectedBlock);
+    if (cullNotSelected.filtered && filteredBy === null && filteredBySignal === null) {
+      filteredBySignal = cullNotSelectedSignalKey();
+    }
   }
 
   const sentByHand = opts.sentByHand === true;

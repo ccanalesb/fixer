@@ -13,6 +13,7 @@
  * filters; a `filter` signal that is stale or not computed annotates only.
  */
 import type { LocalSignalBlock } from './types.js';
+import type { Bucket } from './quality/cull.js';
 
 /** A signal's role in the verdict: filter can set aside, priority ranks, annotation only adds context. */
 export type SignalRole = 'filter' | 'priority' | 'annotation';
@@ -51,6 +52,10 @@ export const FACES_POSE_YAW_DEFAULT = 30;
 export const EYE_STATE_ID = 'eye state';
 export const EYE_STATE_VERSION = 'v1';
 
+/** The Cull pick as a local signal: set aside what the quality pass did not pick. */
+export const CULL_NOT_SELECTED_ID = 'cull-not-selected';
+export const CULL_NOT_SELECTED_VERSION = 'v1';
+
 export const RANKING_ID = 'ranking';
 export const RANKING_VERSION = 'v1';
 
@@ -73,6 +78,12 @@ export const EYE_STATE_MODULE: SignalModule = { id: EYE_STATE_ID, role: 'filter'
 
 /** The identifier recorded on a verdict when the eye-state signal sets a photo aside. */
 export const eyeStateSignalKey = (): string => `${EYE_STATE_ID}@${EYE_STATE_VERSION}`;
+
+/** The Cull pick module: a `filter` signal that sets aside what the quality pass did not pick. */
+export const CULL_NOT_SELECTED_MODULE: SignalModule = { id: CULL_NOT_SELECTED_ID, role: 'filter', version: CULL_NOT_SELECTED_VERSION };
+
+/** The identifier recorded on a verdict when the Cull pick signal sets a photo aside. */
+export const cullNotSelectedSignalKey = (): string => `${CULL_NOT_SELECTED_ID}@${CULL_NOT_SELECTED_VERSION}`;
 
 /**
  * The default eye-openness threshold for the eye-state filter: a face whose eyes are both closed below
@@ -179,6 +190,31 @@ export interface EyeStateReadout {
   rightEyeOpen: number | null;
 }
 
+/** The Cull pick's readout for one photo: the pick the quality pass stored, current for its preview. */
+export interface CullPickReadout {
+  state: SignalState;
+  /** The quality pass's pick; null when it made none (manual mode, or unflagged in assisted mode). */
+  bucket: Bucket | null;
+}
+
+export interface CullNotSelectedDecision {
+  filtered: boolean;
+  detail: { state: SignalState; bucket: Bucket | null };
+}
+
+/**
+ * The Cull pick signal's decision: a present outcome with a pick other than `selected` is set aside while
+ * the block is on. An outcome with no pick at all is not filtered — the pass decided nothing for it; a
+ * photo Cull never checked, or whose preview was rebuilt after it did, is not filtered here.
+ */
+export function decideCullNotSelected(readout: CullPickReadout, block: LocalSignalBlock): CullNotSelectedDecision {
+  const leftOut = readout.bucket !== null && readout.bucket !== 'selected';
+  return {
+    filtered: block.enabled && readout.state === 'present' && leftOut,
+    detail: { state: readout.state, bucket: readout.bucket },
+  };
+}
+
 export interface EyeStateDecision {
   filtered: boolean;
   detail: { state: SignalState; left_eye_open: number | null; right_eye_open: number | null; closed_cut: number };
@@ -191,9 +227,12 @@ export interface EyeStateDecision {
  */
 export function decideEyeState(readout: EyeStateReadout, block: LocalSignalBlock): EyeStateDecision {
   const cut = block.threshold ?? EYE_STATE_CLOSED_DEFAULT;
-  const present = readout.state === 'present';
   const closed =
-    present && readout.leftEyeOpen !== null && readout.rightEyeOpen !== null && readout.leftEyeOpen < cut && readout.rightEyeOpen < cut;
+    readout.state === 'present' &&
+    readout.leftEyeOpen !== null &&
+    readout.rightEyeOpen !== null &&
+    readout.leftEyeOpen < cut &&
+    readout.rightEyeOpen < cut;
   return {
     filtered: block.enabled && closed,
     detail: {

@@ -117,6 +117,9 @@ export const DECIDE_REDECIDE_ACTION = 'Re-decide'
 export const DECIDE_REDECIDE_QUEUED = 'Re-decide queued — watch Activity.'
 export const DECIDE_PANEL_PASSED = 'Passed'
 export const DECIDE_PANEL_SET_ASIDE = 'Set aside'
+export const DECIDE_PANEL_CULL = 'Cull'
+export const DECIDE_PANEL_CULL_PICK = 'Only what Cull picked'
+export const DECIDE_PANEL_CULL_PICK_SUB = 'set aside what Cull left out'
 export const DECIDE_PANEL_PENDING = 'Pending'
 
 // Describe module — the heavy-model controls the prototype puts in the left panel (ADR-0024).
@@ -983,6 +986,7 @@ export const DECISION_REASON_SIGNAL_FACES_POSE = (cut: number | null) =>
   `Faces & pose: face turned${cut === null ? '' : ` (cut ${cut}°)`}`
 export const DECISION_REASON_SIGNAL_EYE_STATE = (cut: number | null) =>
   `Eye state: eyes closed${cut === null ? '' : ` (cut ${cut})`}`
+export const DECISION_REASON_SIGNAL_CULL_NOT_SELECTED = 'Cull: not among the photos Cull picked'
 export const DECISION_REASON_SIGNAL_OTHER = (id: string, cut: number | null) =>
   `Set aside by ${id}${cut === null ? '' : ` (cut ${cut})`}`
 export const DECISION_REASON_PASSED = 'Fixer kept it: it passed every active check.'
