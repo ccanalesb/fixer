@@ -7,13 +7,7 @@
  * while the worker was mid-step and never took effect.
  */
 import type { Db } from '../db/connection.js';
-import {
-  addJobLog,
-  getJob,
-  updateJobField,
-  updateJobStatus,
-  type JobRow,
-} from '../db/jobs/jobs.js';
+import { addJobLog, getJob, updateJobField, type JobRow } from '../db/jobs/jobs.js';
 import {
   AI_PAUSE_META_KEY,
   AI_PROBLEM_META_KEY,
@@ -22,11 +16,13 @@ import {
   readAiPause,
   type AiWait,
 } from './interruption.js';
+import { ACTIVE_STATUSES, RETRYABLE_STATUSES, TERMINAL_STATUSES, type JobStatus } from './status.js';
+import { transitionJob } from './lifecycle.js';
 
-export const CANCELLABLE_STATUSES = new Set(['running', 'pending', 'paused', 'waiting']);
-export const TERMINAL_CANCEL_STATUSES = new Set(['cancelled', 'completed', 'failed']);
-/** Retry on a paused or waiting run continues it now. */
-export const RETRYABLE_STATUSES = new Set(['failed', 'cancelled', 'paused', 'waiting']);
+/** Any job not finished yet can be cancelled; the worker is interrupted only while running. */
+export const CANCELLABLE_STATUSES: ReadonlySet<JobStatus> = ACTIVE_STATUSES;
+export const TERMINAL_CANCEL_STATUSES: ReadonlySet<JobStatus> = TERMINAL_STATUSES;
+export { RETRYABLE_STATUSES };
 
 const CANCEL_LOG_MESSAGE = 'Cancel requested via API';
 const RETRY_LOG_MESSAGE = 'Job queued for retry';
@@ -55,7 +51,7 @@ export function transitionCancel(db: Db, jobId: string): Outcome {
   const { status } = job;
 
   if (CANCELLABLE_STATUSES.has(status)) {
-    updateJobStatus(db, jobId, 'cancelled');
+    transitionJob(db, jobId, 'cancel', status);
     addJobLog(db, jobId, 'info', CANCEL_LOG_MESSAGE);
     return {
       edge: 'cancelled',
@@ -92,7 +88,7 @@ export function transitionRetry(db: Db, jobId: string): Outcome {
   // Reset to pending and clear the previous failure, so the UI does not show a
   // stale error next to a queued job. `metadata` is deliberately preserved —
   // it carries the checkpoint the retry resumes from.
-  updateJobStatus(db, jobId, 'pending', { progress: 0, currentStep: null });
+  transitionJob(db, jobId, 'retry', job.status, { progress: 0, currentStep: null });
   updateJobField(db, jobId, 'error', null);
   db.prepare('UPDATE jobs SET error_severity = NULL WHERE id = ?').run(jobId);
   updateJobField(db, jobId, 'result', null);
@@ -132,7 +128,7 @@ export function transitionWaitForLimit(db: Db, jobId: string, nowMs: number = Da
     provider_name: pause.provider_name,
     since: new Date(nowMs).toISOString(),
   };
-  updateJobStatus(db, jobId, 'waiting');
+  transitionJob(db, jobId, 'wait_for_limit', job.status);
   updateJobField(db, jobId, 'metadata', { ...withoutInterruption(job.metadata), [AI_WAIT_META_KEY]: wait });
   addJobLog(db, jobId, 'info', `Retry when the limit resets, at ${until}`);
   return { edge: 'waiting', job: getJob(db, jobId) };

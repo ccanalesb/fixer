@@ -9,7 +9,8 @@ import type { SystemOneQuestion } from '../systemone/question.js';
 
 export type CullVerdict = 'filtered' | 'passed';
 export type CullSummaryVerdict = CullVerdict | 'pending';
-export type StageKind = 'culling_profile' | 'score_forecast';
+export const STAGE_KINDS = ['culling_profile', 'score_forecast'] as const;
+export type StageKind = (typeof STAGE_KINDS)[number];
 
 /** Why a culling stage that is on cannot run, known locally (`stage-resolver.ts`). */
 export const STAGE_PROBLEMS = ['no_model', 'converting', 'parked', 'removed', 'no_questions'] as const;

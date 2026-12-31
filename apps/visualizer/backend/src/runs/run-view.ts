@@ -44,7 +44,16 @@ import { selectKeysWithDescribeWork, selectKeysWithScoreWork } from '../jobs/han
 import { resolveScoreSlugs } from '../jobs/handlers/score.js';
 import { checkpointUnits } from '../jobs/checkpoint.js';
 
-export type RunStatus = 'queued' | 'running' | 'paused' | 'waiting' | 'stopped' | 'failed' | 'finished';
+export const RUN_STATUSES = [
+  'queued',
+  'running',
+  'paused',
+  'waiting',
+  'stopped',
+  'failed',
+  'finished',
+] as const;
+export type RunStatus = (typeof RUN_STATUSES)[number];
 
 /** Run types that decide photos, describe them, or score them. */
 const REDECIDE = 'batch_redecide_cull_verdicts_from_stored_answers';

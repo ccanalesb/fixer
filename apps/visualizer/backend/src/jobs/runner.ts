@@ -13,7 +13,6 @@ import {
   getWaitingJobs,
   jobLogHasMessage,
   updateJobField,
-  updateJobStatus,
   type JobLogLevel,
   type JobRow,
 } from '../db/jobs/jobs.js';
@@ -30,10 +29,12 @@ import {
   readingWait,
 } from './interruption.js';
 import { PHOTO_RUN_TYPES } from './photo-runs.js';
+import { canTransition, transitionJob } from './lifecycle.js';
+import { ERROR_SEVERITIES, type ErrorSeverity } from './status.js';
 
 export type EmitProgress = (jobId: string, progress: number, currentStep: string) => void;
 
-export type ErrorSeverity = 'warning' | 'error' | 'critical';
+export type { ErrorSeverity };
 
 const STOP_MESSAGE = 'Job stopped after cancel request';
 
@@ -104,14 +105,14 @@ export class JobRunner {
    */
   startJob(jobId: string, jobType: string): boolean {
     const row = getJob(this.db, jobId, { logsLimit: 0 });
-    if (!row || row.status === 'cancelled') return false;
+    if (!row || !canTransition('start', row.status)) return false;
     this.activeJobs.set(jobId, { cancelled: false });
     this.lastProgressLog.delete(jobId);
     this.progressFloor.delete(jobId);
     const shownBefore = hasCurrentCheckpoint(row.metadata) ? Math.trunc(row.progress ?? 0) : 0;
     if (shownBefore > 0) this.progressShownBefore.set(jobId, shownBefore);
     else this.progressShownBefore.delete(jobId);
-    updateJobStatus(this.db, jobId, 'running', { progress: shownBefore, currentStep: 'Starting...' });
+    transitionJob(this.db, jobId, 'start', row.status, { progress: shownBefore, currentStep: 'Starting...' });
     addJobLog(this.db, jobId, 'info', `Job ${jobType} started`);
     return true;
   }
@@ -125,14 +126,14 @@ export class JobRunner {
   updateProgress(jobId: string, rawProgress: number, currentStep: string): void {
     if (this.isCancelled(jobId)) return;
     const row = getJob(this.db, jobId, { logsLimit: 0 });
-    if (row && (row.status === 'completed' || row.status === 'cancelled')) return;
+    if (!row || !canTransition('progress', row.status)) return;
 
     const floor = this.progressFloor.get(jobId) ?? 0;
     const progress = Math.max(
       this.progressShownBefore.get(jobId) ?? 0,
       Math.trunc(floor + ((100 - floor) * rawProgress) / 100),
     );
-    updateJobStatus(this.db, jobId, 'running', { progress, currentStep });
+    transitionJob(this.db, jobId, 'progress', row.status, { progress, currentStep });
     const logKey = `${progress}\u0000${currentStep}`;
     if (this.lastProgressLog.get(jobId) !== logKey) {
       addJobLog(this.db, jobId, 'info', currentStep);
@@ -156,7 +157,7 @@ export class JobRunner {
   reportClipModelDownload(jobId: string, loaded: number, total: number, currentStep: string): void {
     if (this.isCancelled(jobId)) return;
     const row = getJob(this.db, jobId, { logsLimit: 0 });
-    if (!row || row.status === 'completed' || row.status === 'cancelled') return;
+    if (!row || !canTransition('clip_download', row.status)) return;
 
     const meta =
       row.metadata && typeof row.metadata === 'object' && !Array.isArray(row.metadata)
@@ -165,7 +166,7 @@ export class JobRunner {
     meta.clip_model_download_loaded_bytes = loaded;
     meta.clip_model_download_total_bytes = total;
     updateJobField(this.db, jobId, 'metadata', meta);
-    updateJobStatus(this.db, jobId, 'running', { currentStep });
+    transitionJob(this.db, jobId, 'clip_download', row.status, { currentStep });
     this.emitProgress(jobId, row.progress, currentStep);
   }
 
@@ -189,11 +190,11 @@ export class JobRunner {
    */
   completeJob(jobId: string, result: unknown): void {
     const row = getJob(this.db, jobId, { logsLimit: 0 });
-    if (row && row.status === 'cancelled') {
+    if (!row || !canTransition('complete', row.status)) {
       this.clearCancelRegistration(jobId);
       return;
     }
-    updateJobStatus(this.db, jobId, 'completed', { progress: 100 });
+    transitionJob(this.db, jobId, 'complete', row.status, { progress: 100 });
     addJobLog(this.db, jobId, 'info', 'Job completed successfully');
     updateJobField(this.db, jobId, 'result', result);
     this.db.prepare('UPDATE jobs SET error_severity = NULL WHERE id = ?').run(jobId);
@@ -205,16 +206,15 @@ export class JobRunner {
 
   /** Mark a job failed, with a severity the UI colours by. */
   failJob(jobId: string, error: string, severity: ErrorSeverity = 'error'): void {
-    const resolved: ErrorSeverity =
-      severity === 'warning' || severity === 'error' || severity === 'critical'
-        ? severity
-        : 'error';
+    const resolved: ErrorSeverity = (ERROR_SEVERITIES as readonly string[]).includes(severity)
+      ? severity
+      : 'error';
     const row = getJob(this.db, jobId, { logsLimit: 0 });
-    if (row && row.status === 'cancelled') {
+    if (!row || !canTransition('fail', row.status)) {
       this.clearCancelRegistration(jobId);
       return;
     }
-    updateJobStatus(this.db, jobId, 'failed');
+    transitionJob(this.db, jobId, 'fail', row.status);
     addJobLog(this.db, jobId, 'error', error);
     this.db
       .prepare('UPDATE jobs SET error = ?, error_severity = ? WHERE id = ?')
@@ -228,7 +228,7 @@ export class JobRunner {
   /** Fail the job, recording which AI layer failed so the run can name it. */
   failJobOnAiFailure(jobId: string, failure: AiFailure, error: string, severity: ErrorSeverity = 'error'): void {
     const row = getJob(this.db, jobId, { logsLimit: 0 });
-    if (row && row.status !== 'cancelled') this.mergeMetadata(jobId, { [AI_PROBLEM_META_KEY]: aiProblemFor(failure) });
+    if (row && canTransition('fail', row.status)) this.mergeMetadata(jobId, { [AI_PROBLEM_META_KEY]: aiProblemFor(failure) });
     this.failJob(jobId, error, severity);
   }
 
@@ -238,17 +238,23 @@ export class JobRunner {
    */
   interruptJob(jobId: string, failure: AiFailure): void {
     const row = getJob(this.db, jobId, { logsLimit: 0 });
-    if (!row || row.status === 'cancelled') {
+    if (!row) {
       this.clearCancelRegistration(jobId);
       return;
     }
     const outcome = interruptionFor(failure);
     if (outcome.kind === 'paused') {
-      updateJobStatus(this.db, jobId, 'paused');
+      if (!transitionJob(this.db, jobId, 'interrupt_pause', row.status)) {
+        this.clearCancelRegistration(jobId);
+        return;
+      }
       this.mergeMetadata(jobId, { [AI_PAUSE_META_KEY]: outcome.pause, [AI_WAIT_META_KEY]: null });
       addJobLog(this.db, jobId, 'warning', `Paused: ${outcome.pause.message} (${failure.detail})`);
     } else {
-      updateJobStatus(this.db, jobId, 'waiting');
+      if (!transitionJob(this.db, jobId, 'interrupt_wait', row.status)) {
+        this.clearCancelRegistration(jobId);
+        return;
+      }
       this.mergeMetadata(jobId, { [AI_WAIT_META_KEY]: outcome.wait, [AI_PAUSE_META_KEY]: null });
       addJobLog(
         this.db,
@@ -283,8 +289,7 @@ export class JobRunner {
    */
   yieldToRun(jobId: string): void {
     const row = getJob(this.db, jobId, { logsLimit: 0 });
-    if (!row || row.status !== 'running') return;
-    updateJobStatus(this.db, jobId, 'pending');
+    if (!row || !transitionJob(this.db, jobId, 'yield_to_run', row.status)) return;
     addJobLog(this.db, jobId, 'info', 'Paused to prepare the photos of a run first; continuing after it');
     this.clearCancelRegistration(jobId);
   }
@@ -292,11 +297,10 @@ export class JobRunner {
   /** Make the run wait for its culling model to finish preparing; a cancel that landed meanwhile wins. */
   waitForCullingModel(jobId: string, model: string): void {
     const row = getJob(this.db, jobId, { logsLimit: 0 });
-    if (!row || row.status === 'cancelled') {
+    if (!row || !transitionJob(this.db, jobId, 'wait_for_culling_model', row.status)) {
       this.clearCancelRegistration(jobId);
       return;
     }
-    updateJobStatus(this.db, jobId, 'waiting');
     this.mergeMetadata(jobId, { [AI_WAIT_META_KEY]: cullingModelWait(model), [AI_PAUSE_META_KEY]: null });
     addJobLog(this.db, jobId, 'info', `Waiting for ${model} to finish preparing on this Mac`);
     this.clearCancelRegistration(jobId);
@@ -305,11 +309,10 @@ export class JobRunner {
   /** Make the run wait, before it records its photos, for Fixer to read every file of the archive. */
   waitForReading(jobId: string): void {
     const row = getJob(this.db, jobId, { logsLimit: 0 });
-    if (!row || row.status === 'cancelled') {
+    if (!row || !transitionJob(this.db, jobId, 'wait_for_reading', row.status)) {
       this.clearCancelRegistration(jobId);
       return;
     }
-    updateJobStatus(this.db, jobId, 'waiting');
     this.mergeMetadata(jobId, { [AI_WAIT_META_KEY]: readingWait(), [AI_PAUSE_META_KEY]: null });
     addJobLog(this.db, jobId, 'info', 'Waiting for Fixer to finish reading your files');
     this.clearCancelRegistration(jobId);
@@ -321,7 +324,7 @@ export class JobRunner {
     for (const job of getWaitingJobs(this.db)) {
       if (readAiWait(job.metadata)?.reason !== 'reading') continue;
       this.mergeMetadata(job.id, { [AI_WAIT_META_KEY]: null });
-      updateJobStatus(this.db, job.id, 'pending');
+      transitionJob(this.db, job.id, 'release_wait', job.status);
       addJobLog(this.db, job.id, 'info', 'Fixer has read your files; continuing');
       released.push(job.id);
     }
@@ -411,7 +414,7 @@ export class JobRunner {
 
     const hasStopMessage = jobLogHasMessage(this.db, jobId, STOP_MESSAGE);
     if (row.status === 'running') {
-      updateJobStatus(this.db, jobId, 'cancelled');
+      transitionJob(this.db, jobId, 'cancel_finalize', row.status);
       if (!hasStopMessage) addJobLog(this.db, jobId, 'info', STOP_MESSAGE);
     } else if (row.status === 'cancelled' && !hasStopMessage) {
       addJobLog(this.db, jobId, 'info', STOP_MESSAGE);

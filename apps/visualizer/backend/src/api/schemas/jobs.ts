@@ -7,10 +7,11 @@
  */
 import { z } from '@hono/zod-openapi';
 import { PaginationMeta } from './pagination.js';
+import { ERROR_SEVERITIES, JOB_LOG_LEVELS, JOB_STATUSES } from '../../jobs/status.js';
 
-export const JobStatus = z.enum(['pending', 'running', 'paused', 'waiting', 'completed', 'failed', 'cancelled']);
-export const JobLogLevel = z.enum(['debug', 'info', 'warning', 'error']);
-export const ErrorSeverity = z.enum(['warning', 'error', 'critical']);
+export const JobStatus = z.enum(JOB_STATUSES);
+export const JobLogLevel = z.enum(JOB_LOG_LEVELS);
+export const ErrorSeverity = z.enum(ERROR_SEVERITIES);
 export const LibraryDbSource = z.enum(['env', 'config', 'default', 'none']);
 
 /** Not `.strict()` — unknown keys on a log entry are allowed. */

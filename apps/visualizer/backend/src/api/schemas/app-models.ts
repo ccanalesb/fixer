@@ -1,5 +1,6 @@
 /** Models in this app API models (`/api/app-models*`). */
 import { z } from '@hono/zod-openapi';
+import { APP_MODEL_STATUSES } from '../../app-models/install.js';
 
 export const AppModel = z
   .object({
@@ -9,7 +10,7 @@ export const AppModel = z
     source: z.string().nullable(),
     /** The Hugging Face commit; `null` for a folder, and while converting. */
     revision: z.string().nullable(),
-    status: z.enum(['ready', 'converting']),
+    status: z.enum(APP_MODEL_STATUSES),
     /** The conversion job; `null` for a model converted by hand. */
     job_id: z.string().nullable(),
   })

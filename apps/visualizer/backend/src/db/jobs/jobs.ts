@@ -14,6 +14,13 @@ import { nowIsoLocal } from '../../utils/datetime.js';
 import { migrateLegacyVisionColumn } from './provider-models.js';
 import { ensureProviderProbeSchema } from './provider-probes.js';
 import { ensureAiHelperTestSchema } from './ai-helper-tests.js';
+import {
+  JOB_STATUSES,
+  TERMINAL_STATUSES,
+  isActiveStatus,
+  type JobLogLevel,
+  type JobStatus,
+} from '../../jobs/status.js';
 
 /**
  * Default tail length when a caller does not ask for the full history.
@@ -28,8 +35,7 @@ export const DEFAULT_LOG_TAIL = 1000;
  * `waiting`: the run goes on by itself once a limit resets or an AI helper can read photos.
  * Neither is finished: both keep the photos done and the checkpoint.
  */
-export type JobStatus = 'pending' | 'running' | 'paused' | 'waiting' | 'completed' | 'failed' | 'cancelled';
-export type JobLogLevel = 'debug' | 'info' | 'warning' | 'error';
+export type { JobLogLevel, JobStatus };
 
 export interface JobLog {
   timestamp: string;
@@ -57,7 +63,9 @@ export interface JobRow {
   metadata: Record<string, unknown>;
 }
 
-const ACTIVE_SQL = "status IN ('running', 'pending', 'paused', 'waiting')";
+const ACTIVE_SQL = `status IN (${JOB_STATUSES.filter(isActiveStatus)
+  .map((s) => `'${s}'`)
+  .join(', ')})`;
 
 /** Fields `updateJobField` may write. Whitelisted because the column is interpolated. */
 const ALLOWED_JOB_UPDATE_FIELDS = new Set(['error', 'result', 'metadata', 'current_step']);
@@ -381,7 +389,7 @@ export function updateJobStatus(
   if (status === 'running') {
     sets.push('started_at = COALESCE(started_at, ?)');
     params.push(nowIsoLocal());
-  } else if (status === 'completed' || status === 'failed' || status === 'cancelled') {
+  } else if (TERMINAL_STATUSES.has(status)) {
     sets.push('completed_at = ?');
     params.push(nowIsoLocal());
   }

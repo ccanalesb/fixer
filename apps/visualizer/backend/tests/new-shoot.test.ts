@@ -323,6 +323,8 @@ describe('sync on its own', () => {
       const automatic = createJob(db, 'catalog_sync', { automatic: true });
       const byHand = createJob(db, 'catalog_sync', {});
       const runner = new JobRunner(db);
+      runner.startJob(automatic, 'catalog_sync');
+      runner.startJob(byHand, 'catalog_sync');
       await handleCatalogSync(runner, automatic, { automatic: true });
       await handleCatalogSync(runner, byHand, {});
       expect(getJob(db, automatic)).toMatchObject({ status: 'completed', result: { skipped: true } });
@@ -343,7 +345,9 @@ describe('sync on its own', () => {
       const db = initJobsDb(join(dir, 'visualizer.db'));
       try {
         const automatic = createJob(db, 'catalog_sync', { automatic: true });
-        await handleCatalogSync(new JobRunner(db), automatic, { automatic: true });
+        const runner = new JobRunner(db);
+        runner.startJob(automatic, 'catalog_sync');
+        await handleCatalogSync(runner, automatic, { automatic: true });
         const job = getJob(db, automatic);
         expect(job).toMatchObject({ status: 'completed', result: { skipped: true } });
         expect(String((job?.result as { error?: unknown }).error)).toContain(photos);

@@ -13,6 +13,7 @@ import type { WritebackKind } from './writeback-types.js';
 import { backupCatalogIfNeeded, raiseIfCatalogLocked, type LivePickRating } from './writer.js';
 import { closeCloudDocstore, openCloudDocstore, pushPhotoToCloud, type CloudDocstore } from './cloud-sync/docstore.js';
 import { liveMatchesWritten } from './writeback-shared.js';
+import { markSkipped, markUndone, requeuePending, type WritebackState } from './writeback-state.js';
 import { openWritebackCatalogWriter } from './writeback-catalog-writer.js';
 import { CATALOG_KIND_META_KEY, inferCatalogKind } from '../catalog-library.js';
 import { getLibraryMeta } from '../db/library/bootstrap.js';
@@ -99,13 +100,7 @@ async function openUndoSession(db: Db, catalogPath: string, writing: boolean): P
 /** Fixer put the earlier mark back: the photo is unwritten again, and a later write offers it after its preview. */
 function markPutBack(db: Db, row: LrWritebackStateRow): void {
   libraryWrite(db, () => {
-    upsertWritebackState(db, {
-      ...row,
-      status: 'pending',
-      written_pick: null,
-      written_rating: null,
-      written_at: null,
-    });
+    upsertWritebackState(db, requeuePending(row));
   });
 }
 
@@ -115,8 +110,8 @@ function markPutBack(db: Db, row: LrWritebackStateRow): void {
  */
 function markChangedByHand(db: Db, row: LrWritebackStateRow, live: LivePickRating): void {
   const own = row.kind === 'reject' ? (live.pick ?? 0) !== 0 : live.rating !== null;
-  const cleared = { ...row, status: 'undone' as const, written_pick: null, written_rating: null, written_at: null };
-  libraryWrite(db, () => upsertWritebackState(db, own ? { ...row, status: 'skipped' } : cleared));
+  const next: WritebackState = own ? markSkipped(row) : markUndone(row);
+  libraryWrite(db, () => upsertWritebackState(db, next));
 }
 
 export async function undoWritebackKind(
