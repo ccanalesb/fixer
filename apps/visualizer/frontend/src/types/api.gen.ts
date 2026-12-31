@@ -10065,7 +10065,7 @@ export interface components {
             reopened: boolean;
         } | null;
         /** @enum {string} */
-        OnboardingStep: "capabilities" | "cull" | "ai" | "criteria" | "scope" | "review" | "done";
+        OnboardingStep: "capabilities" | "ai" | "criteria" | "scope" | "review" | "done";
         OnboardingCapabilities: {
             cull: boolean;
             describe: boolean;
@@ -10110,7 +10110,7 @@ export interface components {
         };
         OnboardingReopen: {
             /** @enum {string} */
-            at: "capabilities" | "cull" | "ai";
+            at: "capabilities" | "ai";
         };
         IdentityBestPhotosResponse: {
             items: components["schemas"]["IdentityBestPhotoItem"][];
