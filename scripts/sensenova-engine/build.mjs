@@ -32,7 +32,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pipeline } from 'node:stream/promises';
 
@@ -132,7 +132,8 @@ function extract(work, tarball) {
   if (existsSync(join(src, SOURCE_DIR, 'CMakeLists.txt'))) return join(src, SOURCE_DIR);
   rmSync(src, { recursive: true, force: true });
   mkdirSync(src, { recursive: true });
-  run('tar', ['-xzf', tarball, '-C', src]);
+  // Relative archive and -C paths: GNU tar on Windows reads a drive letter as a remote host.
+  run('tar', ['-xzf', basename(tarball), '-C', basename(src)], { cwd: work });
   const dir = join(src, SOURCE_DIR);
   if (!existsSync(join(dir, 'CMakeLists.txt'))) throw new Error(`The source tarball has no ${SOURCE_DIR}/CMakeLists.txt`);
   return dir;

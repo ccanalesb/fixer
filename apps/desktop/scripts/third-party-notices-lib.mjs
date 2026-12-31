@@ -141,14 +141,16 @@ function licenseFromNpmTarball(name, version) {
       return undefined;
     }
     const lines = pack.stdout.trim().split(/\r?\n/).filter(Boolean);
-    const tgzPath = join(work, lines[lines.length - 1]);
+    const tgzName = lines[lines.length - 1];
+    const tgzPath = join(work, tgzName);
     if (!existsSync(tgzPath)) return undefined;
-    const list = spawnSync('tar', ['-tzf', tgzPath], { encoding: 'utf8' });
+    // Relative archive name with cwd: GNU tar on Windows reads a drive letter as a remote host.
+    const list = spawnSync('tar', ['-tzf', tgzName], { cwd: work, encoding: 'utf8' });
     if (list.status !== 0) return undefined;
     const candidates = licenseFileNamesInTarball(list.stdout);
     if (candidates.length === 0) return undefined;
     const pick = candidates.sort((a, b) => a.length - b.length)[0];
-    const extracted = spawnSync('tar', ['-xOf', tgzPath, pick], { encoding: 'utf8' });
+    const extracted = spawnSync('tar', ['-xOf', tgzName, pick], { cwd: work, encoding: 'utf8' });
     if (extracted.status !== 0 || !extracted.stdout.trim()) return undefined;
     return { text: extracted.stdout, file: pick.replace(/^package\//, '') };
   } finally {
