@@ -1,6 +1,6 @@
 {
   "name": "fixer",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "private": true,
   "description": "Fixer — AI culling and tagging for Adobe Lightroom Classic catalogs.",
   "main": "index.js",
