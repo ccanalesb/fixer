@@ -122,7 +122,7 @@ function CullingModelsSectionInner() {
   const questions = useQuery(keys.scoreForecastQuestions(), () => ScoreForecastQuestionsAPI.get())
   const stageModels = useQuery(keys.cullingModels(), () => CullingModelsAPI.get())
   const [error, setError] = useState<string | null>(null)
-  const [saved, setSaved] = useState<{ stage: Stage; jobId: string | null } | null>(null)
+  const [saved, setSaved] = useState<Stage | null>(null)
   const [threshold, setThreshold] = useState(() => String(config.score_forecast.threshold))
   const [appModels, setAppModels] = useState<AppModel[]>([])
   const [explain, setExplain] = useState(false)
@@ -148,8 +148,8 @@ function CullingModelsSectionInner() {
     setSaved(null)
     setError(null)
     try {
-      const { redecide_job_id } = await call()
-      setSaved({ stage, jobId: redecide_job_id })
+      await call()
+      setSaved(stage)
     } catch (e) {
       showConfig(null)
       setError(e instanceof Error ? e.message : 'Save failed')
@@ -235,8 +235,7 @@ function CullingModelsSectionInner() {
     )
   }
 
-  const savedNote = (stage: Stage): ReactNode =>
-    saved?.stage === stage ? <PipelineSavedNote jobId={saved.jobId} /> : null
+  const savedNote = (stage: Stage): ReactNode => (saved === stage ? <PipelineSavedNote /> : null)
 
   return (
     <div className="divide-y divide-border rounded-base border border-border bg-bg">

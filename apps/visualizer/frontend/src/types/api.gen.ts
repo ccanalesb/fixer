@@ -3832,7 +3832,6 @@ export interface paths {
                     content: {
                         "application/json": {
                             version: number;
-                            redecide_job_id: string | null;
                         };
                     };
                 };
@@ -3886,7 +3885,6 @@ export interface paths {
                     content: {
                         "application/json": {
                             version: number;
-                            redecide_job_id: string | null;
                         };
                     };
                 };
@@ -3941,7 +3939,6 @@ export interface paths {
                     content: {
                         "application/json": {
                             version: number;
-                            redecide_job_id: string | null;
                         };
                     };
                 };
@@ -4042,7 +4039,6 @@ export interface paths {
                         "application/json": {
                             profile: components["schemas"]["CullProfileDetail"];
                             pipeline_setting_version: number | null;
-                            redecide_job_id: string | null;
                         };
                     };
                 };
@@ -4320,7 +4316,6 @@ export interface paths {
                         "application/json": {
                             profile: components["schemas"]["CullProfileDetail"];
                             pipeline_setting_version: number | null;
-                            redecide_job_id: string | null;
                         };
                     };
                 };

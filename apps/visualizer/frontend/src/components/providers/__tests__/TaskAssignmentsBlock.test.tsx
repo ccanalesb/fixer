@@ -145,12 +145,12 @@ beforeEach(() => {
     if (body.enabled !== undefined) stored = { ...stored, culling_profiles_enabled: body.enabled }
     if (body.filter_enabled !== undefined) stored = { ...stored, culling_profiles_filter_enabled: body.filter_enabled }
     cullingProfilesChanged()
-    return { version: 2, redecide_job_id: 'job-9' }
+    return { version: 2 }
   })
   vi.spyOn(CullingProfilesAPI, 'saveScoreForecast').mockImplementation(async (body) => {
     stored = { ...stored, score_forecast: { ...stored.score_forecast, ...body } }
     cullingProfilesChanged()
-    return { version: 2, redecide_job_id: 'job-9' }
+    return { version: 2 }
   })
   vi.spyOn(ProvidersAPI, 'getFallbackOrder').mockResolvedValue({ order: [] })
   vi.spyOn(ProvidersAPI, 'updateFallbackOrder').mockResolvedValue({ order: [] })
@@ -233,14 +233,14 @@ describe('TaskAssignmentsBlock', () => {
     expect(within(forecast).getByText(TASK_OFF_IN_SETTINGS)).toBeInTheDocument()
   })
 
-  it('Turn on enables the stage in place and shows the re-decide note', async () => {
+  it('Turn on enables the stage in place and shows it is saved', async () => {
     pipeline({}, { enabled: false })
     renderBlock()
     const forecast = await row('score_forecast')
     fireEvent.click(within(forecast).getByRole('button', { name: TASK_TURN_ON_IN_SETTINGS }))
     await waitFor(() => expect(CullingProfilesAPI.saveScoreForecast).toHaveBeenCalledWith({ enabled: true }))
     expect(within(forecast).queryByText(TASK_OFF_IN_SETTINGS)).not.toBeInTheDocument()
-    expect(await within(forecast).findByText(CULLING_MODELS_SAVED, { exact: false })).toBeInTheDocument()
+    expect(await within(forecast).findByText(CULLING_MODELS_SAVED, { exact: true })).toBeInTheDocument()
     expect(desc(forecast)).toContain("No model chosen")
   })
 

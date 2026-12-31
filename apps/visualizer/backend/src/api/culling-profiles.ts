@@ -19,7 +19,6 @@ import {
 import { createCullProfile, getCullProfile, listCullProfiles, setProfileRule } from '../db/library/cull-profiles.js';
 import { initJobsDb, createJob, getJob } from '../db/jobs/jobs.js';
 import { BATCH_CULL_JOB_TYPE } from '../jobs/handlers/cull.js';
-import { enqueueRedecideCullVerdicts } from '../jobs/handlers/redecide.js';
 import { isValidPerspectiveSlug } from '../utils/perspective-slug.js';
 import { errorNotFound } from '../utils/responses.js';
 import { emitJobEvent } from '../websocket/events.js';
@@ -116,7 +115,7 @@ cullingProfilesRoutes.openapi(pipelineGetRoute, (c) => {
   return c.json(pipe, 200);
 });
 
-const PipelineChangeResponse = z.object({ version: z.number().int(), redecide_job_id: z.string().nullable() });
+const PipelineChangeResponse = z.object({ version: z.number().int() });
 
 const signalStatusRoute = createRoute({
   method: 'get',
@@ -136,28 +135,16 @@ cullingProfilesRoutes.openapi(signalStatusRoute, (c) => {
 const notEmpty = (body: object) => Object.keys(body).length > 0;
 
 /**
- * A new pipeline-setting version, and — unless `enqueueRedecide` is false — the re-decide job that
- * applies it to every decided photo. The Cull module's local-signal controls save without the job:
- * choosing a shoot type or moving a threshold only configures; the culling runs when the photographer
- * selects photos and runs over that group.
+ * A new pipeline-setting version. Saving a switch, a threshold or a signal only configures: nothing runs
+ * until the photographer presses Re-decide or starts a run.
  */
 export function savePipelineChange(
   db: import('../db/connection.js').Db,
   next: PipelineSettingConfig,
   note: string,
-  opts: { enqueueRedecide?: boolean } = {},
 ) {
   const version = createPipelineSettingVersion(db, next, note);
-  if (opts.enqueueRedecide === false) return { version, redecide_job_id: null };
-  const redecideJobId = withJobsDb((jobsDb) => {
-    const id = enqueueRedecideCullVerdicts(jobsDb, note);
-    if (id) {
-      const job = getJob(jobsDb, id);
-      if (job) emitJobEvent('job_created', compactJobPayload(job as unknown as Record<string, unknown>) as never);
-    }
-    return id;
-  });
-  return { version, redecide_job_id: redecideJobId };
+  return { version };
 }
 
 const scoreForecastRoute = createRoute({
@@ -258,8 +245,7 @@ cullingProfilesRoutes.openapi(localSignalsRoute, (c) => {
     localSignals[idx] = { ...localSignals[idx]!, ...patch };
   }
   const next = { ...pipeConfig, local_signals: localSignals };
-  // Configuring a local signal never runs on its own: the Cull module runs over a selected group later.
-  return c.json(savePipelineChange(db, next, `${id} local signal changed`, { enqueueRedecide: false }), 200);
+  return c.json(savePipelineChange(db, next, `${id} local signal changed`), 200);
 });
 
 const detailRoute = createRoute({
@@ -406,7 +392,6 @@ cullingProfilesRoutes.openapi(definitionRoute, (c) => {
   const v = validateProfileDefinition(definition);
   if (!v.ok) return c.json(validationFailed(v.errors), 400);
   const saved = saveProfileDefinition(db, slug, definition, rule);
-  const ruleVersion = saved.pipelineVersion;
   const photos = countCatalogPhotosForCullEstimate(db);
   const hours_estimate = (photos * 2) / 3600;
   let jobId: string | null = null;
@@ -416,12 +401,6 @@ cullingProfilesRoutes.openapi(definitionRoute, (c) => {
       const job = getJob(jobsDb, id);
       if (job) emitJobEvent('job_created', compactJobPayload(job as unknown as Record<string, unknown>) as never);
       return id;
-    });
-  } else if (ruleVersion !== null) {
-    withJobsDb((jobsDb) => {
-      const id = enqueueRedecideCullVerdicts(jobsDb, `rule of ${slug} changed`);
-      const job = id ? getJob(jobsDb, id) : null;
-      if (job) emitJobEvent('job_created', compactJobPayload(job as unknown as Record<string, unknown>) as never);
     });
   }
   return c.json(
@@ -451,7 +430,6 @@ const ruleRoute = createRoute({
         z.object({
           profile: CullProfileDetail,
           pipeline_setting_version: z.number().int().nullable(),
-          redecide_job_id: z.string().nullable(),
         }),
       ),
     },
@@ -477,21 +455,7 @@ cullingProfilesRoutes.openapi(ruleRoute, (c) => {
   const shape = validateProfileShape(profile.definition, rule, { requireText: false });
   if (shape.length) return c.json(validationFailed(shape), 400);
   const version = setProfileRule(db, slug, rule);
-  let redecideJobId: string | null = null;
-  if (version !== null) {
-    redecideJobId = withJobsDb((jobsDb) => {
-      const id = enqueueRedecideCullVerdicts(jobsDb, `rule of ${slug} changed`);
-      if (id) {
-        const job = getJob(jobsDb, id);
-        if (job) emitJobEvent('job_created', compactJobPayload(job as unknown as Record<string, unknown>) as never);
-      }
-      return id;
-    });
-  }
-  return c.json(
-    { profile: profileDetail(db, slug)!, pipeline_setting_version: version, redecide_job_id: redecideJobId },
-    200,
-  );
+  return c.json({ profile: profileDetail(db, slug)!, pipeline_setting_version: version }, 200);
 });
 
 const patchRoute = createRoute({
@@ -513,7 +477,6 @@ const patchRoute = createRoute({
         z.object({
           profile: CullProfileDetail,
           pipeline_setting_version: z.number().int().nullable(),
-          redecide_job_id: z.string().nullable(),
         }),
       ),
     },
@@ -528,21 +491,7 @@ cullingProfilesRoutes.openapi(patchRoute, (c) => {
   const body = c.req.valid('json');
   updateCullProfileMeta(db, slug, body);
   const version = body.active === undefined ? null : setCullProfilePipelineActive(db, slug, body.active);
-  let redecideJobId: string | null = null;
-  if (version !== null) {
-    redecideJobId = withJobsDb((jobsDb) => {
-      const id = enqueueRedecideCullVerdicts(jobsDb, `${slug} active=${body.active}`);
-      if (id) {
-        const job = getJob(jobsDb, id);
-        if (job) emitJobEvent('job_created', compactJobPayload(job as unknown as Record<string, unknown>) as never);
-      }
-      return id;
-    });
-  }
-  return c.json(
-    { profile: profileDetail(db, slug)!, pipeline_setting_version: version, redecide_job_id: redecideJobId },
-    200,
-  );
+  return c.json({ profile: profileDetail(db, slug)!, pipeline_setting_version: version }, 200);
 });
 
 /** Default body for POST when the client sends a minimal create. */

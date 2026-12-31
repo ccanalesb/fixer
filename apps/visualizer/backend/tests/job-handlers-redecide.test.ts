@@ -9,7 +9,7 @@ import sharp from 'sharp';
 import { LibraryFixture } from './helpers/library-fixture.js';
 import { fakeModelRuntimeModule, fakeModelState, THIS_APP_MODELS_YAML, writeFakeAppModels, writeFakePhoto } from './helpers/fake-app-models.js';
 import { closeAppModels } from '../src/app-models/app-models.js';
-import { createJob, getJob, getPendingJobs, initJobsDb } from '../src/db/jobs/jobs.js';
+import { createJob, getJob, initJobsDb } from '../src/db/jobs/jobs.js';
 import type { Db } from '../src/db/connection.js';
 import { JobRunner } from '../src/jobs/runner.js';
 import { tick } from '../src/jobs/processor.js';
@@ -17,7 +17,7 @@ import { openLibraryDb } from '../src/db/connection.js';
 import { createPipelineSettingVersion, getCurrentPipelineSetting } from '../src/db/library/cull-pipeline.js';
 import { seedCullingDefaults, getCullProfile, setProfileRule } from '../src/db/library/cull-profiles.js';
 import { recordCullUserAction } from '../src/db/library/cull-user-actions.js';
-import { enqueueRedecideCullVerdicts, BATCH_REDECIDE_JOB_TYPE } from '../src/jobs/handlers/redecide.js';
+import { BATCH_REDECIDE_JOB_TYPE } from '../src/jobs/handlers/redecide.js';
 import type { PipelineSettingConfig } from '../src/cull/types.js';
 import { decidingCriterion } from '../src/cull/deciding-criterion.js';
 import { getCullVerdict } from '../src/db/library/cull-verdicts.js';
@@ -263,14 +263,6 @@ describe('batch_redecide_cull_verdicts_from_stored_answers', () => {
       expect(score.status).toBe('completed');
       expect(redecide.status).toBe('completed');
       expect(score.started_at! <= redecide.started_at!).toBe(true);
-    });
-  });
-
-  it('enqueueRedecideCullVerdicts dedupes pending rows', async () => {
-    await withJobsDb(async (db) => {
-      expect(enqueueRedecideCullVerdicts(db, 'a')).toBeTruthy();
-      expect(enqueueRedecideCullVerdicts(db, 'b')).toBeNull();
-      expect(getPendingJobs(db).filter((j) => j.type === BATCH_REDECIDE_JOB_TYPE)).toHaveLength(1);
     });
   });
 

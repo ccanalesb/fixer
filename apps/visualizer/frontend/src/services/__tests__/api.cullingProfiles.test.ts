@@ -64,7 +64,7 @@ describe('CullingProfilesAPI mutations', () => {
   })
 
   it('saveRule calls cullingProfilesChanged after the server answers', async () => {
-    fetchMock.mockResolvedValueOnce(okJson({ profile: {}, pipeline_setting_version: 1, redecide_job_id: null }))
+    fetchMock.mockResolvedValueOnce(okJson({ profile: {}, pipeline_setting_version: 1 }))
     await CullingProfilesAPI.saveRule('p1', {})
     expect(cullingProfilesChangedMock).toHaveBeenCalledTimes(1)
   })
@@ -76,7 +76,7 @@ describe('CullingProfilesAPI mutations', () => {
   })
 
   it('patch calls cullingProfilesChanged after the server answers', async () => {
-    fetchMock.mockResolvedValueOnce(okJson({ profile: {}, pipeline_setting_version: 1, redecide_job_id: null }))
+    fetchMock.mockResolvedValueOnce(okJson({ profile: {}, pipeline_setting_version: 1 }))
     await CullingProfilesAPI.patch('p1', { name: 'x' })
     expect(cullingProfilesChangedMock).toHaveBeenCalledTimes(1)
   })
@@ -88,7 +88,7 @@ describe('CullingProfilesAPI mutations', () => {
   })
 
   it('saveCullingProfileSwitches calls cullingProfilesChanged after the server answers', async () => {
-    fetchMock.mockResolvedValueOnce(okJson({ version: 2, redecide_job_id: null }))
+    fetchMock.mockResolvedValueOnce(okJson({ version: 2 }))
     await CullingProfilesAPI.saveCullingProfileSwitches({ enabled: false })
     expect(cullingProfilesChangedMock).toHaveBeenCalledTimes(1)
   })
@@ -100,7 +100,7 @@ describe('CullingProfilesAPI mutations', () => {
   })
 
   it('saveScoreForecast calls cullingProfilesChanged after the server answers', async () => {
-    fetchMock.mockResolvedValueOnce(okJson({ version: 2, redecide_job_id: null }))
+    fetchMock.mockResolvedValueOnce(okJson({ version: 2 }))
     await CullingProfilesAPI.saveScoreForecast({ enabled: true })
     expect(cullingProfilesChangedMock).toHaveBeenCalledTimes(1)
   })
@@ -116,7 +116,7 @@ describe('CullingProfilesAPI mutations', () => {
     ['saveScoreForecast', () => CullingProfilesAPI.saveScoreForecast({ enabled: false })],
   ])('%s calls cullingChanged even when no re-decide job is queued', async (_name, save) => {
     cullingChangedMock.mockClear()
-    fetchMock.mockResolvedValueOnce(okJson({ version: 2, redecide_job_id: null }))
+    fetchMock.mockResolvedValueOnce(okJson({ version: 2 }))
     await save()
     expect(cullingChangedMock).toHaveBeenCalledTimes(1)
   })

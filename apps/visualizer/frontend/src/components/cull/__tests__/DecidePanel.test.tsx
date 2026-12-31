@@ -56,7 +56,7 @@ describe('DecidePanel Cull pick switch', () => {
   it('turns Only what Cull picked on through the local-signals route', async () => {
     const save = vi
       .spyOn(CullingProfilesAPI, 'saveLocalSignal')
-      .mockResolvedValue({ version: 5, redecide_job_id: 'job-1' })
+      .mockResolvedValue({ version: 5 })
     renderPanel()
     fireEvent.click(await screen.findByRole('checkbox', { name: DECIDE_PANEL_CULL_PICK }))
     await waitFor(() =>

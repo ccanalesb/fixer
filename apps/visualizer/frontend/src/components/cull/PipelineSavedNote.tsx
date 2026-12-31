@@ -1,19 +1,6 @@
-import { Link } from 'react-router-dom'
-import {
-  CULLING_MODELS_SAVED,
-  CULLING_MODELS_SAVED_JOB_WAITING,
-  CULLING_MODELS_VIEW_QUEUE,
-  ACTIVITY_ROUTE,
-} from '../../constants/strings'
+import { CULLING_MODELS_SAVED } from '../../constants/strings'
 
-/** After a culling pipeline change: saved, whether its re-decide job is queued or waiting, and a link to the queue. */
-export function PipelineSavedNote({ jobId }: { jobId: string | null }) {
-  return (
-    <p className="text-sm text-success">
-      {jobId ? CULLING_MODELS_SAVED : CULLING_MODELS_SAVED_JOB_WAITING}{' '}
-      <Link to={ACTIVITY_ROUTE} className="text-accent underline">
-        {CULLING_MODELS_VIEW_QUEUE}
-      </Link>
-    </p>
-  )
+/** After a culling pipeline change: saved. Nothing runs until the photographer presses Re-decide or starts a run. */
+export function PipelineSavedNote() {
+  return <p className="text-sm text-success">{CULLING_MODELS_SAVED}</p>
 }

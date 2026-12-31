@@ -4,7 +4,6 @@
 import { redecideAllPhotos, RedecideCancelled } from '../../cull/redecide.js';
 import { readRunProfileChoice } from '../../cull/run-pipeline.js';
 import type { Db } from '../../db/connection.js';
-import { createJob, getPendingJobs } from '../../db/jobs/jobs.js';
 import type { JobRunner } from '../runner.js';
 import {
   asMetadata,
@@ -16,7 +15,7 @@ import {
   selectCatalogKeys,
   withLibraryDb,
 } from './common.js';
-import { noteRunPhotos, RUN_NAME_META_KEY } from './run-scope.js';
+import { noteRunPhotos } from './run-scope.js';
 
 export const BATCH_REDECIDE_JOB_TYPE = 'batch_redecide_cull_verdicts_from_stored_answers';
 
@@ -81,12 +80,3 @@ export async function handleBatchRedecideCullVerdicts(
   }
 }
 
-/** What a re-decide queued on its own is called: it is about every photo Fixer has decided. */
-export const EVERY_DECIDED_PHOTO_RUN_NAME = 'Every decided photo';
-
-/** Queue a re-decide run unless one is already pending. */
-export function enqueueRedecideCullVerdicts(jobsDb: Db, reason: string): string | null {
-  const pending = getPendingJobs(jobsDb).filter((j) => j.type === BATCH_REDECIDE_JOB_TYPE);
-  if (pending.length > 0) return null;
-  return createJob(jobsDb, BATCH_REDECIDE_JOB_TYPE, { reason, [RUN_NAME_META_KEY]: EVERY_DECIDED_PHOTO_RUN_NAME });
-}

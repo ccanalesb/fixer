@@ -54,7 +54,7 @@ beforeEach(() => {
   vi.spyOn(CullingProfilesAPI, 'saveCullingProfileSwitches').mockImplementation(async (body) => {
     if (body.enabled !== undefined) stored = { ...stored, culling_profiles_enabled: body.enabled }
     cullingProfilesChanged()
-    return { version: 2, redecide_job_id: null }
+    return { version: 2 }
   })
   vi.spyOn(CullingModelsAPI, 'get').mockImplementation(async () => stages)
   vi.spyOn(AppModelsAPI, 'list').mockResolvedValue({ models: [ready('m')], picker_available: true })

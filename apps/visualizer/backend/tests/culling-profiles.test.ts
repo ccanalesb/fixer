@@ -80,7 +80,7 @@ describe('GET /api/culling-profiles/', () => {
 });
 
 describe('PUT /api/culling-profiles/{slug}/rule', () => {
-  it('enqueues re-decide when pipeline version changes', async () => {
+  it('saves the rule as a new pipeline version and queues nothing', async () => {
     const profile = await json<{ rule: Record<string, unknown> }>(
       await app.request('/api/culling-profiles/default'),
     );
@@ -91,12 +91,13 @@ describe('PUT /api/culling-profiles/{slug}/rule', () => {
       body: JSON.stringify({ rule }),
     });
     expect(res.status).toBe(200);
-    const body = await json<{ pipeline_setting_version: number | null; redecide_job_id: string | null }>(res);
+    const body = await json<{ pipeline_setting_version: number | null; redecide_job_id?: unknown }>(res);
     expect(body.pipeline_setting_version).toBeGreaterThan(1);
+    expect(body.redecide_job_id).toBeUndefined();
     const jobsDb = initJobsDb(jobsDbPath);
     const pending = getPendingJobs(jobsDb).filter((j) => j.type === BATCH_REDECIDE_JOB_TYPE);
     jobsDb.close();
-    expect(pending.length + (body.redecide_job_id ? 1 : 0)).toBeGreaterThan(0);
+    expect(pending).toHaveLength(0);
   });
 });
 
@@ -192,7 +193,7 @@ describe('PUT /api/culling-profiles/{slug}/definition', () => {
     expect(body.validation_errors.map((e) => e.field)).toEqual([`${def.level_sets[0]!.id}|${dim}|2`]);
   });
 
-  it('saves a new level set together with its bands and re-decides on save_only', async () => {
+  it('saves a new level set together with its bands and queues nothing on save_only', async () => {
     const profile = await json<Profile>(await app.request('/api/culling-profiles/default'));
     const def = structuredClone(profile.definition);
     const src = def.level_sets[0]!;
@@ -211,7 +212,7 @@ describe('PUT /api/culling-profiles/{slug}/definition', () => {
     const jobsDb = initJobsDb(jobsDbPath);
     const redecide = getPendingJobs(jobsDb).filter((j) => j.type === BATCH_REDECIDE_JOB_TYPE);
     jobsDb.close();
-    expect(redecide.length).toBe(1);
+    expect(redecide).toHaveLength(0);
   });
 
   it('saves a new level set with its bands once a model has answered the culling profile', async () => {
@@ -246,7 +247,7 @@ describe('PUT /api/culling-profiles/{slug}/rule bands', () => {
 });
 
 describe('PUT /api/culling-profiles/pipeline/score-forecast', () => {
-  it('bumps pipeline version and enqueues re-decide', async () => {
+  it('bumps pipeline version and queues nothing', async () => {
     const before = fx.withDb((db) => getCurrentPipelineSetting(db).version);
     const res = await app.request('/api/culling-profiles/pipeline/score-forecast', {
       method: 'PUT',
@@ -254,9 +255,13 @@ describe('PUT /api/culling-profiles/pipeline/score-forecast', () => {
       body: JSON.stringify({ threshold: 0.12 }),
     });
     expect(res.status).toBe(200);
-    const body = await json<{ version: number; redecide_job_id: string | null }>(res);
+    const body = await json<{ version: number; redecide_job_id?: unknown }>(res);
     expect(body.version).toBeGreaterThan(before);
-    expect(body.redecide_job_id).toBeTruthy();
+    expect(body.redecide_job_id).toBeUndefined();
+    const jobsDb = initJobsDb(jobsDbPath);
+    const pending = getPendingJobs(jobsDb).filter((j) => j.type === BATCH_REDECIDE_JOB_TYPE);
+    jobsDb.close();
+    expect(pending).toHaveLength(0);
   });
 
   it('switches the Score forecast or changes its level without a threshold', async () => {
@@ -291,13 +296,17 @@ describe('PUT /api/culling-profiles/pipeline/culling-profiles', () => {
       body: JSON.stringify(body),
     });
 
-  it('switches the culling profiles and their filter, as a new version that is re-decided', async () => {
+  it('switches the culling profiles and their filter, as a new version that queues nothing', async () => {
     const before = fx.withDb((db) => getCurrentPipelineSetting(db).version);
     const res = await put({ enabled: true, filter_enabled: false });
     expect(res.status).toBe(200);
-    const body = await json<{ version: number; redecide_job_id: string | null }>(res);
+    const body = await json<{ version: number; redecide_job_id?: unknown }>(res);
     expect(body.version).toBeGreaterThan(before);
-    expect(body.redecide_job_id).toBeTruthy();
+    expect(body.redecide_job_id).toBeUndefined();
+    const jobsDb = initJobsDb(jobsDbPath);
+    const pending = getPendingJobs(jobsDb).filter((j) => j.type === BATCH_REDECIDE_JOB_TYPE);
+    jobsDb.close();
+    expect(pending).toHaveLength(0);
     expect(fx.withDb((db) => getCurrentPipelineSetting(db).config)).toMatchObject({
       culling_profiles_enabled: true,
       culling_profiles_filter_enabled: false,
@@ -330,10 +339,9 @@ describe('PUT /api/culling-profiles/pipeline/local-signals', () => {
     const before = fx.withDb((db) => getCurrentPipelineSetting(db).version);
     const res = await put({ id: 'sharpness', enabled: true, threshold: 20 });
     expect(res.status).toBe(200);
-    const body = await json<{ version: number; redecide_job_id: string | null }>(res);
+    const body = await json<{ version: number; redecide_job_id?: unknown }>(res);
     expect(body.version).toBeGreaterThan(before);
-    // Configuring a signal only configures: the Cull module runs it over a selected group later.
-    expect(body.redecide_job_id).toBeNull();
+    expect(body.redecide_job_id).toBeUndefined();
     expect(fx.withDb((db) => getCurrentPipelineSetting(db).config.local_signals)).toEqual([
       { id: 'sharpness', enabled: true, threshold: 20 },
       { id: 'faces+pose', enabled: false, threshold: 30 },
@@ -373,24 +381,26 @@ describe('PATCH /api/culling-profiles/{slug}', () => {
       body: JSON.stringify(body),
     });
 
-  it('deactivate enqueues re-decide and says which job', async () => {
+  it('deactivate makes a new pipeline version and queues nothing', async () => {
     const res = await patchProfile({ active: false });
     expect(res.status).toBe(200);
-    const body = await json<{ profile: { slug: string }; pipeline_setting_version: number | null; redecide_job_id: string | null }>(res);
+    const body = await json<{ profile: { slug: string }; pipeline_setting_version: number | null; redecide_job_id?: unknown }>(res);
     expect(body.profile.slug).toBe('default');
     expect(body.pipeline_setting_version).toEqual(expect.any(Number));
+    expect(body.redecide_job_id).toBeUndefined();
     const jobsDb = initJobsDb(jobsDbPath);
     const pending = getPendingJobs(jobsDb).filter((j) => j.type === BATCH_REDECIDE_JOB_TYPE);
     jobsDb.close();
-    expect(pending.map((j) => j.id)).toEqual([body.redecide_job_id]);
+    expect(pending).toHaveLength(0);
   });
 
   it('a change that leaves the pipeline as it is queues nothing', async () => {
     await patchProfile({ active: false });
-    const body = await json<{ pipeline_setting_version: number | null; redecide_job_id: string | null }>(
+    const body = await json<{ pipeline_setting_version: number | null; redecide_job_id?: unknown }>(
       await patchProfile({ name: 'Renamed' }),
     );
-    expect(body).toMatchObject({ pipeline_setting_version: null, redecide_job_id: null });
+    expect(body).toMatchObject({ pipeline_setting_version: null });
+    expect(body.redecide_job_id).toBeUndefined();
   });
 });
 

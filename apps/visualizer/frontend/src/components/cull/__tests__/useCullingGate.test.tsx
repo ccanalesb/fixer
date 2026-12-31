@@ -70,8 +70,8 @@ describe('useCullingGate', () => {
       }
       return CullingProfilesAPI.saveScoreForecast({ enabled: false })
     })
-    vi.spyOn(CullingProfilesAPI, 'saveCullingProfileSwitches').mockResolvedValue({ version: 2, redecide_job_id: null })
-    vi.spyOn(CullingProfilesAPI, 'saveScoreForecast').mockResolvedValue({ version: 2, redecide_job_id: null })
+    vi.spyOn(CullingProfilesAPI, 'saveCullingProfileSwitches').mockResolvedValue({ version: 2 })
+    vi.spyOn(CullingProfilesAPI, 'saveScoreForecast').mockResolvedValue({ version: 2 })
     vi.spyOn(ProvidersAPI, 'update').mockResolvedValue({ provider: {} } as never)
   })
 

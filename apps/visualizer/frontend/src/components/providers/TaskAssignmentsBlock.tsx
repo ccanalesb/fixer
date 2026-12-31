@@ -75,7 +75,7 @@ function TaskAssignmentsBlockInner({
   const [busy, setBusy] = useState<Stage | null>(null)
   const [suggest, setSuggest] = useState<Stage | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [saved, setSaved] = useState<{ stage: Stage; jobId: string | null } | null>(null)
+  const [saved, setSaved] = useState<Stage | null>(null)
   const [turningOn, setTurningOn] = useState<Stage | null>(null)
 
   const stageModelsRef = useRef(stageModels)
@@ -199,8 +199,8 @@ function TaskAssignmentsBlockInner({
         : { ...pipelineConfig, score_forecast: { ...pipelineConfig.score_forecast, enabled: true } },
     )
     try {
-      const { redecide_job_id } = await applyPipelineStageChange(stage, { enabled: true })
-      setSaved({ stage, jobId: redecide_job_id })
+      await applyPipelineStageChange(stage, { enabled: true })
+      setSaved(stage)
     } catch (e) {
       showPipeline(null)
       setError(e instanceof Error ? e.message : 'Save failed')
@@ -209,8 +209,7 @@ function TaskAssignmentsBlockInner({
     }
   }
 
-  const savedNote = (stage: Stage): ReactNode =>
-    saved?.stage === stage ? <PipelineSavedNote jobId={saved.jobId} /> : null
+  const savedNote = (stage: Stage): ReactNode => (saved === stage ? <PipelineSavedNote /> : null)
 
   const unparkProvider = async (providerId: string) => {
     setError(null)

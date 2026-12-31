@@ -1101,8 +1101,8 @@ export type CullProfileDetail = components['schemas']['CullProfileDetail']
 export type CullProfileSummary = components['schemas']['CullProfileSummary']
 export type PipelineSettingResponse = components['schemas']['PipelineSettingResponse']
 export type SignalStatus = components['schemas']['SignalStatusResponse'][number]
-/** A new pipeline-setting version, and the re-decide job that applies it to every photo. */
-export type PipelineChangeResponse = { version: number; redecide_job_id: string | null }
+/** A new pipeline-setting version. Saving only configures; nothing runs until the photographer starts it. */
+export type PipelineChangeResponse = { version: number }
 
 export const CullAPI = {
   summary: () => request<CullReviewSummary>('/cull/summary'),
@@ -1222,7 +1222,6 @@ export const CullingProfilesAPI = {
     const result = await request<{
       profile: CullProfileDetail
       pipeline_setting_version: number | null
-      redecide_job_id: string | null
     }>(`/culling-profiles/${encodeURIComponent(slug)}/rule`, {
       method: 'PUT',
       body: JSON.stringify({ rule }),
@@ -1234,7 +1233,6 @@ export const CullingProfilesAPI = {
     const result = await request<{
       profile: CullProfileDetail
       pipeline_setting_version: number | null
-      redecide_job_id: string | null
     }>(`/culling-profiles/${encodeURIComponent(slug)}`, {
       method: 'PATCH',
       body: JSON.stringify(body),

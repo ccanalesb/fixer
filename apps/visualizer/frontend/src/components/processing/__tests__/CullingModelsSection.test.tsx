@@ -20,12 +20,9 @@ import {
 } from '../../../services/api'
 import {
   CULLING_MODELS_SAVED,
-  CULLING_MODELS_SAVED_JOB_WAITING,
-  CULLING_MODELS_VIEW_QUEUE,
   CULLING_PROFILE_FILTER,
   CULLING_PROFILE_FILTER_UNAVAILABLE,
   CULLING_PROFILE_STAGE,
-  ACTIVITY_ROUTE,
   SCORE_FORECAST_CREATE_FROM_PERSPECTIVES,
   SCORE_FORECAST_EDIT_QUESTIONS,
   SCORE_FORECAST_HOW_TITLE,
@@ -87,7 +84,7 @@ function pipeline(over: Partial<Config> = {}, forecast: Partial<Config['score_fo
   stored.score_forecast = { ...stored.score_forecast, ...forecast }
 }
 
-const saved = { version: 2, redecide_job_id: 'job-9' }
+const saved = { version: 2 }
 const usableStage = (over: Partial<CullingStageUsability> = {}): CullingStageUsability => ({
   on: true,
   problem: null,
@@ -195,9 +192,9 @@ function renderSection() {
 
 const stageSwitch = (name: string) => screen.findByRole('checkbox', { name })
 
-async function expectQueued() {
-  expect(await screen.findByText(CULLING_MODELS_SAVED, { exact: false })).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: CULLING_MODELS_VIEW_QUEUE })).toHaveAttribute('href', ACTIVITY_ROUTE)
+async function expectSaved() {
+  expect(await screen.findByText(CULLING_MODELS_SAVED, { exact: true })).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: /Activity/i })).not.toBeInTheDocument()
 }
 
 describe('CullingModelsSection — settings model summary', () => {
@@ -248,10 +245,10 @@ describe('CullingModelsSection', () => {
     expect(screen.getByRole('checkbox', { name: SCORE_FORECAST_STAGE })).not.toBeChecked()
   })
 
-  it('the culling profile switch saves once and says the re-decide job is queued', async () => {
+  it('the culling profile switch saves once and says it is saved, with no job queued', async () => {
     renderSection()
     fireEvent.click(await stageSwitch(CULLING_PROFILE_STAGE))
-    await expectQueued()
+    await expectSaved()
     expect(CullingProfilesAPI.saveCullingProfileSwitches).toHaveBeenCalledTimes(1)
     expect(CullingProfilesAPI.saveCullingProfileSwitches).toHaveBeenCalledWith({ enabled: false })
     expect(screen.getByRole('checkbox', { name: CULLING_PROFILE_STAGE })).not.toBeChecked()
@@ -260,7 +257,7 @@ describe('CullingModelsSection', () => {
   it('the filter switch saves once', async () => {
     renderSection()
     fireEvent.click(await stageSwitch(CULLING_PROFILE_FILTER))
-    await expectQueued()
+    await expectSaved()
     expect(CullingProfilesAPI.saveCullingProfileSwitches).toHaveBeenCalledTimes(1)
     expect(CullingProfilesAPI.saveCullingProfileSwitches).toHaveBeenCalledWith({ filter_enabled: false })
     expect(screen.getByRole('checkbox', { name: CULLING_PROFILE_FILTER })).not.toBeChecked()
@@ -280,7 +277,7 @@ describe('CullingModelsSection', () => {
     expect(await screen.findByRole('combobox', { name: SCORE_FORECAST_LEVEL })).toHaveValue('8')
     expect(screen.getByRole('textbox', { name: SCORE_FORECAST_THRESHOLD })).toHaveValue('0.111')
     fireEvent.click(screen.getByRole('checkbox', { name: SCORE_FORECAST_STAGE }))
-    await expectQueued()
+    await expectSaved()
     expect(CullingProfilesAPI.saveScoreForecast).toHaveBeenCalledTimes(1)
     expect(CullingProfilesAPI.saveScoreForecast).toHaveBeenCalledWith({ enabled: false })
     expect(screen.queryByRole('combobox', { name: SCORE_FORECAST_LEVEL })).not.toBeInTheDocument()
@@ -290,7 +287,7 @@ describe('CullingModelsSection', () => {
   it('the level saves as soon as it changes', async () => {
     renderSection()
     fireEvent.change(await screen.findByRole('combobox', { name: SCORE_FORECAST_LEVEL }), { target: { value: '7' } })
-    await expectQueued()
+    await expectSaved()
     expect(CullingProfilesAPI.saveScoreForecast).toHaveBeenCalledTimes(1)
     expect(CullingProfilesAPI.saveScoreForecast).toHaveBeenCalledWith({ high_from_level: 7 })
     expect(screen.getByRole('combobox', { name: SCORE_FORECAST_LEVEL })).toHaveValue('7')
@@ -302,7 +299,7 @@ describe('CullingModelsSection', () => {
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
     fireEvent.change(input, { target: { value: '0.2' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    await expectQueued()
+    await expectSaved()
     expect(CullingProfilesAPI.saveScoreForecast).toHaveBeenCalledTimes(1)
     expect(CullingProfilesAPI.saveScoreForecast).toHaveBeenCalledWith({ threshold: 0.2 })
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
@@ -313,7 +310,7 @@ describe('CullingModelsSection', () => {
     const input = await screen.findByRole('textbox', { name: SCORE_FORECAST_THRESHOLD })
     fireEvent.change(input, { target: { value: '0.05' } })
     fireEvent.keyDown(input, { key: 'Enter' })
-    await expectQueued()
+    await expectSaved()
     expect(CullingProfilesAPI.saveScoreForecast).toHaveBeenCalledWith({ threshold: 0.05 })
   })
 
@@ -329,14 +326,6 @@ describe('CullingModelsSection', () => {
     expect(CullingProfilesAPI.saveScoreForecast).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(input).toHaveValue('0.111')
-  })
-
-  it('a save while a re-decide job is still waiting says that job applies it', async () => {
-    vi.mocked(CullingProfilesAPI.saveScoreForecast).mockResolvedValue({ version: 3, redecide_job_id: null })
-    renderSection()
-    fireEvent.change(await screen.findByRole('combobox', { name: SCORE_FORECAST_LEVEL }), { target: { value: '7' } })
-    expect(await screen.findByText(CULLING_MODELS_SAVED_JOB_WAITING, { exact: false })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: CULLING_MODELS_VIEW_QUEUE })).toHaveAttribute('href', ACTIVITY_ROUTE)
   })
 
   it('a failed save says so and shows the setting as stored', async () => {

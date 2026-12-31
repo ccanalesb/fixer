@@ -22,7 +22,6 @@ import { applyCriteriaDraft, validateCriteriaDraft, type CriteriaDraft } from '.
 import { criteriaEffect } from '../src/criteria/effect.js';
 import { criteriaMadeUnder, latestCheckedScope } from '../src/criteria/made-under.js';
 import { criteriaOverview, criterionHistory } from '../src/criteria/overview.js';
-import { enqueueRedecideCullVerdicts } from '../src/jobs/handlers/redecide.js';
 import { listPerspectives } from '../src/db/library/scores.js';
 import { computePromptVersion } from '../src/vision/scoring-service.js';
 import { draftForCriteria } from '../src/review-and-start/criteria-draft.js';
@@ -353,7 +352,7 @@ describe('deciding again under the current criteria', () => {
     const jobs = initJobsDb(jobsDbPath);
     let redecideId: string;
     try {
-      redecideId = enqueueRedecideCullVerdicts(jobs, 'culling stages off')!;
+      redecideId = createJob(jobs, REDECIDE_JOB_TYPE, {});
       await tick(jobs, new JobRunner(jobs));
       expect(getJob(jobs, redecideId)!.status).toBe('completed');
     } finally {
