@@ -89,20 +89,21 @@ function extract(work, archivePath, kind, binName, outPath) {
   if (kind === 'tar.gz') {
     execFileSync('tar', ['-xzf', archivePath, '-C', work], { stdio: 'inherit' });
   } else if (kind === 'zip') {
-    try {
-      execFileSync('unzip', ['-q', archivePath, binName, '-d', work], { stdio: 'inherit' });
-    } catch {
-      // Git Bash may ship no unzip; Expand-Archive is always on Windows, bsdtar elsewhere.
-      if (process.platform === 'win32') {
-        const ps = (p) => `'${p.replace(/'/g, "''")}'`;
-        execFileSync(
-          'powershell',
-          ['-NoProfile', '-Command', `Expand-Archive -LiteralPath ${ps(archivePath)} -DestinationPath ${ps(work)}`],
-          { stdio: 'inherit' },
-        );
-      } else {
-        execFileSync('tar', ['-xf', archivePath, '-C', work], { stdio: 'inherit' });
-      }
+    if (process.platform === 'win32') {
+      // Expand-Archive on the runner's pwsh fails on the nested path; .NET reads the zip directly.
+      const ps = (p) => `'${p.replace(/'/g, "''")}'`;
+      execFileSync(
+        'powershell',
+        [
+          '-NoProfile',
+          '-Command',
+          'Add-Type -AssemblyName System.IO.Compression.FileSystem; ' +
+            `[System.IO.Compression.ZipFile]::ExtractToDirectory(${ps(archivePath)}, ${ps(work)})`,
+        ],
+        { stdio: 'inherit' },
+      );
+    } else {
+      execFileSync('tar', ['-xf', archivePath, '-C', work], { stdio: 'inherit' });
     }
   } else {
     throw new Error(`Unknown archive kind: ${kind}`);
