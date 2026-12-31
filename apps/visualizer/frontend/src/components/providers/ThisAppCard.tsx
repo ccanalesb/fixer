@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   APP_MODEL_ADD,
@@ -15,8 +15,21 @@ import {
   APP_MODEL_INPUT_LABEL,
   APP_MODEL_INPUT_PLACEHOLDER,
   APP_MODEL_MANUAL,
+  APP_MODEL_MENU_LABEL,
   APP_MODEL_NOT_ADDED,
   APP_MODEL_READY,
+  APP_MODEL_REMOVE_ACTION,
+  APP_MODEL_REMOVE_BLOCKED,
+  APP_MODEL_REMOVE_CANCEL,
+  APP_MODEL_REMOVE_CONFIRM,
+  APP_MODEL_REMOVE_CONVERTING,
+  APP_MODEL_REMOVE_DEPENDENTS,
+  APP_MODEL_REMOVE_FILES,
+  APP_MODEL_REMOVE_READD_ONNX,
+  APP_MODEL_REMOVE_READD_SENSENOVA,
+  APP_MODEL_REMOVE_STAGES,
+  APP_MODEL_REMOVE_TITLE,
+  APP_MODEL_REMOVED,
   APP_MODEL_VIEW_JOB,
   APP_MODELS_EMPTY,
   APP_MODELS_LOADING,
@@ -33,7 +46,9 @@ import {
 } from '../../constants/strings'
 import { useAppModelPicker } from '../../hooks/useAppModelPicker'
 import { useJobSocket } from '../../hooks/useJobSocket'
+import type { AppModel } from '../../services/api'
 import type { Job } from '../../types/job'
+import { formatModelSize } from '../../utils/modelSize'
 import { Badge } from '../ui/badges'
 import { Button } from '../ui/Button/Button'
 import { ConfirmModalFrame } from '../ui/ConfirmUndoAction'
@@ -46,16 +61,73 @@ function SourceSummary({ source }: { source: string }) {
   return source.startsWith('/') || source.startsWith('~') ? <PathSummary path={source} /> : <span>{source}</span>
 }
 
+/** What removing a model does, in the order the confirmation lists it. */
+function RemoveConsequences({ model, stages }: { model: AppModel; stages: string[] }) {
+  const dependents = model.dependents ?? []
+  const size = formatModelSize(model.size_bytes ?? 0)
+  return (
+    <>
+      <ul className="list-disc pl-5 text-sm text-text-secondary space-y-2">
+        {dependents.length > 0 ? <li>{APP_MODEL_REMOVE_DEPENDENTS(dependents, model.name)}</li> : null}
+        {stages.length > 0 ? <li>{APP_MODEL_REMOVE_STAGES(stages, model.name)}</li> : null}
+        {model.status === 'converting' ? (
+          <li>{APP_MODEL_REMOVE_CONVERTING}</li>
+        ) : (
+          <>
+            <li>{APP_MODEL_REMOVE_FILES(model.name, size)}</li>
+            <li>{model.kind === 'sensenova' ? APP_MODEL_REMOVE_READD_SENSENOVA(size) : APP_MODEL_REMOVE_READD_ONNX}</li>
+          </>
+        )}
+      </ul>
+      {dependents.length > 0 ? (
+        <p className="text-sm font-semibold text-text">{APP_MODEL_REMOVE_BLOCKED(model.name)}</p>
+      ) : null}
+    </>
+  )
+}
+
+/** Which model in this app each Decide stage uses, when its endpoint is this app. */
+export interface ThisAppStages {
+  culling_profile: string | null
+  score_forecast: string | null
+}
+
 interface ThisAppCardProps {
   cullingProfileUsesThisApp: boolean
   scoreForecastUsesThisApp: boolean
+  /** Each stage's model in this app: what removing a model clears. */
+  thisAppStages?: ThisAppStages
 }
 
-export function ThisAppCard({ cullingProfileUsesThisApp, scoreForecastUsesThisApp }: ThisAppCardProps) {
-  const { models, pickerUsable, draft, setDraft, picking, adding, error, pick, add, clear, refresh } =
+const NO_STAGES: ThisAppStages = { culling_profile: null, score_forecast: null }
+
+export function ThisAppCard({ cullingProfileUsesThisApp, scoreForecastUsesThisApp, thisAppStages = NO_STAGES }: ThisAppCardProps) {
+  const { models, pickerUsable, draft, setDraft, picking, adding, removing, error, pick, add, remove, clear, refresh } =
     useAppModelPicker()
   const [typing, setTyping] = useState<boolean | null>(null)
   const [costConfirmOpen, setCostConfirmOpen] = useState(false)
+  const [menuFor, setMenuFor] = useState<string | null>(null)
+  const [removeTarget, setRemoveTarget] = useState<string | null>(null)
+  const [removedNotice, setRemovedNotice] = useState<string | null>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!menuFor) return
+    const close = (event: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) setMenuFor(null)
+    }
+    document.addEventListener('mousedown', close)
+    return () => document.removeEventListener('mousedown', close)
+  }, [menuFor])
+
+  const target = removeTarget ? (models?.find((m) => m.name === removeTarget) ?? null) : null
+
+  const stagesUsing = (name: string): string[] => {
+    const names: string[] = []
+    if (thisAppStages.culling_profile === name) names.push(CULLING_PROFILE_STAGE)
+    if (thisAppStages.score_forecast === name) names.push(SCORE_FORECAST_STAGE)
+    return names
+  }
 
   const onJobUpdated = useCallback(
     (job: Job) => {
@@ -93,6 +165,15 @@ export function ThisAppCard({ cullingProfileUsesThisApp, scoreForecastUsesThisAp
   const cancel = () => {
     clear()
     setTyping(null)
+  }
+
+  const confirmRemove = async () => {
+    if (!target || (target.dependents?.length ?? 0) > 0) return
+    const name = target.name
+    if (await remove(name)) {
+      setRemoveTarget(null)
+      setRemovedNotice(APP_MODEL_REMOVED(name))
+    }
   }
 
   const addButton = (
@@ -144,11 +225,40 @@ export function ThisAppCard({ cullingProfileUsesThisApp, scoreForecastUsesThisAp
                     </Link>
                   </>
                 )}
+                <div className="relative" ref={menuFor === m.name ? menuRef : undefined}>
+                  <button
+                    type="button"
+                    aria-label={APP_MODEL_MENU_LABEL}
+                    className="px-2 py-1 rounded-base border border-border text-text-secondary hover:bg-surface text-lg leading-none"
+                    onClick={() => setMenuFor((open) => (open === m.name ? null : m.name))}
+                  >
+                    ⋯
+                  </button>
+                  {menuFor === m.name ? (
+                    <div className="absolute right-0 top-full mt-1 z-10 min-w-[10rem] rounded-base border border-border bg-bg shadow-card py-1">
+                      <button
+                        type="button"
+                        className="w-full text-left px-3 py-2 text-sm text-error hover:bg-surface"
+                        onClick={() => {
+                          setMenuFor(null)
+                          setRemoveTarget(m.name)
+                        }}
+                      >
+                        {APP_MODEL_REMOVE_ACTION}
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
               </div>
             </div>
           ))
         )}
       </div>
+      {removedNotice ? (
+        <p className="px-4 pb-3 text-sm text-success" role="status">
+          {removedNotice}
+        </p>
+      ) : null}
 
       <div data-add className="border-t border-border">
         <SettingRow
@@ -227,6 +337,21 @@ export function ThisAppCard({ cullingProfileUsesThisApp, scoreForecastUsesThisAp
           onCancel={() => setCostConfirmOpen(false)}
         >
           <p className="text-sm text-text-secondary">{APP_MODEL_ADD_COST_BODY}</p>
+        </ConfirmModalFrame>
+      )}
+
+      {target && (
+        <ConfirmModalFrame
+          title={APP_MODEL_REMOVE_TITLE(target.name)}
+          confirmLabel={APP_MODEL_REMOVE_CONFIRM}
+          cancelLabel={APP_MODEL_REMOVE_CANCEL}
+          confirmVariant="danger"
+          busy={removing}
+          confirmDisabled={(target.dependents?.length ?? 0) > 0}
+          onConfirm={() => void confirmRemove()}
+          onCancel={() => setRemoveTarget(null)}
+        >
+          <RemoveConsequences model={target} stages={stagesUsing(target.name)} />
         </ConfirmModalFrame>
       )}
     </div>

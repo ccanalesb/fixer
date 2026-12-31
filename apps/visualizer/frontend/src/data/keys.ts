@@ -269,6 +269,25 @@ export function cullingModelsChanged(): void {
   invalidateAll(keys.cullingModels())
 }
 
+const appModelsListeners = new Set<() => void>()
+
+/** Called when this app's installed models change (added, finished installing, removed). */
+export function onAppModelsChanged(listener: () => void): () => void {
+  appModelsListeners.add(listener)
+  return () => {
+    appModelsListeners.delete(listener)
+  }
+}
+
+/**
+ * Invalidate what this app's installed models change: each stage's models and usable state, and the
+ * components that fetched the model list with local state rather than a cached query.
+ */
+export function appModelsChanged(): void {
+  cullingModelsChanged()
+  for (const listener of appModelsListeners) listener()
+}
+
 /** Invalidate every query whose data changes when culling profiles, pipeline settings, or score-forecast questions do. */
 export function cullingProfilesChanged(): void {
   for (const prefix of CULLING_PROFILES_CHANGED_PREFIXES) {

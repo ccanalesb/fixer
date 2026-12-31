@@ -1,4 +1,5 @@
 import {
+  appModelsChanged,
   catalogCacheBuildSignalsChanged,
   catalogLibraryChanged,
   cullingChanged,
@@ -1275,6 +1276,7 @@ export type AppModel = components['schemas']['AppModel']
 export type AppModelsListResponse = components['schemas']['AppModelsListResponse']
 export type AppModelAddResponse = components['schemas']['AppModelAddResponse']
 export type AppModelPickResponse = components['schemas']['AppModelPickResponse']
+export type AppModelRemoveResponse = components['schemas']['AppModelRemoveResponse']
 
 /** Models in this app: installed on its System One endpoint, or converting in a job. */
 export const AppModelsAPI = {
@@ -1285,6 +1287,16 @@ export const AppModelsAPI = {
       method: 'POST',
       body: JSON.stringify({ source }),
     })
+    providersChanged()
+    appModelsChanged()
+    return result
+  },
+  /** Removes an installed model and clears it from any Decide stage that used it. */
+  remove: async (name: string) => {
+    const result = await request<AppModelRemoveResponse>(`/app-models/${encodeURIComponent(name)}`, {
+      method: 'DELETE',
+    })
+    appModelsChanged()
     providersChanged()
     return result
   },

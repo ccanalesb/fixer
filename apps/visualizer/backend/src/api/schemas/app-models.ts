@@ -12,6 +12,14 @@ export const AppModel = z
     status: z.enum(['ready', 'converting']),
     /** The conversion job; `null` for a model converted by hand. */
     job_id: z.string().nullable(),
+    /** For an ONNX model: the model whose vision tower it reads, when that is another installed model. */
+    vision_from: z.string().nullable().optional(),
+    /** What reads it: the ONNX worker, or the SenseNova engine; null when not known yet. */
+    kind: z.enum(['onnx', 'sensenova']).nullable().optional(),
+    /** Bytes of the model's files; 0 while it is still converting. */
+    size_bytes: z.number().int().optional(),
+    /** Installed models that read their vision tower from this one: they block its removal. */
+    dependents: z.array(z.string()).optional(),
   })
   .strict()
   .openapi('AppModel');
@@ -37,6 +45,17 @@ export const AppModelAddResponse = z
   .object({ name: z.string(), job_id: z.string() })
   .strict()
   .openapi('AppModelAddResponse');
+
+export const AppModelRemoveResponse = z
+  .object({
+    deleted: z.boolean(),
+    /** The install job of a model still converting, cancelled on removal. */
+    cancelled_job: z.string().nullable(),
+    /** Decide stages whose model was cleared, by display name. */
+    stages_cleared: z.array(z.string()),
+  })
+  .strict()
+  .openapi('AppModelRemoveResponse');
 
 export const AppModelPickResponse = z
   .object({

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { onAppModelsChanged } from '../data'
 import { AppModelsAPI, type AppModel } from '../services/api'
 import { isTauri } from '../utils/isTauri'
 import { pickAppModelFolderPath } from '../utils/nativeFilePickers'
@@ -16,6 +17,7 @@ export function useAppModelPicker() {
   const [draft, setDraft] = useState('')
   const [picking, setPicking] = useState(false)
   const [adding, setAdding] = useState(false)
+  const [removing, setRemoving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const refresh = useCallback(async () => {
@@ -34,6 +36,9 @@ export function useAppModelPicker() {
   useEffect(() => {
     void refresh()
   }, [refresh])
+
+  // Another card or the socket removed or added a model: read the list again.
+  useEffect(() => onAppModelsChanged(() => void refresh()), [refresh])
 
   const pick = useCallback(async () => {
     setPicking(true)
@@ -66,10 +71,29 @@ export function useAppModelPicker() {
     }
   }, [draft, refresh])
 
+  /** Removes an installed model; whether it was removed. A stage that used it now has no model. */
+  const remove = useCallback(
+    async (name: string) => {
+      setRemoving(true)
+      setError(null)
+      try {
+        await AppModelsAPI.remove(name)
+        await refresh()
+        return true
+      } catch (e) {
+        setError(e instanceof Error ? e.message : String(e))
+        return false
+      } finally {
+        setRemoving(false)
+      }
+    },
+    [refresh],
+  )
+
   const clear = useCallback(() => {
     setDraft('')
     setError(null)
   }, [])
 
-  return { models, pickerUsable, draft, setDraft, picking, adding, error, pick, add, clear, refresh }
+  return { models, pickerUsable, draft, setDraft, picking, adding, removing, error, pick, add, remove, clear, refresh }
 }

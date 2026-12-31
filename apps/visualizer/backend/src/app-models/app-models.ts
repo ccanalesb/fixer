@@ -151,6 +151,27 @@ export class AppModels {
     this.idleTimer.unref()
   }
 
+  /**
+   * Stop whatever holds one model's files so its directory can be removed: its SenseNova engine, or the
+   * ONNX worker (one worker holds every ONNX model, so its next request starts a fresh one).
+   */
+  async releaseModel(name: string): Promise<void> {
+    const dir = join(this.modelsDir(), name)
+    const engine = this.engines.get(dir)
+    if (engine) {
+      this.engines.delete(dir)
+      const runtime = await engine.catch(() => null)
+      await runtime?.close().catch(() => undefined)
+      this.armIdle()
+      return
+    }
+    if (this.onnxStarting) await this.onnxStarting.catch(() => undefined)
+    const onnx = this.onnx
+    this.onnx = null
+    await onnx?.close().catch(() => undefined)
+    this.armIdle()
+  }
+
   /** Close the runtimes now; the next request starts them again. */
   async close(): Promise<void> {
     this.clearIdle()

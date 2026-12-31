@@ -4,10 +4,21 @@
  * backend's machine, so the UI offers it only to a browser on that machine).
  */
 import { createRoute } from '@hono/zod-openapi';
+import { z } from '@hono/zod-openapi';
+import { appModels } from '../app-models/app-models.js';
 import { config, loadLibraryConfig } from '../config.js';
 import type { Db } from '../db/connection.js';
-import { getJob, initJobsDb } from '../db/jobs/jobs.js';
-import { AppModelSourceError, addAppModel, listAppModels } from '../app-models/install.js';
+import { getJob, getJobLogStatsBulk, initJobsDb } from '../db/jobs/jobs.js';
+import {
+  AppModelInUseError,
+  AppModelNotInstalledError,
+  AppModelSourceError,
+  addAppModel,
+  listAppModelsWithRemoval,
+  removeAppModel,
+} from '../app-models/install.js';
+import { signalCancel } from '../jobs/processor.js';
+import { transitionCancel } from '../jobs/transitions.js';
 import {
   FileDialogBusyError,
   FileDialogUnavailableError,
@@ -22,10 +33,11 @@ import {
   AppModelAddRequest,
   AppModelAddResponse,
   AppModelPickResponse,
+  AppModelRemoveResponse,
   AppModelsListResponse,
 } from './schemas/app-models.js';
 import { ErrorBody } from './schemas/errors.js';
-import { compactJobPayload } from './schemas/jobs.js';
+import { compactJobPayload, type Job } from './schemas/jobs.js';
 
 export const appModelsRoutes = createOpenApiApp();
 
@@ -52,7 +64,7 @@ const listRoute = createRoute({
 appModelsRoutes.openapi(listRoute, (c) =>
   c.json(
     {
-      models: withJobsDb((db) => listAppModels(modelsDir(), db)),
+      models: withJobsDb((db) => listAppModelsWithRemoval(modelsDir(), db)),
       picker_available: nativeFileDialogAvailable(),
     },
     200,
@@ -109,4 +121,52 @@ appModelsRoutes.openapi(pickRoute, async (c) => {
     if (error instanceof FileDialogBusyError) return c.json({ error: error.message }, 409);
     return c.json({ error: error instanceof Error ? error.message : String(error) }, 500);
   }
+});
+
+const removeRoute = createRoute({
+  method: 'delete',
+  path: '/app-models/{name}',
+  tags: ['app-models'],
+  request: { params: z.object({ name: z.string() }) },
+  responses: withValidationError({
+    200: { description: 'Model removed', content: jsonBody(AppModelRemoveResponse) },
+    404: { description: 'No such model in this app', content: jsonBody(ErrorBody) },
+    409: { description: 'Another installed model reads its vision tower', content: jsonBody(ErrorBody) },
+  }),
+});
+
+appModelsRoutes.openapi(removeRoute, async (c) => {
+  const { name } = c.req.valid('param');
+  const db = initJobsDb(config.VISUALIZER_DB);
+  let result: Awaited<ReturnType<typeof removeAppModel>>;
+  try {
+    result = await removeAppModel(modelsDir(), db, name, { beforeDelete: (n) => appModels().releaseModel(n) });
+  } catch (e) {
+    if (e instanceof AppModelNotInstalledError) return c.json({ error: e.message }, 404);
+    if (e instanceof AppModelInUseError) return c.json({ error: e.message }, 409);
+    throw e;
+  } finally {
+    db.close();
+  }
+  if (result.job_id) {
+    const cancelled = withJobsDb((db) => {
+      const outcome = transitionCancel(db, result.job_id!);
+      if (outcome.shouldSignalCancel) signalCancel(result.job_id!);
+      const job = outcome.job;
+      if (!job) return null;
+      const stats = getJobLogStatsBulk(db, [job.id]).get(job.id);
+      return compactJobPayload({
+        ...job,
+        logs_total: stats?.logs_total ?? 0,
+        warning_count: stats?.warning_count ?? 0,
+        error_count: stats?.error_count ?? 0,
+        last_log_at: stats?.last_log_at ?? null,
+      } as unknown as Record<string, unknown>) as unknown as Job;
+    });
+    if (cancelled) emitJobEvent('job_updated', cancelled);
+  }
+  return c.json(
+    { deleted: true, cancelled_job: result.job_id, stages_cleared: result.stages_cleared },
+    200,
+  );
 });

@@ -2,6 +2,7 @@ export { query } from './query'
 export { useQuery } from './useQuery'
 export { invalidate, invalidateAll } from './invalidate'
 export {
+  appModelsChanged,
   catalogCacheBuildSignalsChanged,
   catalogCacheChanged,
   catalogLibraryChanged,
@@ -15,6 +16,7 @@ export {
   keys,
   lightroomWritten,
   newShootChanged,
+  onAppModelsChanged,
   perspectivesChanged,
   prefixOf,
   providersChanged,

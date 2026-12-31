@@ -168,4 +168,17 @@ describe('the worker’s lifetime', () => {
     expect(fakeModels.starts).toBe(2);
     await models.close();
   });
+
+  it('releasing a model closes the ONNX worker so its files can be removed; the next answer starts another', async () => {
+    const models = new AppModels(() => modelsDir, 500);
+    const image = new Uint8Array(readFileSync(photo));
+    const q = { 'x#7|connotation': QUESTIONS['culling_profile:default:7#7|connotation'] as never };
+    await models.answer('culling-model', image, q);
+    expect(fakeModels.starts).toBe(1);
+    await models.releaseModel('culling-model');
+    expect(fakeModels.closed).toBe(1);
+    await models.answer('culling-model', image, q);
+    expect(fakeModels.starts).toBe(2);
+    await models.close();
+  });
 });

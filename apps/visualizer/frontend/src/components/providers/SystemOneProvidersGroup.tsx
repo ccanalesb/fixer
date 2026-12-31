@@ -2,7 +2,7 @@ import type { Job, Provider, ProviderModel } from '../../services/api';
 import { PROVIDERS_GROUP_SYSTEM_ONE, PROVIDERS_GROUP_SYSTEM_ONE_EMPTY } from '../../constants/strings';
 import { ProviderCard } from './ProviderCard';
 import { AddSystemOneProviderCard, type CreateSystemOneProviderPayload } from './AddSystemOneProviderCard';
-import { ThisAppCard } from './ThisAppCard';
+import { ThisAppCard, type ThisAppStages } from './ThisAppCard';
 import type { ProviderEditValues } from './ProviderEditForm';
 
 interface SystemOneProvidersGroupProps {
@@ -14,6 +14,8 @@ interface SystemOneProvidersGroupProps {
   cullingStagesByProvider: Record<string, string[]>;
   cullingProfileUsesThisApp: boolean;
   scoreForecastUsesThisApp: boolean;
+  /** Each stage's model in this app: what removing a model clears. */
+  thisAppStages?: ThisAppStages;
   expandedId: string | null;
   testingId: string | null;
   /** Providers whose server is being asked again since AI helpers opened. */
@@ -41,6 +43,7 @@ export function SystemOneProvidersGroup({
   cullingStagesByProvider,
   cullingProfileUsesThisApp,
   scoreForecastUsesThisApp,
+  thisAppStages,
   expandedId,
   testingId,
   checkingIds = NONE_CHECKING,
@@ -67,6 +70,7 @@ export function SystemOneProvidersGroup({
           <ThisAppCard
             cullingProfileUsesThisApp={cullingProfileUsesThisApp}
             scoreForecastUsesThisApp={scoreForecastUsesThisApp}
+            {...(thisAppStages ? { thisAppStages } : {})}
           />
           {providers.length === 0 ? (
             <p className="text-sm text-text-secondary">{PROVIDERS_GROUP_SYSTEM_ONE_EMPTY}</p>

@@ -8,7 +8,7 @@ import {
   type PipelineChangeResponse,
   type PipelineSettingResponse,
 } from '../../services/api'
-import { keys, useQuery } from '../../data'
+import { keys, onAppModelsChanged, useQuery } from '../../data'
 import {
   CULLING_CHANGE_IN_PROVIDERS,
   CULLING_FIX_IN_PROVIDERS_LINK,
@@ -135,9 +135,12 @@ function CullingModelsSectionInner() {
   }, [savedConfig.score_forecast.threshold, pending])
 
   useEffect(() => {
-    void AppModelsAPI.list()
-      .then(({ models }) => setAppModels(models))
-      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
+    const load = () =>
+      void AppModelsAPI.list()
+        .then(({ models }) => setAppModels(models))
+        .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
+    load()
+    return onAppModelsChanged(load)
   }, [])
 
   const { hash } = useLocation()

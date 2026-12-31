@@ -135,7 +135,7 @@ export function writeFakeAppModels(modelsDir: string, opts: { withNew?: boolean 
 /** The model identity of the forecast model `writeFakeAppModels` writes: a folder export, named by its decoder. */
 export function fakeForecastModelId(modelsDir: string): Promise<string> {
   const dir = join(modelsDir, 'forecast-model');
-  return installedModelId({ name: 'forecast-model', kind: 'onnx', dir, visionDir: dir, source: '/somewhere/best', revision: null, jobId: null });
+  return installedModelId({ name: 'forecast-model', kind: 'onnx', dir, visionDir: dir, visionFrom: null, source: '/somewhere/best', revision: null, jobId: null });
 }
 
 const DIMS = ['immediate-impact', 'visual-structure', 'point-of-tension', 'connotation'];

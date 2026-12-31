@@ -77,6 +77,14 @@ export function ProvidersTab() {
     };
   }, [cullingModels]);
 
+  const thisAppStages = useMemo(() => {
+    const cm = cullingModels;
+    return {
+      culling_profile: cm.culling_profile.endpoint === 'this_app' ? cm.culling_profile.model : null,
+      score_forecast: cm.score_forecast.endpoint === 'this_app' ? cm.score_forecast.model : null,
+    };
+  }, [cullingModels]);
+
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [modelCache, setModelCache] = useState<Record<string, ProviderModel[]>>({});
   const [testingId, setTestingId] = useState<string | null>(null);
@@ -326,6 +334,7 @@ export function ProvidersTab() {
         cullingStagesByProvider={cullingStagesByProvider}
         cullingProfileUsesThisApp={thisAppTaskUsage.cullingProfile}
         scoreForecastUsesThisApp={thisAppTaskUsage.scoreForecast}
+        thisAppStages={thisAppStages}
         expandedId={expandedId}
         testingId={testingId}
         checkingIds={checkingIds}

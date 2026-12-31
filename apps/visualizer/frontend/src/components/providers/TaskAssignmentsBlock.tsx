@@ -10,7 +10,7 @@ import {
   type Provider,
   type ProviderModel,
 } from '../../services/api'
-import { keys, useQuery } from '../../data'
+import { keys, onAppModelsChanged, useQuery } from '../../data'
 import { useJobSocket } from '../../hooks/useJobSocket'
 import { useScrollToId } from '../../hooks/useScrollToId'
 import type { Job } from '../../types/job'
@@ -138,6 +138,9 @@ function TaskAssignmentsBlockInner({
   useEffect(() => {
     void refreshAppModels()
   }, [refreshAppModels])
+
+  // A model was added, installed or removed: read the list again and offer the new one to a stage.
+  useEffect(() => onAppModelsChanged(() => void refreshAppModels()), [refreshAppModels])
 
   useScrollToId(hash.startsWith('#task-') ? hash.slice(1) : null, 'center')
 

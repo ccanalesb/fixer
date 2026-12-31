@@ -260,6 +260,7 @@ describe('model ids', () => {
     kind: 'onnx',
     dir,
     visionDir: dir,
+    visionFrom: null,
     source,
     revision,
     jobId: null,

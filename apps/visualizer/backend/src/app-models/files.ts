@@ -6,7 +6,7 @@
  * `models/` is git-ignored: the repo is public and no model is committed, so on a fresh checkout this
  * app lists nothing.
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 export const APP_MODEL_SETUP_COMMAND = 'uv run scripts/app-models/export_onnx.py <folder or Hugging Face id> --name <name>';
@@ -26,6 +26,8 @@ export interface InstalledModel {
   dir: string;
   /** The directory whose `vision.onnx` an ONNX model reads: its own, or an installed model's with the same vision tower. Null for SenseNova. */
   visionDir: string | null;
+  /** The installed model whose `vision.onnx` it reads, when that is another model; null when its own or SenseNova. */
+  visionFrom: string | null;
   /** The Hugging Face id or folder it was converted from. */
   source: string | null;
   /** The Hugging Face commit; null for a folder. */
@@ -95,9 +97,12 @@ function readModel(modelsDir: string, name: string): { model: InstalledModel; mi
   const missing = files.map((f) => join(dir, f)).filter((p) => !existsSync(p));
   if (metaBroken) missing.push(`${join(dir, 'model.json')} (unreadable)`);
   let visionDir: string | null = null;
+  let visionFrom: string | null = null;
   if (kind === 'onnx') {
     const own = existsSync(join(dir, 'vision.onnx')) ? name : null;
-    visionDir = join(modelsDir, meta.vision ?? own ?? fineTunedFromName(modelsDir, meta.fine_tuned_from) ?? name);
+    const visionName = meta.vision ?? own ?? fineTunedFromName(modelsDir, meta.fine_tuned_from) ?? name;
+    visionDir = join(modelsDir, visionName);
+    visionFrom = visionName !== name ? visionName : null;
     if (!existsSync(join(visionDir, 'vision.onnx'))) missing.push(join(visionDir, 'vision.onnx'));
   }
   return {
@@ -106,6 +111,7 @@ function readModel(modelsDir: string, name: string): { model: InstalledModel; mi
       kind,
       dir,
       visionDir,
+      visionFrom,
       source: meta.source ?? null,
       revision: meta.revision ?? null,
       jobId: meta.job_id ?? null,
@@ -136,6 +142,33 @@ export function resolveInstalledModel(modelsDir: string, name: string): Installe
     );
   }
   return model;
+}
+
+/** Bytes of every file under a directory, for saying what removing a model deletes. */
+export function directorySize(dir: string): number {
+  let total = 0;
+  const stack = [dir];
+  while (stack.length > 0) {
+    const current = stack.pop()!;
+    let entries;
+    try {
+      entries = readdirSync(current, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const e of entries) {
+      const p = join(current, e.name);
+      if (e.isDirectory()) stack.push(p);
+      else {
+        try {
+          total += statSync(p).size;
+        } catch {
+          // Gone while walking: count what is left.
+        }
+      }
+    }
+  }
+  return total;
 }
 
 /** The setup step's earlier layout kept the reference photo and its pixel values with the vision graph only. */

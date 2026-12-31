@@ -179,6 +179,17 @@ describe('a SenseNova model on this app’s endpoint', () => {
     await models.close()
   })
 
+  it('releases one model’s engine before its directory is removed, and starts a new one on the next answer', async () => {
+    const models = new AppModels(() => modelsDir, 500)
+    const image = await photo(64, 64)
+    await models.answer('sensenova-decision-4b', image, QUESTIONS)
+    expect(starts()).toBe(1)
+    await models.releaseModel('sensenova-decision-4b')
+    await models.answer('sensenova-decision-4b', image, QUESTIONS)
+    expect(starts()).toBe(2)
+    await models.close()
+  })
+
   it('closes the engine when idle and starts it again on the next answer', async () => {
     const models = new AppModels(() => modelsDir, 40)
     const image = await photo(64, 64)

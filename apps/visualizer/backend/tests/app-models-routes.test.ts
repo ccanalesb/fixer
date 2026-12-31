@@ -3,12 +3,13 @@
  * folder dialog. Jobs go to a temp `visualizer.db`; nothing is converted here (see app-model-install.test.ts).
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { parse } from 'yaml';
 import { createApp } from '../src/app.js';
 import { getJob, initJobsDb } from '../src/db/jobs/jobs.js';
-import { writeFakeAppModels } from './helpers/fake-app-models.js';
+import { THIS_APP_MODELS_YAML, writeFakeAppModels } from './helpers/fake-app-models.js';
 
 let dir: string;
 let modelsDir: string;
@@ -35,7 +36,7 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-type Listed = { models: { name: string; source: string | null; status: string; job_id: string | null }[] };
+type Listed = { models: Record<string, unknown>[] };
 
 describe('GET /api/app-models', () => {
   it('lists nothing on a new install, and says whether the backend can open a folder dialog', async () => {
@@ -44,7 +45,7 @@ describe('GET /api/app-models', () => {
     expect(await json(res)).toEqual({ models: [], picker_available: process.platform === 'darwin' });
   });
 
-  it('lists the installed models with their source and revision', async () => {
+  it('lists the installed models with their source and revision, and what removing each would do', async () => {
     writeFakeAppModels(modelsDir);
     const body = await json<Listed>(await app.request('/api/app-models'));
     expect(body.models).toEqual([
@@ -54,8 +55,22 @@ describe('GET /api/app-models', () => {
         revision: '8b318c99d7ad3ce19c24369263463882eada9d1e',
         status: 'ready',
         job_id: null,
+        vision_from: null,
+        kind: 'onnx',
+        size_bytes: expect.any(Number),
+        dependents: ['forecast-model'],
       },
-      { name: 'forecast-model', source: '/somewhere/best', revision: null, status: 'ready', job_id: null },
+      {
+        name: 'forecast-model',
+        source: '/somewhere/best',
+        revision: null,
+        status: 'ready',
+        job_id: null,
+        vision_from: 'culling-model',
+        kind: 'onnx',
+        size_bytes: expect.any(Number),
+        dependents: [],
+      },
     ]);
   });
 });
@@ -74,7 +89,17 @@ describe('POST /api/app-models', () => {
     }
     const body = await json<Listed>(await app.request('/api/app-models'));
     expect(body.models).toEqual([
-      { name: 'vision-model', source: 'owner/vision-model', revision: null, status: 'converting', job_id },
+      {
+        name: 'vision-model',
+        source: 'owner/vision-model',
+        revision: null,
+        status: 'converting',
+        job_id,
+        vision_from: null,
+        kind: null,
+        size_bytes: 0,
+        dependents: [],
+      },
     ]);
   });
 
@@ -111,5 +136,65 @@ describe('POST /api/app-models/pick', () => {
     } finally {
       Object.defineProperty(process, 'platform', { value: real, configurable: true });
     }
+  });
+});
+
+describe('DELETE /api/app-models/{name}', () => {
+  const remove = (name: string) => app.request(`/api/app-models/${encodeURIComponent(name)}`, { method: 'DELETE' });
+  const config = (body: string) => writeFileSync(join(dir, 'config.yaml'), `app_models_dir: ${modelsDir}\n${body}`);
+
+  it('removes an installed model’s folder and clears it from the stages that used it', async () => {
+    writeFakeAppModels(modelsDir);
+    config(THIS_APP_MODELS_YAML);
+    const res = await remove('forecast-model');
+    expect(res.status).toBe(200);
+    expect(await json(res)).toEqual({ deleted: true, cancelled_job: null, stages_cleared: ['Score forecast'] });
+    expect(existsSync(join(modelsDir, 'forecast-model'))).toBe(false);
+    const yaml = parse(readFileSync(join(dir, 'config.yaml'), 'utf8')) as {
+      culling_models: Record<string, { endpoint: string; model: string }>;
+    };
+    expect(yaml.culling_models.culling_profile).toEqual({ endpoint: 'this_app', model: 'culling-model' });
+    expect(yaml.culling_models.score_forecast).toEqual({ endpoint: 'this_app', model: '' });
+    const body = await json<Listed>(await app.request('/api/app-models'));
+    expect(body.models.map((m) => m.name)).toEqual(['culling-model']);
+  });
+
+  it('refuses while another installed model reads its vision tower, and leaves it in place', async () => {
+    writeFakeAppModels(modelsDir);
+    const res = await remove('culling-model');
+    expect(res.status).toBe(409);
+    expect(await json(res)).toEqual({
+      error: 'culling-model cannot be removed while forecast-model reads its vision tower from it. Remove forecast-model first.',
+    });
+    expect(existsSync(join(modelsDir, 'culling-model'))).toBe(true);
+  });
+
+  it('answers 404 for an unknown model or a dot directory', async () => {
+    writeFakeAppModels(modelsDir);
+    mkdirSync(join(modelsDir, '.install-slow'), { recursive: true });
+    for (const name of ['nope', '.install-slow']) {
+      const res = await remove(name);
+      expect(res.status, name).toBe(404);
+      expect(await json(res)).toEqual({ error: `${name} is not a model in this app` });
+    }
+    expect(readdirSync(modelsDir).sort()).toEqual(['.install-slow', 'culling-model', 'forecast-model']);
+  });
+
+  it('removing a model that is still converting cancels its job and removes the partial install', async () => {
+    const res = await add('owner/vision-model');
+    const { name, job_id } = await json<{ name: string; job_id: string }>(res);
+    mkdirSync(join(modelsDir, '.install-vision-model'), { recursive: true });
+    const del = await remove(name);
+    expect(del.status).toBe(200);
+    expect(await json(del)).toEqual({ deleted: true, cancelled_job: job_id, stages_cleared: [] });
+    const db = initJobsDb(join(dir, 'visualizer.db'));
+    try {
+      expect(getJob(db, job_id)?.status).toBe('cancelled');
+    } finally {
+      db.close();
+    }
+    expect(existsSync(join(modelsDir, '.install-vision-model'))).toBe(false);
+    const body = await json<Listed>(await app.request('/api/app-models'));
+    expect(body.models).toEqual([]);
   });
 });

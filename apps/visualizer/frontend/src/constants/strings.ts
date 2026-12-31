@@ -1469,6 +1469,27 @@ export const APP_MODEL_ADD_COST_BODY =
   'an internet connection, and room for the model (a SmolVLM model can need about 4 GB of memory).'
 export const APP_MODEL_ADD_COST_CONFIRM = 'Add model'
 export const APP_MODEL_ADD_COST_CANCEL = 'Cancel'
+export const APP_MODEL_MENU_LABEL = 'Model actions'
+export const APP_MODEL_REMOVE_ACTION = 'Remove model…'
+export const APP_MODEL_REMOVE_TITLE = (name: string) => `Remove ${name}?`
+export const APP_MODEL_REMOVE_CONFIRM = 'Remove model'
+export const APP_MODEL_REMOVE_CANCEL = 'Keep it'
+export const APP_MODEL_REMOVE_DEPENDENTS = (dependents: string[], name: string) =>
+  `${dependents.join(' and ')} ${dependents.length === 1 ? 'reads' : 'read'} its vision tower from ${name}. ` +
+  `Remove ${dependents.length === 1 ? dependents[0] : dependents.join(' and ')} first, or keep ${name}.`
+export const APP_MODEL_REMOVE_STAGES = (stages: string[], name: string) =>
+  `${stages.join(' and ')} ${stages.length === 1 ? 'uses' : 'use'} ${name} today. ` +
+  `${stages.length === 1 ? 'It' : 'They'} will have no model until you choose another in Decide models, ` +
+  `and runs that need ${stages.length === 1 ? 'it' : 'them'} won’t start.`
+export const APP_MODEL_REMOVE_CONVERTING = 'Its install job is cancelled and the files written so far are removed.'
+export const APP_MODEL_REMOVE_FILES = (name: string, size: string) =>
+  `Its files are deleted from this Mac’s models folder (models/${name}, ${size}).`
+export const APP_MODEL_REMOVE_READD_SENSENOVA = (size: string) =>
+  `Adding it again downloads ${size} from Hugging Face again.`
+export const APP_MODEL_REMOVE_READD_ONNX = 'Adding it again converts the folder or Hugging Face id again (needs uv).'
+export const APP_MODEL_REMOVE_BLOCKED = (name: string) =>
+  `Blocked: remove the model that reads ${name}’s vision tower first.`
+export const APP_MODEL_REMOVED = (name: string) => `${name} was removed.`
 
 // Processing → Settings → About
 export const SETTINGS_ABOUT_HEADING = 'About'

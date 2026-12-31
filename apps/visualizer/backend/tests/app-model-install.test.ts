@@ -122,13 +122,13 @@ describe('adding a model', () => {
       metadata: { source: 'owner/vision-model', name: 'vision-model' },
     });
     expect(listAppModels(modelsDir, db)).toEqual([
-      { name: 'vision-model', source: 'owner/vision-model', revision: null, status: 'converting', job_id: added.job_id },
+      { name: 'vision-model', source: 'owner/vision-model', revision: null, status: 'converting', job_id: added.job_id, vision_from: null, kind: null },
     ]);
 
     await run();
     expect(job(added.job_id).status).toBe('completed');
     expect(listAppModels(modelsDir, db)).toEqual([
-      { name: 'vision-model', source: 'owner/vision-model', revision: 'abc1234', status: 'ready', job_id: added.job_id },
+      { name: 'vision-model', source: 'owner/vision-model', revision: 'abc1234', status: 'ready', job_id: added.job_id, vision_from: null, kind: 'onnx' },
     ]);
   });
 

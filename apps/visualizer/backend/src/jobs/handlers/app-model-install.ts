@@ -267,6 +267,11 @@ async function installModel(
     watch.stop();
   }
   if ('ok' in outcome) {
+    // A cancel that landed while the last file finished wins: the model is not installed after all.
+    if (runner.isCancelled(jobId)) {
+      rmSync(partial, { recursive: true, force: true });
+      return { cancelled: true };
+    }
     writeSenseNovaModelJson(partial, { ...modelJson, job_id: jobId });
     mkdirSync(modelsDir, { recursive: true });
     rmSync(join(modelsDir, name), { recursive: true, force: true });

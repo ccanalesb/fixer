@@ -5269,6 +5269,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/app-models/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    name: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Model removed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AppModelRemoveResponse"];
+                    };
+                };
+                /** @description No such model in this app */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                /** @description Another installed model reads its vision tower */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/culling-models": {
         parameters: {
             query?: never;
@@ -9558,6 +9622,11 @@ export interface components {
             /** @enum {string} */
             status: "ready" | "converting";
             job_id: string | null;
+            vision_from?: string | null;
+            /** @enum {string|null} */
+            kind?: "onnx" | "sensenova" | null;
+            size_bytes?: number;
+            dependents?: string[];
         };
         AppModelAddResponse: {
             name: string;
@@ -9568,6 +9637,11 @@ export interface components {
         };
         AppModelPickResponse: {
             path: string | null;
+        };
+        AppModelRemoveResponse: {
+            deleted: boolean;
+            cancelled_job: string | null;
+            stages_cleared: string[];
         };
         CullingModelsResponse: {
             culling_profile: components["schemas"]["CullingStageModel"];
@@ -9991,7 +10065,7 @@ export interface components {
             reopened: boolean;
         } | null;
         /** @enum {string} */
-        OnboardingStep: "capabilities" | "ai" | "criteria" | "scope" | "review" | "done";
+        OnboardingStep: "capabilities" | "cull" | "ai" | "criteria" | "scope" | "review" | "done";
         OnboardingCapabilities: {
             cull: boolean;
             describe: boolean;
@@ -10036,7 +10110,7 @@ export interface components {
         };
         OnboardingReopen: {
             /** @enum {string} */
-            at: "capabilities" | "ai";
+            at: "capabilities" | "cull" | "ai";
         };
         IdentityBestPhotosResponse: {
             items: components["schemas"]["IdentityBestPhotoItem"][];

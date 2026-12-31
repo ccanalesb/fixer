@@ -1,9 +1,9 @@
 import { useEffect } from 'react'
 import {
+  appModelsChanged,
   catalogCacheBuildSignalsChanged,
   clipModelChanged,
   cullingChanged,
-  cullingModelsChanged,
   invalidate,
   keys,
   imageDetailChanged,
@@ -77,7 +77,7 @@ export function useBackendSocket() {
         return
       }
       if (!FINISHED.has(job.status)) return
-      if (job.type === 'app_model_install') cullingModelsChanged()
+      if (job.type === 'app_model_install') appModelsChanged()
       if (VERDICT_JOB_TYPES.has(job.type)) onVerdictJobFinished(job)
       else if (job.status === 'completed' && (job.type === 'single_describe' || job.type === 'single_score')) {
         onSingleImageJobCompleted(job)
