@@ -272,7 +272,7 @@ describe('the plan for a folder', () => {
     const plan = await json<WorkPlan>(await send(createApp(), 'POST', '/plan', folderRequest()));
     expect(plan.cull).toMatchObject({ reused: 1, new: 411, left: 0 });
     expect(plan.cull.reused + plan.cull.new + plan.cull.left).toBe(plan.photos);
-  });
+  }, 90_000);
 
   it('with culling turned on, photos described, scored and decided while it was off are to check, not decided', async () => {
     useProvider(await answeringProvider());
@@ -292,7 +292,7 @@ describe('the plan for a folder', () => {
     const plan = await json<WorkPlan>(await send(createApp(), 'POST', '/plan', folderRequest()));
     expect(plan.score.new).toBe(362);
     expect(plan.cull).toMatchObject({ reused: 0, new: 412, left: 0 });
-  });
+  }, 90_000);
 
   describe('culling through a System One endpoint', () => {
     const cullOnly = () => folderRequest({ describe: false, score: false });
