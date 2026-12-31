@@ -92,7 +92,17 @@ function extract(work, archivePath, kind, binName, outPath) {
     try {
       execFileSync('unzip', ['-q', archivePath, binName, '-d', work], { stdio: 'inherit' });
     } catch {
-      execFileSync('tar', ['-xf', archivePath, '-C', work], { stdio: 'inherit' });
+      // Git Bash may ship no unzip; Expand-Archive is always on Windows, bsdtar elsewhere.
+      if (process.platform === 'win32') {
+        const ps = (p) => `'${p.replace(/'/g, "''")}'`;
+        execFileSync(
+          'powershell',
+          ['-NoProfile', '-Command', `Expand-Archive -LiteralPath ${ps(archivePath)} -DestinationPath ${ps(work)}`],
+          { stdio: 'inherit' },
+        );
+      } else {
+        execFileSync('tar', ['-xf', archivePath, '-C', work], { stdio: 'inherit' });
+      }
     }
   } else {
     throw new Error(`Unknown archive kind: ${kind}`);
