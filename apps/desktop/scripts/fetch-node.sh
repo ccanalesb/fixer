@@ -60,7 +60,14 @@ curl -fsSL "$SUMS_URL" -o "$WORK/SHASUMS256.txt"
 
 case "$NODE_OS" in
   win)
-    unzip -q "$WORK/$ARCHIVE" -d "$WORK/extract"
+    mkdir -p "$WORK/extract"
+    # Git Bash has no unzip; Expand-Archive ships with Windows.
+    if command -v unzip >/dev/null; then
+      unzip -q "$WORK/$ARCHIVE" -d "$WORK/extract"
+    else
+      powershell -NoProfile -Command \
+        "Expand-Archive -LiteralPath '$(cygpath -w "$WORK/$ARCHIVE")' -DestinationPath '$(cygpath -w "$WORK/extract")'"
+    fi
     SRC="$WORK/extract/$DIST_BASE/node.exe"
     cp "$SRC" "$OUT_PATH"
     chmod +x "$OUT_PATH"
